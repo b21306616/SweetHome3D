@@ -1,24 +1,59 @@
-# Compiled class file
-*.class
+# Ant build output
+/build/
+/deploy/lib/
 
-# Log file
-*.log
+# Generated installers and archives
+/install/*.jar
+/install/*.exe
+/install/*.zip
+/install/*.tgz
+/install/*.dmg
+/install/windows/build/
+/install/windows/SweetHome3D-*.exe
+/install/linux/x86/
+/install/linux/x64/
+/install/macosx/SweetHome3D-*/
+/install/macosx/10.4/SweetHome3D-*/
+/install/portable/SweetHome3D-*-portable/
+/install/source/
+/install/javadoc/
 
-# BlueJ files
+# Local IDE output and settings
+/bin/
+/out/
+/.idea/
+/.vscode/
+*.iml
 *.ctxt
-
-# Mobile Tools for Java (J2ME)
 .mtj.tmp/
 
-# Package Files #
-*.jar
-*.war
-*.nar
-*.ear
-*.zip
-*.tar.gz
-*.rar
+# Local modernization tooling
+/.github/modernize/
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+# Compiled classes and logs
+*.class
+*.log
 hs_err_pid*
 replay_pid*
+
+# Local signing configuration and private keys
+/certificate.pem
+/provider.cfg
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+
+# Files left by interrupted tests
+/test.sh3d
+/Test@#.obj
+/Test@#.mtl
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Bundled JARs, native libraries, ZIP patches, and model assets are build inputs.
+# Keep exclusions for generated packages scoped to their output directories.

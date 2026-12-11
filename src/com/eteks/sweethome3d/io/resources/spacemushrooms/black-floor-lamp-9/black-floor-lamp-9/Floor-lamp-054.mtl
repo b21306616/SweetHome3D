@@ -1,0 +1,44 @@
+# 3ds Max Wavefront OBJ Exporter v0.99 - (c)2007 guruware
+# File Created: 20.06.2025 11:59:21
+
+newmtl Base
+	Kd 0.02 0.02 0.02
+	Ks 1.00 1.00 1.00
+	Tr 0.00
+	d 1.00
+	Tf 1.00 1.00 1.00
+	Pr 0.35
+	Pm 1.00
+	Pc 0.00
+	Pcr 0.36
+	Ni 1.52
+	Ke 0.00 0.00 0.00
+	illum 2
+
+newmtl Glass
+	Kd 0.62 0.62 0.62
+	Ks 1.00 1.00 1.00
+	Tr 0.50
+	d 0.50
+	Tf 0.82 0.89 0.93
+	Pr 0.00
+	Pm 0.00
+	Pc 0.00
+	Pcr 0.12
+	Ni 1.50
+	Ke 0.00 0.00 0.00
+	illum 2
+
+newmtl Light
+	Kd 1.00 0.88 0.72
+	Ks 0.02 0.02 0.02
+	Tr 0.00
+	d 1.00
+	Tf 1.00 1.00 1.00
+	Pr 0.70
+	Pm 0.00
+	Pc 0.00
+	Pcr 0.00
+	Ni 1.70
+	Ke 0.00 0.00 0.00
+	illum 2

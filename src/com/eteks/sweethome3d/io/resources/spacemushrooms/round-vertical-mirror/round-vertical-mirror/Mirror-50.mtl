@@ -1,0 +1,31 @@
+# 3ds Max Wavefront OBJ Exporter v0.99 - (c)2007 guruware
+# File Created: 30.05.2025 17:46:52
+
+newmtl sweethome3d_window_mirror
+	Kd 0.50 0.50 0.50
+	Ks 1.00 1.00 1.00
+	Tr 0.00
+	d 1.00
+	Tf 1.00 1.00 1.00
+	Pr 0.70
+	Pm 0.00
+	Pc 0.00
+	Pcr 0.00
+	Ni 1.70
+	Ke 0.00 0.00 0.00
+	illum 2
+	map_Kd -bm 0.00 sweethome3d_window_mirror.jpg
+
+newmtl Base
+	Kd 0.22 0.15 0.08
+	Ks 1.00 1.00 1.00
+	Tr 0.00
+	d 1.00
+	Tf 1.00 1.00 1.00
+	Pr 0.35
+	Pm 1.00
+	Pc 0.00
+	Pcr 0.36
+	Ni 1.52
+	Ke 0.00 0.00 0.00
+	illum 2
