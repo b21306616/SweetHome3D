@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.j3d;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
@@ -1290,7 +1292,7 @@ public class Max3DSLoader extends LoaderBase implements Loader {
           } else if ("jar".equals(baseUrl.getProtocol())) {
             String file = baseUrl.getFile();
             int entryIndex = file.indexOf("!/") + 2;
-            URL zipUrl = new URL(file.substring(0, entryIndex - 2));
+            URL zipUrl = URLTools.toURL(file.substring(0, entryIndex - 2));
             // Seek map name in the same sub folder as base URL
             String mapNamePath = file.substring(entryIndex, file.lastIndexOf('/') + 1) + mapName;
             String entryName = getEntryNameIgnoreCase(zipUrl, mapNamePath);
@@ -1355,7 +1357,7 @@ public class Max3DSLoader extends LoaderBase implements Loader {
     try {
       URL baseUrl = in.getBaseURL();
       URL textureImageUrl = baseUrl != null
-          ? new URL(baseUrl, fileName.replace("%", "%25").replace("#", "%23"))
+          ? URLTools.toURL(baseUrl, fileName.replace("%", "%25").replace("#", "%23"))
           : new File(fileName).toURI().toURL();
       imageStream = openStream(textureImageUrl, useCaches);
       BufferedImage textureImage;

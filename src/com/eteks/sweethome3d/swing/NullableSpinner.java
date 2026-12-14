@@ -228,7 +228,7 @@ public class NullableSpinner extends AutoCommitSpinner {
 
     public NullableSpinnerNumberModel(float value, float minimum, float maximum, float stepSize) {
       // Invoke constructor that take objects in parameter to avoid any ambiguity
-      super(new Float(value), new Float(minimum), new Float(maximum), new Float(stepSize));
+      super(Float.valueOf(value), Float.valueOf(minimum), Float.valueOf(maximum), Float.valueOf(stepSize));
     }
 
     public NullableSpinnerNumberModel(BigDecimal value, BigDecimal minimum, BigDecimal maximum, BigDecimal stepSize) {

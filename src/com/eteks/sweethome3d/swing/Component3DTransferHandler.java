@@ -117,7 +117,7 @@ public class Component3DTransferHandler extends LocatedTransferHandler {
       try {
         List<DataFlavor> flavorList = Arrays.asList(transferable.getTransferDataFlavors());
         return importHomeTransferableList(destination,
-            (List<Selectable>)transferable.getTransferData(HomeTransferableList.HOME_FLAVOR));
+            HomeTransferableList.readList(transferable, HomeTransferableList.HOME_FLAVOR, Selectable.class));
       } catch (UnsupportedFlavorException ex) {
         throw new RuntimeException("Can't import", ex);
       } catch (IOException ex) {

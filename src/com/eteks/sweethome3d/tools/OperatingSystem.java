@@ -23,7 +23,6 @@ import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
 import java.math.BigInteger;
-import java.security.AccessControlException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -54,7 +53,7 @@ public class OperatingSystem {
       APPLICATION_SUB_FOLDER = resource.getString("applicationSubFolder.Mac OS X");
     } else if (OperatingSystem.isWindows()) {
       EDITOR_SUB_FOLDER = resource.getString("editorSubFolder.Windows");
-      APPLICATION_SUB_FOLDER = resource.getString("applicationSubFolder.Windows");
+      APPLICATION_SUB_FOLDER = resource.getString("applicationSubFolder.Windows") + " JDK 25";
     } else {
       EDITOR_SUB_FOLDER = resource.getString("editorSubFolder");
       APPLICATION_SUB_FOLDER = resource.getString("applicationSubFolder");
@@ -72,7 +71,7 @@ public class OperatingSystem {
     try {
       temporarySubFolder = System.getProperty(
           "com.eteks.sweethome3d.tools.temporarySubFolder", temporarySubFolder);
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       // Don't change temporarySubFolder value
     }
     TEMPORARY_SUB_FOLDER = temporarySubFolder;
@@ -176,7 +175,7 @@ public class OperatingSystem {
         // OpenJDK uses a different version system where updates are noted with a -uxx instead of _xx
         javaVersion = javaVersion.replace("-u", "_");
       }
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       // Unsigned applet
     }
     return javaVersion;
@@ -345,7 +344,7 @@ public class OperatingSystem {
       }
     } catch (IOException ex) {
       // Ignore temporary folder that can't be found
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
     }
   }
 
@@ -460,7 +459,10 @@ public class OperatingSystem {
     if (isMacOSX()) {
       userApplicationFolder = new File(MacOSXFileManager.getApplicationSupportFolder());
     } else if (isWindows()) {
-      userApplicationFolder = new File(System.getProperty("user.home"), "Application Data");
+      String appData = System.getenv("APPDATA");
+      userApplicationFolder = appData != null
+          ? new File(appData)
+          : new File(System.getProperty("user.home"), "AppData/Roaming");
       // If user Application Data directory doesn't exist, use user home
       if (!userApplicationFolder.exists()) {
         userApplicationFolder = new File(System.getProperty("user.home"));

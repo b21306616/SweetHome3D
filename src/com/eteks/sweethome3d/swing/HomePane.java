@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -87,7 +89,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.security.AccessControlException;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1022,7 +1023,7 @@ public class HomePane extends JRootPane implements HomeView {
         // Temporarily toggle plan controller mode to panning mode when space bar is pressed
         PlanController planController = controller.getPlanController();
         if (ev.getKeyCode() == KeyEvent.VK_SPACE
-            && (ev.getModifiers() & (KeyEvent.ALT_MASK | KeyEvent.CTRL_MASK | KeyEvent.META_MASK)) == 0
+            && (ev.getModifiersEx() & (KeyEvent.ALT_DOWN_MASK | KeyEvent.CTRL_DOWN_MASK | KeyEvent.META_DOWN_MASK)) == 0
             && getActionMap().get(ActionType.PAN).getValue(Action.NAME) != null
             && planController.getMode() != PlanController.Mode.PANNING
             && !planController.isModificationState()
@@ -1070,7 +1071,7 @@ public class HomePane extends JRootPane implements HomeView {
             specialKeyActions = new ArrayList<Action>(specialKeyActions);
             specialKeyActions.add(actionMap.get(ActionType.PREFERENCES));
           }
-          int modifiersMask = KeyEvent.ALT_MASK | KeyEvent.CTRL_MASK | KeyEvent.META_MASK;
+          int modifiersMask = KeyEvent.ALT_DOWN_MASK | KeyEvent.CTRL_DOWN_MASK | KeyEvent.META_DOWN_MASK;
           if (OperatingSystem.isMacOSX()
               && ev.isMetaDown()) {
             Locale inputLocale = InputContext.getInstance().getLocale();
@@ -1102,7 +1103,7 @@ public class HomePane extends JRootPane implements HomeView {
             KeyStroke actionKeyStroke = (KeyStroke)specialKeyAction.getValue(Action.ACCELERATOR_KEY);
             if (actionKeyStroke != null
                 && typedKey == actionKeyStroke.getKeyChar()
-                && (ev.getModifiers() & modifiersMask) == (actionKeyStroke.getModifiers() & modifiersMask)
+                && (ev.getModifiersEx() & modifiersMask) == (actionKeyStroke.getModifiers() & modifiersMask)
                 && specialKeyAction.isEnabled()) {
               specialKeyAction.actionPerformed(new ActionEvent(HomePane.this,
                   ActionEvent.ACTION_PERFORMED, (String)specialKeyAction.getValue(Action.ACTION_COMMAND_KEY)));
@@ -2776,7 +2777,7 @@ public class HomePane extends JRootPane implements HomeView {
     try {
       // Don't use transfer handlers for drag and drop with Plugin2 under Mac OS X or when in an unsigned applet
       dragAndDropWithTransferHandlerSupported = !Boolean.getBoolean("com.eteks.sweethome3d.dragAndDropWithoutTransferHandler");
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       dragAndDropWithTransferHandlerSupported = false;
     }
 
@@ -4329,7 +4330,7 @@ public class HomePane extends JRootPane implements HomeView {
     final String useSelectedHome = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.useSelectedExample");
     String findMoreExamples = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.findMoreExamples");
     String cancel = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.cancel");
-    final JList homeExamplesList = new JList(this.preferences.getHomeExamples().toArray()) {
+    final JList<HomeDescriptor> homeExamplesList = new JList<>(this.preferences.getHomeExamples().toArray(HomeDescriptor[]::new)) {
         @Override
         public String getToolTipText(MouseEvent ev) {
           int index = locationToIndex(ev.getPoint());
@@ -4401,7 +4402,7 @@ public class HomePane extends JRootPane implements HomeView {
           boolean documentShown = false;
           try {
             // Display Find more demos (gallery) page in browser
-            documentShown = SwingTools.showDocumentInBrowser(new URL(findModelsUrl));
+            documentShown = SwingTools.showDocumentInBrowser(URLTools.toURL(findModelsUrl));
           } catch (MalformedURLException ex) {
             // Document isn't shown
           }
@@ -4749,7 +4750,7 @@ public class HomePane extends JRootPane implements HomeView {
       }
     } catch (NumberFormatException ex) {
       // Don't display data model
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
     }
     Runtime runtime = Runtime.getRuntime();
     float usedMemoryGigaByte = Math.max(0.1f, (runtime.totalMemory() - runtime.freeMemory()) / 1073741824f);
@@ -4777,7 +4778,7 @@ public class HomePane extends JRootPane implements HomeView {
             java3dVersion += " " + joglVersion;
           }
           String joglVendor = (String)getAttributeMethod.invoke(joglVersionInstance, java.util.jar.Attributes.Name.IMPLEMENTATION_VENDOR);
-          String joglVendorUrl = (String)getAttributeMethod.invoke(joglVersionInstance, java.util.jar.Attributes.Name.IMPLEMENTATION_URL);
+          String joglVendorUrl = (String)getAttributeMethod.invoke(joglVersionInstance, new java.util.jar.Attributes.Name("Implementation-URL"));
           if (joglVendor != null && joglVendorUrl != null) {
             String joglProvider = this.preferences.getLocalizedString(HomePane.class, "about.java3DProvider",
                 "<a href='" + joglVendorUrl + "'>" + joglVendor + "</a>");
@@ -4962,7 +4963,7 @@ public class HomePane extends JRootPane implements HomeView {
                               boolean isSelected, boolean hasFocus, int row, int column) {
           String location = (String)value;
           try {
-            location = new URL(location).getFile().substring(location.lastIndexOf('/') + 1);
+            location = URLTools.toURL(location).getFile().substring(location.lastIndexOf('/') + 1);
           } catch (MalformedURLException ex) {
             // Must be a file
             location = location.substring(location.lastIndexOf(File.separatorChar) + 1);
@@ -4992,7 +4993,7 @@ public class HomePane extends JRootPane implements HomeView {
               if (row >= 0) {
                 String location = libraries.get(row).getLocation();
                 try {
-                  new URL(location);
+                  URLTools.toURL(location);
                 } catch (MalformedURLException ex) {
                   showLibraryFolderInSystem(location);
                 }
@@ -5610,7 +5611,7 @@ public class HomePane extends JRootPane implements HomeView {
       for (int i = 0; i < storedCameraNames.length; i++) {
         storedCameraNames [i] = storedCameras.get(i).getName();
       }
-      JComboBox cameraNameComboBox = new JComboBox(storedCameraNames);
+      JComboBox<String> cameraNameComboBox = new JComboBox<>(storedCameraNames);
       cameraNameComboBox.setEditable(true);
       cameraNameComboBox.getEditor().setItem(cameraName);
       Component editorComponent = cameraNameComboBox.getEditor().getEditorComponent();
@@ -5646,8 +5647,8 @@ public class HomePane extends JRootPane implements HomeView {
     // Build stored cameras list
     List<Camera> storedCameras = this.home.getStoredCameras();
     final List<Camera> selectedCameras = new ArrayList<Camera>();
-    final JList camerasList = new JList(storedCameras.toArray());
-    camerasList.setCellRenderer(new ListCellRenderer() {
+    final JList<Camera> camerasList = new JList<>(storedCameras.toArray(Camera[]::new));
+    camerasList.setCellRenderer(new ListCellRenderer<Object>() {
         private JCheckBox cameraCheckBox = new JCheckBox();
 
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
@@ -5739,7 +5740,7 @@ public class HomePane extends JRootPane implements HomeView {
             public void ancestorMoved(AncestorEvent event) {
             }
           });
-      } catch (AccessControlException ex) {
+      } catch (SecurityException ex) {
         // If clipboard can't be accessed, update clipboardEmpty only when explicit copy actions are performed
       }
     }
@@ -5753,7 +5754,7 @@ public class HomePane extends JRootPane implements HomeView {
     if (OperatingSystem.isMacOSX() && !OperatingSystem.isJavaVersionGreaterOrEqual("1.8.0_60")) {
       try {
         checkClipboardContainsHomeItemsOrFiles();
-      } catch (AccessControlException ex) {
+      } catch (SecurityException ex) {
         // If clipboard can't be accessed, update clipboardEmpty only when explicit copy actions are performed
       }
     }
@@ -5777,7 +5778,7 @@ public class HomePane extends JRootPane implements HomeView {
       if (clipboard.isDataFlavorAvailable(HomeTransferableList.HOME_FLAVOR)) {
         return (List<Selectable>)clipboard.getData(HomeTransferableList.HOME_FLAVOR);
       }
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
     } catch (UnsupportedFlavorException ex) {
     } catch (IOException ex) {
     }
@@ -5824,7 +5825,7 @@ public class HomePane extends JRootPane implements HomeView {
                   propertyChangeSupport.firePropertyChange(new PropertyChangeEvent(ev.getSource(),
                       Action.MNEMONIC_KEY,
                       oldValue != null
-                          ? new Integer((Character)oldValue)
+                          ? Integer.valueOf((Character)oldValue)
                           : null, newValue));
                 } else if (PluginAction.Property.SMALL_ICON.name().equals(propertyName)) {
                   propertyChangeSupport.firePropertyChange(new PropertyChangeEvent(ev.getSource(),
@@ -5867,7 +5868,7 @@ public class HomePane extends JRootPane implements HomeView {
       } else if (MNEMONIC_KEY.equals(key)) {
         Character mnemonic = (Character)this.pluginAction.getPropertyValue(PluginAction.Property.MNEMONIC);
         return mnemonic != null
-            ? new Integer(mnemonic)
+            ? Integer.valueOf(mnemonic)
             : null;
       } else if (PluginAction.Property.TOOL_BAR.name().equals(key)) {
         return this.pluginAction.getPropertyValue(PluginAction.Property.TOOL_BAR);
@@ -5887,7 +5888,7 @@ public class HomePane extends JRootPane implements HomeView {
         // Ignore icon change
       } else if (MNEMONIC_KEY.equals(key)) {
         this.pluginAction.putPropertyValue(PluginAction.Property.MNEMONIC,
-            new Character((char)((Integer)value).intValue()));
+            Character.valueOf((char)((Integer)value).intValue()));
       } else if (PluginAction.Property.TOOL_BAR.name().equals(key)) {
         this.pluginAction.putPropertyValue(PluginAction.Property.TOOL_BAR, value);
       } else if (PluginAction.Property.MENU.name().equals(key)) {

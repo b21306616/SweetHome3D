@@ -1095,7 +1095,7 @@ public class HomeFurnitureController implements Controller {
         if (this.angleInDegrees == null) {
           setAngle(null, false);
         } else {
-          setAngle(new Float(Math.toRadians(this.angleInDegrees)), false);
+          setAngle(Float.valueOf((float)Math.toRadians(this.angleInDegrees)), false);
         }
       }
     }
@@ -1219,6 +1219,7 @@ public class HomeFurnitureController implements Controller {
    * Returns <code>true</code> if base plan item is an enabled property.
    * @deprecated the method is wrongly named and should be replaced by <code>isBasePlanItemEnabled</code>.
    */
+  @Deprecated
   public boolean isBasePlanItemEditable() {
     return this.basePlanItemEnabled;
   }
@@ -1740,9 +1741,9 @@ public class HomeFurnitureController implements Controller {
       Transformation [] modelTransformations = getModelTransformations();
       boolean defaultShininess = getShininess() == FurnitureShininess.DEFAULT;
       Float shininess = getShininess() == FurnitureShininess.SHINY
-          ? new Float(0.5f)
+          ? Float.valueOf(0.5f)
           : (getShininess() == FurnitureShininess.MATT
-              ? new Float(0) : null);
+              ? Float.valueOf(0) : null);
       Boolean visible = getVisible();
       Boolean modelMirrored = getModelMirrored();
       Float lightPower = getLightPower();

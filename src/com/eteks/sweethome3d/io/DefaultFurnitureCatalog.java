@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
@@ -935,13 +937,13 @@ public class DefaultFurnitureCatalog extends FurnitureCatalog {
       // or an URL relative to resourceUrlBase if it's not null
       URL url;
       if (resourceUrlBase == null) {
-        url = new URL(contentFile);
+        url = URLTools.toURL(contentFile);
       } else {
         url = contentFile.startsWith("?")
-            ? new URL(resourceUrlBase + contentFile)
-            : new URL(resourceUrlBase, contentFile);
+            ? URLTools.toURL(resourceUrlBase + contentFile)
+            : URLTools.toURL(resourceUrlBase, contentFile);
         if (contentFile.indexOf("!/") >= 0 && !contentFile.startsWith("jar:")) {
-          url = new URL("jar:" + url);
+          url = URLTools.toURL("jar:" + url);
         }
       }
       content = new URLContent(url);
@@ -951,7 +953,7 @@ public class DefaultFurnitureCatalog extends FurnitureCatalog {
         content = new ResourceURLContent(DefaultFurnitureCatalog.class, contentFile, multiPartModel);
       } else {
         try {
-          content = new ResourceURLContent(new URL("jar:" + furnitureUrl + "!" + contentFile), multiPartModel);
+          content = new ResourceURLContent(URLTools.toURL("jar:" + furnitureUrl + "!" + contentFile), multiPartModel);
         } catch (MalformedURLException ex2) {
           throw new IllegalArgumentException("Invalid URL", ex2);
         }

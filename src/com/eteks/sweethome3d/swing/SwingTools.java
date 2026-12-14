@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
@@ -60,7 +62,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.security.AccessControlException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
@@ -328,8 +329,8 @@ public class SwingTools {
       Locale defaultLocale = language == null
           ? Locale.getDefault()
               : (language.indexOf('_') == -1
-              ? new Locale(language)
-              : new Locale(language.substring(0, 2), language.substring(3, 5)));
+              ? Locale.of(language)
+              : Locale.of(language.substring(0, 2), language.substring(3, 5)));
       resource = ResourceBundle.getBundle(swingResource, defaultLocale);
       for (ClassLoader classLoader : classLoaders) {
         ResourceBundle bundle = ResourceBundle.getBundle(swingResource, defaultLocale, classLoader);
@@ -1011,7 +1012,7 @@ public class SwingTools {
     for (int i = 0; i < parent.getComponentCount(); i++) {
       Component child = parent.getComponent(i);
       if (childrenClass.isInstance(child)) {
-        children.add((T)child);
+        children.add(childrenClass.cast(child));
       } else if (child instanceof JComponent) {
         findChildren((JComponent)child, childrenClass, children);
       }
@@ -1280,7 +1281,7 @@ public class SwingTools {
       if (resolutionScaleProperty != null) {
         return Float.parseFloat(resolutionScaleProperty.trim());
       }
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
     } catch (NumberFormatException ex) {
       // Ignore resolution
     }
@@ -1352,7 +1353,7 @@ public class SwingTools {
       String file = imageUrl.toString();
       int pointIndex = file.lastIndexOf('.');
       if (pointIndex >= 0) {
-        return ImageIO.read(new URL(file.substring(0, pointIndex) + "@" + scale + "x" + file.substring(pointIndex)));
+        return ImageIO.read(URLTools.toURL(file.substring(0, pointIndex) + "@" + scale + "x" + file.substring(pointIndex)));
       }
     } catch (MalformedURLException ex) {
     } catch (IOException ex) {

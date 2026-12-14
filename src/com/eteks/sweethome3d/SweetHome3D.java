@@ -46,7 +46,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.URL;
-import java.security.AccessControlException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -385,6 +384,16 @@ public class SweetHome3D extends HomeApplication {
    *          following a <code>-open</code> option.
    */
   public static void main(final String [] args) {
+    if (OperatingSystem.isWindows()) {
+      String folder;
+      try {
+        folder = OperatingSystem.getDefaultApplicationFolder().getAbsolutePath();
+      } catch (IOException ex) {
+        throw new java.io.UncheckedIOException("Cannot locate the application profile", ex);
+      }
+      System.getProperties().putIfAbsent(PREFERENCES_FOLDER, folder);
+      System.getProperties().putIfAbsent(APPLICATION_FOLDERS, folder);
+    }
     new SweetHome3D().init(args);
   }
 
@@ -494,7 +503,7 @@ public class SweetHome3D extends HomeApplication {
       // Set User Agent to follow statistics on used operating systems
       System.setProperty("http.agent", getId() + "/" + getVersion()
            + " (" + System.getProperty("os.name") + " " + System.getProperty("os.version") + "; " + System.getProperty("os.arch") + "; " + Locale.getDefault() + ")");
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       // Ignore User Agent change
     }
     // Init look and feel afterwards to ensure that Swing takes into account
@@ -954,7 +963,7 @@ public class SweetHome3D extends HomeApplication {
 
     @Override
     protected File getLastDirectory(ContentType contentType) {
-      Preferences preferences = Preferences.userNodeForPackage(this.mainClass);
+      Preferences preferences = Preferences.userNodeForPackage(this.mainClass).node("desktop25");
       String directoryPath = null;
       if (contentType != null) {
         directoryPath = preferences.get(LAST_DIRECTORY + contentType, null);
@@ -975,7 +984,7 @@ public class SweetHome3D extends HomeApplication {
     protected void setLastDirectory(ContentType contentType, File directory) {
       // Last directories are not recorded in user preferences since there's no need of portability
       // from a computer to an other
-      Preferences preferences = Preferences.userNodeForPackage(this.mainClass);
+      Preferences preferences = Preferences.userNodeForPackage(this.mainClass).node("desktop25");
       if (directory == null) {
         preferences.remove(LAST_DIRECTORY + contentType);
       } else {
@@ -1123,7 +1132,7 @@ public class SweetHome3D extends HomeApplication {
         // Launch a server that waits for other Sweet Home 3D launches
         serverSocket = new ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"));
         // Share server port in preferences
-        Preferences preferences = Preferences.userNodeForPackage(this.mainClass);
+        Preferences preferences = Preferences.userNodeForPackage(this.mainClass).node("desktop25");
         preferences.putInt(SINGLE_INSTANCE_PORT, serverSocket.getLocalPort());
         preferences.flush();
       } catch (IOException ex) {
@@ -1166,7 +1175,7 @@ public class SweetHome3D extends HomeApplication {
     public void removeSingleInstanceListener(SingleInstanceListener l) {
       this.singleInstanceListeners.remove(l);
       if (this.singleInstanceListeners.isEmpty()) {
-        Preferences preferences = Preferences.userNodeForPackage(this.mainClass);
+        Preferences preferences = Preferences.userNodeForPackage(this.mainClass).node("desktop25");
         preferences.remove(SINGLE_INSTANCE_PORT);
         try {
           preferences.flush();
@@ -1183,7 +1192,7 @@ public class SweetHome3D extends HomeApplication {
       if (!OperatingSystem.isMacOSX()) {
         // No server under Mac OS X, multiple application launches are managed
         // by com.apple.eawt.ApplicationListener in MacOSXConfiguration class
-        Preferences preferences = Preferences.userNodeForPackage(mainClass);
+        Preferences preferences = Preferences.userNodeForPackage(mainClass).node("desktop25");
         int singleInstancePort = preferences.getInt(SINGLE_INSTANCE_PORT, -1);
         if (singleInstancePort != -1) {
           try {

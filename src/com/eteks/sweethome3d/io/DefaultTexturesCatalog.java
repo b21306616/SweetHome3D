@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
@@ -412,11 +414,11 @@ public class DefaultTexturesCatalog extends TexturesCatalog {
       // or an URL relative to resourceUrlBase if it's not null
       URL url;
       if (resourceUrlBase == null) {
-        url = new URL(contentFile);
+        url = URLTools.toURL(contentFile);
       } else {
         url = contentFile.startsWith("?")
-            ? new URL(resourceUrlBase + contentFile)
-            : new URL(resourceUrlBase, contentFile);
+            ? URLTools.toURL(resourceUrlBase + contentFile)
+            : URLTools.toURL(resourceUrlBase, contentFile);
       }
       content = new URLContent(url);
     } catch (MalformedURLException ex) {
@@ -425,7 +427,7 @@ public class DefaultTexturesCatalog extends TexturesCatalog {
         content = new ResourceURLContent(DefaultTexturesCatalog.class, contentFile);
       } else {
         try {
-          content = new ResourceURLContent(new URL("jar:" + texturesUrl + "!" + contentFile), false);
+          content = new ResourceURLContent(URLTools.toURL("jar:" + texturesUrl + "!" + contentFile), false);
         } catch (MalformedURLException ex2) {
           throw new IllegalArgumentException("Invalid URL", ex2);
         }

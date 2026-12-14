@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -206,7 +208,8 @@ public class SweetHome3DBootstrap {
               "yafaray/windows/x64/libstdc++-6.dll",
               "yafaray/windows/x64/libwinpthread-1.dll",
               "yafaray/windows/x64/libyafaray_v3_core.dll",
-              "yafaray/windows/x64/libyafarayjni.dll"}));
+              "yafaray/windows/x64/libyafarayjni.dll",
+              "yafaray/windows/x64/sh3d-yafaray-cleanup.dll"}));
           yafarayPluginsFolder = "yafaray/windows/x64/yafaray-plugins";
         } else {
           yafarayWindowsDlls.addAll(Arrays.asList(new String [] {
@@ -235,6 +238,7 @@ public class SweetHome3DBootstrap {
 
     String [] applicationPackages = {
         "com.eteks.sweethome3d",
+        "com.sm.sweethome3d.",
         "javax.media",
         "javax.vecmath",
         "com.sun.j3d",
@@ -272,7 +276,7 @@ public class SweetHome3DBootstrap {
     if (yafarayPluginsFolder != null) {
       try {
         String jarFile = sweetHome3DBootstrapClass.getResource(sweetHome3DBootstrapClass.getSimpleName() + ".class").getFile();
-        URL applicationJarUrl = new URL(jarFile.substring(0, jarFile.indexOf("!/")));
+        URL applicationJarUrl = URLTools.toURL(jarFile.substring(0, jarFile.indexOf("!/")));
         if ("file".equals(applicationJarUrl.getProtocol())) {
           File applicationJar = new File(applicationJarUrl.toURI());
           long applicationJarDate = applicationJar.lastModified();

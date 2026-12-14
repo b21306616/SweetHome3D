@@ -658,6 +658,7 @@ public class HomeFurnitureGroup extends HomePieceOfFurniture {
    * @since 6.5
    */
   @Override
+  @Deprecated
   public void setBackFaceShown(boolean backFaceShown) {
     throw new IllegalStateException("Can't set back face shown attribute of a group");
   }

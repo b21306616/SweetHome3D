@@ -116,7 +116,7 @@ public class PhotosPanel extends JPanel implements DialogView {
   private final Object3DFactory    object3dFactory;
   private final PhotosController   controller;
   private JLabel                   selectedCamerasLabel;
-  private JList                    selectedCamerasList;
+  private JList<Camera> selectedCamerasList;
   private CardLayout               statusLayout;
   private JPanel                   statusPanel;
   private JLabel                   tipLabel;
@@ -126,7 +126,7 @@ public class PhotosPanel extends JPanel implements DialogView {
   private ScaledImageComponent     photoComponent;
   private PhotoSizeAndQualityPanel sizeAndQualityPanel;
   private JLabel                   fileFormatLabel;
-  private JComboBox                fileFormatComboBox;
+  private JComboBox<String> fileFormatComboBox;
   private String                   dialogTitle;
   private ExecutorService          photosCreationExecutor;
   private JButton                  startStopButton;
@@ -193,8 +193,8 @@ public class PhotosPanel extends JPanel implements DialogView {
                                 final PhotosController controller) {
     // Create selected cameras label and list bound to SELECTED_CAMERAS controller property
     this.selectedCamerasLabel = new JLabel();
-    this.selectedCamerasList = new JList(new CamerasListModel());
-    this.selectedCamerasList.setCellRenderer(new ListCellRenderer() {
+    this.selectedCamerasList = new JList<>(new CamerasListModel());
+    this.selectedCamerasList.setCellRenderer(new ListCellRenderer<Object>() {
         private JCheckBox cameraCheckBox = new JCheckBox();
 
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
@@ -286,7 +286,7 @@ public class PhotosPanel extends JPanel implements DialogView {
 
     // Create file format label and combo box bound to FILE_FORMAT / FILE_COMPRESSION_QUALITY controller properties
     this.fileFormatLabel = new JLabel();
-    this.fileFormatComboBox = new JComboBox(new Object [] {"PNG", "JPEG 0.3", "JPEG 0.5", "JPEG 0.7", "JPEG 0.9"});
+    this.fileFormatComboBox = new JComboBox<>(new String [] {"PNG", "JPEG 0.3", "JPEG 0.5", "JPEG 0.7", "JPEG 0.9"});
     this.fileFormatComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value,
@@ -310,7 +310,7 @@ public class PhotosPanel extends JPanel implements DialogView {
           String value = (String)fileFormatComboBox.getSelectedItem();
           if (value.startsWith("JPEG")) {
             controller.setFileFormat("JPEG");
-            controller.setFileCompressionQuality(new Float(value.substring(value.lastIndexOf(' ') + 1)));
+            controller.setFileCompressionQuality(Float.valueOf(value.substring(value.lastIndexOf(' ') + 1)));
           } else {
             controller.setFileFormat("PNG");
             controller.setFileCompressionQuality(null);
@@ -648,20 +648,24 @@ public class PhotosPanel extends JPanel implements DialogView {
               quality == 2
                   ? AbstractPhotoRenderer.Quality.LOW
                   : AbstractPhotoRenderer.Quality.HIGH);
-          int bestImageHeight;
-          // Update ratio if lens is fisheye or spherical
-          if (camera.getLens() == Camera.Lens.FISHEYE) {
-            bestImageHeight = imageWidth;
-          } else if (camera.getLens() == Camera.Lens.SPHERICAL) {
-            bestImageHeight = imageWidth / 2;
-          } else {
-            bestImageHeight = imageHeight;
-          }
-          if (this.photosCreationExecutor != null) {
-            image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-            this.photoComponent.setImage(image);
-            updateProgressBar(photoIndex++, cameraFiles.size());
-            photoRenderer.render(image, camera, this.photoComponent);
+          try {
+            int bestImageHeight;
+            // Update ratio if lens is fisheye or spherical
+            if (camera.getLens() == Camera.Lens.FISHEYE) {
+              bestImageHeight = imageWidth;
+            } else if (camera.getLens() == Camera.Lens.SPHERICAL) {
+              bestImageHeight = imageWidth / 2;
+            } else {
+              bestImageHeight = imageHeight;
+            }
+            if (this.photosCreationExecutor != null) {
+              image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
+              this.photoComponent.setImage(image);
+              updateProgressBar(photoIndex++, cameraFiles.size());
+              photoRenderer.render(image, camera, this.photoComponent);
+            }
+          } finally {
+            photoRenderer.dispose();
           }
         } else {
           // Compute 3D view offscreen image
@@ -799,7 +803,7 @@ public class PhotosPanel extends JPanel implements DialogView {
   /**
    * List model for cameras.
    */
-  private final class CamerasListModel extends AbstractListModel {
+  private final class CamerasListModel extends AbstractListModel<Camera> {
     private List<Camera> cameras;
 
     public CamerasListModel() {
@@ -817,7 +821,7 @@ public class PhotosPanel extends JPanel implements DialogView {
       return this.cameras.size();
     }
 
-    public Object getElementAt(int index) {
+    public Camera getElementAt(int index) {
       return this.cameras.get(index);
     }
   }

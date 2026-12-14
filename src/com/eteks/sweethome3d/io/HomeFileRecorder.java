@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -319,7 +321,7 @@ public class HomeFileRecorder implements HomeRecorder {
       } catch (FileNotFoundException ex) {
         if (this.acceptUrl) {
           // Then try to open file as a URL
-          URLConnection connection = new URL(name).openConnection();
+          URLConnection connection = URLTools.toURL(name).openConnection();
           connection.setUseCaches(false);
           in = connection.getInputStream();
         } else {

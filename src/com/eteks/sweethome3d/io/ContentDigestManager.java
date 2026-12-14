@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -164,7 +166,7 @@ public class ContentDigestManager {
             if (zipEntryName.startsWith(entryDirectory)
                 && !zipEntryName.equals(entryDirectory)
                 && isSignificant(zipEntryName)) {
-              Content siblingContent = new URLContent(new URL("jar:" + zipUrl + "!/"
+              Content siblingContent = new URLContent(URLTools.toURL("jar:" + zipUrl + "!/"
                   + URLEncoder.encode(zipEntryName, "UTF-8").replace("+", "%20")));
               updateMessageDigest(messageDigest, siblingContent);
             }
@@ -217,7 +219,7 @@ public class ContentDigestManager {
         if (zipEntryName.startsWith(entryDirectory)
             && !zipEntryName.equals(entryDirectory)
             && isSignificant(zipEntryName)) {
-          Content siblingContent = new URLContent(new URL("jar:" + zipUrl + "!/"
+          Content siblingContent = new URLContent(URLTools.toURL("jar:" + zipUrl + "!/"
               + URLEncoder.encode(zipEntryName, "UTF-8").replace("+", "%20")));
           updateMessageDigest(messageDigest, siblingContent);
         }
@@ -236,7 +238,7 @@ public class ContentDigestManager {
     // Open zipped stream that contains urlContent
     for (ZipEntryData zipEntry : ContentDigestManager.getInstance().getZipURLEntries(urlContent)) {
       if (isSignificant(zipEntry.getName())) {
-        Content siblingContent = new URLContent(new URL("jar:" + urlContent.getJAREntryURL() + "!/"
+        Content siblingContent = new URLContent(URLTools.toURL("jar:" + urlContent.getJAREntryURL() + "!/"
             + URLEncoder.encode(zipEntry.getName(), "UTF-8").replace("+", "%20")));
         updateMessageDigest(messageDigest, siblingContent);
       }

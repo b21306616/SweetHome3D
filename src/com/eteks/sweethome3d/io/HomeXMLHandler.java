@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.MalformedURLException;
@@ -1930,7 +1932,7 @@ public class HomeXMLHandler extends DefaultHandler {
     String contentFile = attributes.get(attributeName);
     if (contentFile != null) {
       try {
-        return new URLContent(new URL(contentFile));
+        return new URLContent(URLTools.toURL(contentFile));
       } catch (MalformedURLException ex1) {
         if (this.contentContext != null) {
           try {

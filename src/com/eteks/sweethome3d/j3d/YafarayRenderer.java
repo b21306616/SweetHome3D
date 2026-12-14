@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.j3d;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.EventQueue;
@@ -182,7 +184,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
             && !Charset.forName("US-ASCII").newEncoder().canEncode(yafarayLibraryFolder)) {
           // Copy plugins DLLs in a folder that will be accepted by YafaRay environment DLL loader
           String jarFile = YafarayRenderer.class.getResource(YafarayRenderer.class.getSimpleName() + ".class").getFile();
-          URL applicationJarUrl = new URL(jarFile.substring(0, jarFile.indexOf("!/")));
+          URL applicationJarUrl = URLTools.toURL(jarFile.substring(0, jarFile.indexOf("!/")));
           if ("file".equals(applicationJarUrl.getProtocol())) {
             File applicationJar = new File(applicationJarUrl.toURI());
             long applicationJarDate = applicationJar.lastModified();
@@ -232,6 +234,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
           System.load(yafarayLibraryFolder + "\\libstdc++-6.dll");
           System.load(yafarayLibraryFolder + "\\libyafaray_v3_core.dll");
           System.load(yafarayLibraryFolder + "\\libyafarayjni.dll");
+          System.load(yafarayLibraryFolder + "\\sh3d-yafaray-cleanup.dll");
         } else {
           System.loadLibrary("yafaray_v3_core");
           System.loadLibrary("yafarayjni");
@@ -283,7 +286,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
   private boolean useSunskyLight;
 
   private long environment;
-  private long scene;
+  private volatile long scene;
   private final Map<Selectable, String []> homeItemsNames = new HashMap<Selectable, String []>();
   private final Map<TransparentTextureKey, String> texturesCache = new HashMap<TransparentTextureKey, String>();
 
@@ -322,7 +325,9 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
       }
     }
 
-    this.scene = createScene();
+    synchronized (YafarayRenderer.class) {
+      this.scene = createScene();
+    }
 
     Home home = getHome();
     HomeEnvironment homeEnvironment = home.getEnvironment();
@@ -582,7 +587,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
     }
   }
 
-  public void render(final BufferedImage image,
+  public synchronized void render(final BufferedImage image,
                      Camera camera,
                      List<? extends Selectable> updatedItems,
                      final ImageObserver observer) throws IOException {
@@ -594,9 +599,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
     if (this.scene == 0) {
       init();
     } else if (updatedItems != null && !updatedItems.isEmpty()) {
-      clearAll();
-      this.homeItemsNames.clear();
-      this.texturesCache.clear();
+      dispose();
       init();
     }
 
@@ -657,7 +660,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
     if ("pathtracing".equals(lightingMethod)) {
       params.put("bounces", Integer.parseInt(getRenderingParameterValue("diffusedBounces")));
     }
-    Integer causticsPhotons = new Integer(getRenderingParameterValue("causticsPhotons"));
+    Integer causticsPhotons = Integer.valueOf(getRenderingParameterValue("causticsPhotons"));
     if ("pathtracing".equals(lightingMethod)) {
       params.put("caustic_type", causticsPhotons > 0 ? "photon" : "none");
       params.put("photons", causticsPhotons);
@@ -715,8 +718,8 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
         params.put("circular", true);
         break;
       case NORMAL:
-        params.put("dof_distance", new Float(getRenderingParameterValue("normalLens.focusDistance")));
-        params.put("aperture", new Float(getRenderingParameterValue("normalLens.radius")));
+        params.put("dof_distance", Float.valueOf(getRenderingParameterValue("normalLens.focusDistance")));
+        params.put("aperture", Float.valueOf(getRenderingParameterValue("normalLens.radius")));
         // No break
       case PINHOLE:
       default:
@@ -755,8 +758,8 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
    * Stops the rendering process.
    */
   public void stop() {
-    if (this.scene != 0) {
-      synchronized (YafarayRenderer.class) {
+    synchronized (YafarayRenderer.class) {
+      if (this.scene != 0) {
         // Synchronize the creation of a new rendering session
         abort();
       }
@@ -768,6 +771,15 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
    * Trying to use this renderer after a call to this method may lead to errors.
    */
   public synchronized void dispose() {
+    // The renderer lock waits for render() to finish. The class lock excludes abort().
+    synchronized (YafarayRenderer.class) {
+      if (this.scene != 0 || this.environment != 0) {
+        releaseNative();
+        this.scene = 0;
+        this.environment = 0;
+      }
+    }
+    this.homeItemsNames.clear();
     this.texturesCache.clear();
   }
 
@@ -1786,8 +1798,6 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
 
   private native void abort();
 
-  private native void clearAll();
-
   private native void startGeometry();
 
   private native void endGeometry();
@@ -1812,7 +1822,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
 
   private native void render(ImageOutput imageOutput, Map<String, Object> params);
 
-  protected native void finalize();
+  private native void releaseNative();
 
   private interface ImageOutput {
     void setPixel(int x, int y, float r, float g, float b, float a, boolean hasAlpha);

@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.viewcontroller;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
@@ -301,7 +303,7 @@ public class HelpController implements Controller {
     String helpIndex = this.preferences.getLocalizedString(HelpController.class, "helpIndex");
     try {
       // Try first to interpret contentFile as an absolute URL
-      return new URL(helpIndex);
+      return URLTools.toURL(helpIndex);
     } catch (MalformedURLException ex) {
       String classPackage = HelpController.class.getName();
       classPackage = classPackage.substring(0, classPackage.lastIndexOf(".")).replace('.', '/');
@@ -387,7 +389,7 @@ public class HelpController implements Controller {
 
     try {
       // Show built HTML text as a page read from an URL
-      showPage(new URL(null, SEARCH_RESULT_PROTOCOL + "://127.0.0.1/" + UUID.randomUUID(), new URLStreamHandler() {
+      showPage(URL.of(java.net.URI.create(SEARCH_RESULT_PROTOCOL + "://127.0.0.1/" + UUID.randomUUID()), new URLStreamHandler() {
           @Override
           protected URLConnection openConnection(URL url) throws IOException {
             return new URLConnection(url) {
@@ -526,10 +528,9 @@ public class HelpController implements Controller {
 
     private void addReferencedDocument(String referencedDocument) {
       try {
-        URL url = new URL(getBase(), referencedDocument);
+        URL url = URLTools.toURL(getBase(), referencedDocument);
         if (!isBrowserPage(url)) {
-          URL urlWithNoAnchor = new URL(
-              url.getProtocol(), url.getHost(), url.getPort(), url.getFile());
+          URL urlWithNoAnchor = URLTools.toURL(url.toExternalForm().split("#", 2)[0]);
           this.referencedDocuments.add(urlWithNoAnchor);
         }
       } catch (MalformedURLException e) {

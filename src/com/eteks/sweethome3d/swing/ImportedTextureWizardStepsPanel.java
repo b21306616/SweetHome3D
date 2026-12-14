@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -110,7 +112,7 @@ public class ImportedTextureWizardStepsPanel extends JPanel implements View {
   private JLabel                          nameLabel;
   private JTextField                      nameTextField;
   private JLabel                          categoryLabel;
-  private JComboBox                       categoryComboBox;
+  private JComboBox<TexturesCategory> categoryComboBox;
   private JLabel                          creatorLabel;
   private JTextField                      creatorTextField;
   private JLabel                          widthLabel;
@@ -175,7 +177,7 @@ public class ImportedTextureWizardStepsPanel extends JPanel implements View {
             boolean documentShown = false;
             try {
               // Display Find models page in browser
-              documentShown = SwingTools.showDocumentInBrowser(new URL(findImagesUrl));
+              documentShown = SwingTools.showDocumentInBrowser(URLTools.toURL(findImagesUrl));
             } catch (MalformedURLException ex) {
               // Document isn't shown
             }
@@ -213,7 +215,7 @@ public class ImportedTextureWizardStepsPanel extends JPanel implements View {
         public boolean importData(JComponent comp, Transferable transferedFiles) {
           boolean success = false;
           try {
-            List<File> files = (List<File>)transferedFiles.getTransferData(DataFlavor.javaFileListFlavor);
+            List<File> files = HomeTransferableList.readList(transferedFiles, DataFlavor.javaFileListFlavor, File.class);
             for (File file : files) {
               final String textureName = file.getAbsolutePath();
               // Try to import the first file that would be accepted by content manager
@@ -282,7 +284,7 @@ public class ImportedTextureWizardStepsPanel extends JPanel implements View {
 
     this.categoryLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         ImportedTextureWizardStepsPanel.class, "categoryLabel.text"));
-    this.categoryComboBox = new JComboBox(preferences.getTexturesCatalog().getCategories().toArray());
+    this.categoryComboBox = new JComboBox<>(preferences.getTexturesCatalog().getCategories().toArray(TexturesCategory[]::new));
     this.categoryComboBox.setEditable(true);
     final ComboBoxEditor defaultEditor = this.categoryComboBox.getEditor();
     // Change editor to edit category name

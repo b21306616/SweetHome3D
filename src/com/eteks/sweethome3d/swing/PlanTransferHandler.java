@@ -168,7 +168,7 @@ public class PlanTransferHandler extends LocatedTransferHandler {
         && this.homeController.getPlanController() != null) {
       try {
         List<Selectable> transferedItems =
-            (List<Selectable>)transferable.getTransferData(HomeTransferableList.HOME_FLAVOR);
+            HomeTransferableList.readList(transferable, HomeTransferableList.HOME_FLAVOR, Selectable.class);
         Point2D dropLocation = getDropModelLocation(destination);
         this.homeController.getPlanController().startDraggedItems(transferedItems,
             (float)dropLocation.getX(), (float)dropLocation.getY());
@@ -232,10 +232,10 @@ public class PlanTransferHandler extends LocatedTransferHandler {
         List<DataFlavor> flavorList = Arrays.asList(transferable.getTransferDataFlavors());
         if (flavorList.contains(HomeTransferableList.HOME_FLAVOR)) {
           return importHomeTransferableList(destination,
-              (List<Selectable>)transferable.getTransferData(HomeTransferableList.HOME_FLAVOR));
+              HomeTransferableList.readList(transferable, HomeTransferableList.HOME_FLAVOR, Selectable.class));
         } else {
           return importFileList(destination,
-              (List<File>)transferable.getTransferData(DataFlavor.javaFileListFlavor));
+              HomeTransferableList.readList(transferable, DataFlavor.javaFileListFlavor, File.class));
         }
       } catch (UnsupportedFlavorException ex) {
         throw new RuntimeException("Can't import", ex);

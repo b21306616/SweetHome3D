@@ -1,0 +1,29 @@
+<project name="DesktopChecks" basedir="../.." default="test">
+  <property name="jar" location="install/SweetHome3D-7.6.1.jar"/>
+  <property name="dest" location="${basedir}/out/desktop"/>
+  <target name="test">
+    <fail message="Run ant jarExecutable first."><condition><not><available file="${jar}"/></not></condition></fail>
+    <delete dir="${dest}"/>
+    <mkdir dir="${dest}"/>
+    <unzip src="${jar}" dest="${dest}">
+      <patternset includes="**/*.jar,**/*.dll"/>
+    </unzip>
+    <path id="desktop.path">
+      <pathelement location="${jar}"/>
+      <fileset dir="${dest}" includes="**/*.jar"/>
+      <pathelement location="${dest}"/>
+    </path>
+    <javac srcdir="test/desktop" destdir="${dest}" release="25" includeantruntime="false"
+           encoding="UTF-8" classpathref="desktop.path">
+      <compilerarg value="-Xlint:deprecation,unchecked,removal,dep-ann"/>
+      <compilerarg value="-Werror"/>
+    </javac>
+    <java classname="DesktopTest" fork="true" failonerror="true" timeout="180000" classpathref="desktop.path">
+      <jvmarg value="--enable-native-access=ALL-UNNAMED"/>
+      <jvmarg value="--add-opens=java.desktop/java.awt=ALL-UNNAMED"/>
+      <jvmarg value="--add-opens=java.desktop/sun.awt=ALL-UNNAMED"/>
+      <sysproperty key="jogamp.gluegen.UseTempJarCache" value="false"/>
+      <sysproperty key="java.library.path" value="${dest}/java3d-1.6/windows/amd64;${dest}/yafaray/windows/x64"/>
+    </java>
+  </target>
+</project>

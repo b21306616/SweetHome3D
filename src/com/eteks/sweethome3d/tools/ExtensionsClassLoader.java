@@ -48,7 +48,7 @@ public class ExtensionsClassLoader extends ClassLoader {
   private final ProtectionDomain protectionDomain;
   private final String []        applicationPackages;
 
-  private final Map    extensionDlls = new HashMap();
+  private final Map<String, String> extensionDlls = new HashMap<>();
   private JarFile []   extensionJars = null;
 
   /**
@@ -121,7 +121,7 @@ public class ExtensionsClassLoader extends ClassLoader {
     }
 
     // Create a list containing only URLs
-    ArrayList extensionJarsAndDlls = new ArrayList();
+    ArrayList<URL> extensionJarsAndDlls = new ArrayList<>();
     for (int i = 0; i < extensionJarAndDllResources.length; i++) {
       URL extensionJarOrDllUrl = getResource(extensionJarAndDllResources [i]);
       if (extensionJarOrDllUrl != null) {
@@ -133,7 +133,7 @@ public class ExtensionsClassLoader extends ClassLoader {
     }
 
     // Find extension Jars and DLLs
-    ArrayList extensionJars = new ArrayList();
+    ArrayList<JarFile> extensionJars = new ArrayList<>();
     for (int i = 0; i < extensionJarsAndDlls.size(); i++) {
       URL extensionJarOrDllUrl = (URL)extensionJarsAndDlls.get(i);
       try {
@@ -144,7 +144,7 @@ public class ExtensionsClassLoader extends ClassLoader {
         String extensionJarOrDllFile;
         if (extensionJarOrDllUrl.getProtocol().equals("jar")) {
           // Don't instantiate connection to a file accessed by jar protocol otherwise it might download again its jar container
-          URL jarEntryUrl = new URL(extensionJarOrDllUrlFile.substring(0, extensionJarOrDllUrlFile.indexOf("!/")));
+          URL jarEntryUrl = URLTools.toURL(extensionJarOrDllUrlFile.substring(0, extensionJarOrDllUrlFile.indexOf("!/")));
           URLConnection jarEntryUrlConnection = jarEntryUrl.openConnection();
           // connection.getLastModified() on an entry returns get modification date of the jar file itself
           extensionJarOrDllFileDate = jarEntryUrlConnection.getLastModified();
@@ -226,7 +226,7 @@ public class ExtensionsClassLoader extends ClassLoader {
 
     // Create extensionJars array
     if (extensionJars.size() > 0) {
-      this.extensionJars = (JarFile [])extensionJars.toArray(new JarFile [extensionJars.size()]);
+      this.extensionJars = extensionJars.toArray(new JarFile [extensionJars.size()]);
     }
   }
 
@@ -321,7 +321,7 @@ public class ExtensionsClassLoader extends ClassLoader {
    * Returns the library path of an extension DLL.
    */
   protected String findLibrary(String libname) {
-    return (String)this.extensionDlls.get(libname);
+    return this.extensionDlls.get(libname);
   }
 
   /**
@@ -336,7 +336,7 @@ public class ExtensionsClassLoader extends ClassLoader {
         JarEntry jarEntry = extensionJar.getJarEntry(name);
         if (jarEntry != null) {
           try {
-            return new URL("jar:file:" + extensionJar.getName() + "!/" + jarEntry.getName());
+            return URLTools.toURL("jar:" + new File(extensionJar.getName()).toURI() + "!/" + jarEntry.getName());
           } catch (MalformedURLException ex) {
             // Forget that we could have found a resource
           }

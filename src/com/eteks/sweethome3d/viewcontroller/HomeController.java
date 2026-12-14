@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.viewcontroller;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
@@ -27,7 +29,6 @@ import java.lang.ref.WeakReference;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
-import java.security.AccessControlException;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.ParseException;
@@ -2447,7 +2448,7 @@ public class HomeController implements Controller {
         if (deploymentInformation != null) {
           applicationVersion += " " + deploymentInformation;
         }
-      } catch (AccessControlException ex) {
+      } catch (SecurityException ex) {
         // Ignore com.eteks.sweethome3d.deploymentInformation property since it can't be read
       }
       return applicationVersion;
@@ -3173,6 +3174,7 @@ public class HomeController implements Controller {
    * @deprecated {@link #setVisualProperty(String, Object) setVisualProperty} should be replaced by a call to
    * {@link #setHomeProperty(String, String)} to ensure the property can be easily saved and read.
    */
+  @Deprecated
   public void setVisualProperty(String propertyName,
                                 Object propertyValue) {
     this.home.setVisualProperty(propertyName, propertyValue);
@@ -3196,7 +3198,7 @@ public class HomeController implements Controller {
     if (updatesUrl != null && updatesUrl.length() > 0) {
       final URL url;
       try {
-        url = new URL(updatesUrl);
+        url = URLTools.toURL(updatesUrl);
       } catch (MalformedURLException ex) {
         ex.printStackTrace();
         return;
@@ -3567,9 +3569,9 @@ public class HomeController implements Controller {
           try {
             String language = attributes.getValue("lang");
             if (language == null) {
-              this.update.setDefaultDownloadPage(new URL(this.baseUrl, url));
+              this.update.setDefaultDownloadPage(URLTools.toURL(this.baseUrl, url));
             } else if (preferences.getLanguage().equals(language)) {
-              this.update.setDownloadPage(new URL(this.baseUrl, url));
+              this.update.setDownloadPage(URLTools.toURL(this.baseUrl, url));
             }
           } catch (MalformedURLException ex) {
             // Ignore bad URLs
@@ -3622,7 +3624,7 @@ public class HomeController implements Controller {
           String size = attributes.getValue("size");
           if (size != null) {
             try {
-              this.update.setSize(new Long (size));
+              this.update.setSize(Long.valueOf(size));
             } catch (NumberFormatException ex) {
               // Ignore malformed number
             }

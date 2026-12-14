@@ -710,7 +710,7 @@ public class WallController implements Controller {
       if (arcExtent != null) {
         setArcExtentInDegrees((float)Math.toDegrees(arcExtent));
       } else {
-        setArcExtentInDegrees(selectedWalls.size() == 1 ? new Float(0) : null);
+        setArcExtentInDegrees(selectedWalls.size() == 1 ? Float.valueOf(0) : null);
       }
     }
   }

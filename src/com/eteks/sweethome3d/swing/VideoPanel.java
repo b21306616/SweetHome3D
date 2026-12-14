@@ -67,7 +67,6 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Field;
 import java.net.URL;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -193,7 +192,7 @@ public class VideoPanel extends JPanel implements DialogView {
   private JLabel                progressLabel;
   private JProgressBar          progressBar;
   private JLabel                videoFormatLabel;
-  private JComboBox             videoFormatComboBox;
+  private JComboBox<VideoFormat> videoFormatComboBox;
   private String                videoFormatComboBoxFormat;
   private JLabel                qualityLabel;
   private JSlider               qualitySlider;
@@ -204,7 +203,7 @@ public class VideoPanel extends JPanel implements DialogView {
   private JSpinner              timeSpinner;
   private JLabel                dayNightLabel;
   private JLabel                rendererLabel;
-  private JComboBox             rendererComboBox;
+  private JComboBox<String> rendererComboBox;
   private JCheckBox             ceilingLightEnabledCheckBox;
   private String                dialogTitle;
   private ExecutorService       videoCreationExecutor;
@@ -556,7 +555,7 @@ public class VideoPanel extends JPanel implements DialogView {
 
     // Create video format label and combo box bound to WIDTH, HEIGHT, ASPECT_RATIO and FRAME_RATE controller properties
     this.videoFormatLabel = new JLabel();
-    this.videoFormatComboBox = new JComboBox(VIDEO_FORMATS);
+    this.videoFormatComboBox = new JComboBox<>(VIDEO_FORMATS);
     this.videoFormatComboBox.setMaximumRowCount(VIDEO_FORMATS.length);
     this.videoFormatComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
@@ -781,7 +780,7 @@ public class VideoPanel extends JPanel implements DialogView {
     dayNightListener.propertyChange(null);
 
     this.rendererLabel = new JLabel();
-    this.rendererComboBox = new JComboBox(AbstractPhotoRenderer.getAvailableRenderers().toArray());
+    this.rendererComboBox = new JComboBox<>(AbstractPhotoRenderer.getAvailableRenderers().toArray(String[]::new));
     this.rendererComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
@@ -1531,6 +1530,9 @@ public class VideoPanel extends JPanel implements DialogView {
           this.preferences.getLocalizedString(VideoPanel.class, "outOfMemory.message"));
       file = null;
     } finally {
+      if (frameGenerator != null) {
+        frameGenerator.dispose();
+      }
       this.videoFile = file;
       EventQueue.invokeLater(new Runnable() {
           public void run() {
@@ -1775,7 +1777,6 @@ public class VideoPanel extends JPanel implements DialogView {
     private final javax.media.format.VideoFormat format;
     private int                                  imageIndex;
     private boolean                              stopped;
-    private Object                               mainThreadContext;
 
     public ImageSourceStream(VideoFormat format,
                              FrameGenerator frameGenerator,
@@ -1785,12 +1786,6 @@ public class VideoPanel extends JPanel implements DialogView {
       this.framesPath = framesPath;
       this.progressModel = progressModel;
       this.format = format;
-      try {
-        // Retrieve main thread AppContext instance by reflection
-        this.mainThreadContext = Class.forName("sun.awt.AppContext").getMethod("getAppContext").invoke(null);
-      } catch (Throwable ex) {
-        // Let's consider app context is not necessary for the program
-      }
     }
 
     /**
@@ -1811,7 +1806,6 @@ public class VideoPanel extends JPanel implements DialogView {
         buffer.setEOM(true);
         buffer.setLength(0);
       } else {
-        checkAppContext();
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         BufferedImage frame = this.frameGenerator.renderImageAt(this.framesPath [this.imageIndex],
             this.imageIndex == this.framesPath.length - 1);
@@ -1828,31 +1822,6 @@ public class VideoPanel extends JPanel implements DialogView {
               progressModel.setValue(progressionValue);
             }
           });
-      }
-    }
-
-    /**
-     * Checks that app context is correct.
-     */
-    private void checkAppContext() {
-      if (this.mainThreadContext != null) {
-        try {
-          // Check by reflection that sun.awt.AppContext.getAppContext() doesn't return null
-          // (required by ImageIO.write() and other JMF internal calls) to apply workaround proposed at
-          // http://stackoverflow.com/questions/17223304/appcontext-is-null-from-rmi-thread-with-java-7-update-25
-          Class<?> appContextClass = Class.forName("sun.awt.AppContext");
-          if (appContextClass.getMethod("getAppContext").invoke(null) == null) {
-            Field field = appContextClass.getDeclaredField("threadGroup2appContext");
-            field.setAccessible(true);
-            Map threadGroup2appContext = (Map)field.get(null);
-            ThreadGroup currentThreadGroup = Thread.currentThread().getThreadGroup();
-            threadGroup2appContext.put(currentThreadGroup, this.mainThreadContext);
-          }
-        } catch (Throwable ex) {
-          // Let's consider app context is not necessary for the program
-        }
-        // Don't need mainThreadContext anymore
-        this.mainThreadContext = null;
       }
     }
 
@@ -1897,6 +1866,9 @@ public class VideoPanel extends JPanel implements DialogView {
 
     public abstract BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException;
 
+    void dispose() {
+    }
+
     protected void checkLaunchingThreadIsntInterrupted() throws InterruptedIOException {
       if (this.launchingThread.isInterrupted()) {
         throw new InterruptedIOException("Lauching thread interrupted");
@@ -1917,20 +1889,21 @@ public class VideoPanel extends JPanel implements DialogView {
       this.image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
     }
 
-    public BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException {
-      try {
-        checkLaunchingThreadIsntInterrupted();
-        this.renderer.render(this.image, frameCamera, null);
-        checkLaunchingThreadIsntInterrupted();
-        return image;
-      } catch(InterruptedIOException ex) {
+    public synchronized BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException {
+      checkLaunchingThreadIsntInterrupted();
+      if (this.renderer == null) {
+        throw new InterruptedIOException("Video creation ended");
+      }
+      this.renderer.render(this.image, frameCamera, null);
+      checkLaunchingThreadIsntInterrupted();
+      return this.image;
+    }
+
+    @Override
+    synchronized void dispose() {
+      if (this.renderer != null) {
+        this.renderer.dispose();
         this.renderer = null;
-        throw ex;
-      } finally {
-        if (last) {
-          this.renderer.dispose();
-          this.renderer = null;
-        }
       }
     }
   }

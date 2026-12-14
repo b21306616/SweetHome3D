@@ -24,7 +24,6 @@ import java.beans.PropertyChangeSupport;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.security.AccessControlException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -37,7 +36,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.Properties;
-import java.util.PropertyPermission;
 import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
 
@@ -180,12 +178,12 @@ public abstract class UserPreferences {
     try {
       int underscoreIndex = this.language.indexOf("_");
       if (underscoreIndex != -1) {
-        Locale.setDefault(new Locale(this.language.substring(0, underscoreIndex),
+        Locale.setDefault(Locale.of(this.language.substring(0, underscoreIndex),
             this.language.substring(underscoreIndex + 1)));
       } else {
-        Locale.setDefault(new Locale(this.language, this.defaultCountry));
+        Locale.setDefault(Locale.of(this.language, this.defaultCountry));
       }
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       // Let's keep default language even if it's not supported
       this.language = Locale.getDefault().getLanguage();
     }
@@ -328,19 +326,11 @@ public abstract class UserPreferences {
 
   /**
    * Returns <code>true</code> if the language in preferences can be set.
-   * @return <code>true</code> except if <code>user.language</code> System property isn't writable.
+   * @return <code>true</code> on the Java 25 desktop.
    * @since 3.4
    */
   public boolean isLanguageEditable() {
-    try {
-      SecurityManager securityManager = System.getSecurityManager();
-      if (securityManager != null) {
-        securityManager.checkPermission(new PropertyPermission("user.language", "write"));
-      }
-      return true;
-    } catch (AccessControlException ex) {
-      return false;
-    }
+    return true;
   }
 
   /**

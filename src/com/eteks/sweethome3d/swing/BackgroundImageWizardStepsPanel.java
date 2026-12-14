@@ -173,7 +173,7 @@ public class BackgroundImageWizardStepsPanel extends JPanel implements View {
         public boolean importData(JComponent comp, Transferable transferedFiles) {
           boolean success = true;
           try {
-            List<File> files = (List<File>)transferedFiles.getTransferData(DataFlavor.javaFileListFlavor);
+            List<File> files = HomeTransferableList.readList(transferedFiles, DataFlavor.javaFileListFlavor, File.class);
             final String imageName = files.get(0).getAbsolutePath();
             EventQueue.invokeLater(new Runnable() {
                 public void run() {

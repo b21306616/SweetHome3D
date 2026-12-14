@@ -152,9 +152,9 @@ public class ObserverCameraPanel extends JPanel implements DialogView {
     // Create yaw label and spinner bound to YAW controller property
     this.yawLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         ObserverCameraPanel.class, "yawLabel.text"));
-    final SpinnerNumberModel yawSpinnerModel = new SpinnerNumberModel(new Float(0), new Float(-10000), new Float(10000), new Float(5));
+    final SpinnerNumberModel yawSpinnerModel = new SpinnerNumberModel(Float.valueOf(0), Float.valueOf(-10000), Float.valueOf(10000), Float.valueOf(5));
     this.yawSpinner = new AutoCommitSpinner(yawSpinnerModel, new DecimalFormat("0.#"));
-    yawSpinnerModel.setValue(new Float((float)Math.toDegrees(controller.getYaw())));
+    yawSpinnerModel.setValue(Float.valueOf((float)Math.toDegrees(controller.getYaw())));
     yawSpinnerModel.addChangeListener(new ChangeListener() {
         public void stateChanged(ChangeEvent ev) {
           controller.setYaw((float)Math.toRadians(((Number)yawSpinnerModel.getValue()).floatValue()));
@@ -163,16 +163,16 @@ public class ObserverCameraPanel extends JPanel implements DialogView {
     controller.addPropertyChangeListener(ObserverCameraController.Property.YAW,
         new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent ev) {
-            yawSpinnerModel.setValue(new Float((float)Math.toDegrees(controller.getYaw())));
+            yawSpinnerModel.setValue(Float.valueOf((float)Math.toDegrees(controller.getYaw())));
           }
         });
 
     // Create pitch label and spinner bound to SPIN controller property
     this.pitchLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         ObserverCameraPanel.class, "pitchLabel.text"));
-    final SpinnerNumberModel pitchSpinnerModel = new SpinnerNumberModel(new Float(0), new Float(-90), new Float(90), new Float(5));
+    final SpinnerNumberModel pitchSpinnerModel = new SpinnerNumberModel(Float.valueOf(0), Float.valueOf(-90), Float.valueOf(90), Float.valueOf(5));
     this.pitchSpinner = new AutoCommitSpinner(pitchSpinnerModel, new DecimalFormat("0.#"));
-    pitchSpinnerModel.setValue(new Float((float)Math.toDegrees(controller.getPitch())));
+    pitchSpinnerModel.setValue(Float.valueOf((float)Math.toDegrees(controller.getPitch())));
     pitchSpinnerModel.addChangeListener(new ChangeListener() {
         public void stateChanged(ChangeEvent ev) {
           controller.setPitch((float)Math.toRadians(((Number)pitchSpinnerModel.getValue()).floatValue()));
@@ -181,16 +181,16 @@ public class ObserverCameraPanel extends JPanel implements DialogView {
     controller.addPropertyChangeListener(ObserverCameraController.Property.PITCH,
         new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent ev) {
-            pitchSpinnerModel.setValue(new Float((float)Math.toDegrees(controller.getPitch())));
+            pitchSpinnerModel.setValue(Float.valueOf((float)Math.toDegrees(controller.getPitch())));
           }
         });
 
     // Create field of view label and spinner bound to FIELD_OF_VIEW controller property
     this.fieldOfViewLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         ObserverCameraPanel.class, "fieldOfViewLabel.text"));
-    final SpinnerNumberModel fieldOfViewSpinnerModel = new SpinnerNumberModel(new Float(10), new Float(2), new Float(120), new Float(1));
+    final SpinnerNumberModel fieldOfViewSpinnerModel = new SpinnerNumberModel(Float.valueOf(10), Float.valueOf(2), Float.valueOf(120), Float.valueOf(1));
     this.fieldOfViewSpinner = new AutoCommitSpinner(fieldOfViewSpinnerModel, new DecimalFormat("0.#"));
-    fieldOfViewSpinnerModel.setValue(new Float((float)Math.toDegrees(controller.getFieldOfView())));
+    fieldOfViewSpinnerModel.setValue(Float.valueOf((float)Math.toDegrees(controller.getFieldOfView())));
     fieldOfViewSpinnerModel.addChangeListener(new ChangeListener() {
         public void stateChanged(ChangeEvent ev) {
           controller.setFieldOfView((float)Math.toRadians(((Number)fieldOfViewSpinnerModel.getValue()).floatValue()));
@@ -199,7 +199,7 @@ public class ObserverCameraPanel extends JPanel implements DialogView {
     controller.addPropertyChangeListener(ObserverCameraController.Property.FIELD_OF_VIEW,
         new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent ev) {
-            fieldOfViewSpinnerModel.setValue(new Float((float)Math.toDegrees(controller.getFieldOfView())));
+            fieldOfViewSpinnerModel.setValue(Float.valueOf((float)Math.toDegrees(controller.getFieldOfView())));
           }
         });
 

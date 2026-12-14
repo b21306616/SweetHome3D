@@ -85,7 +85,7 @@ public class CompassPanel extends JPanel implements DialogView {
   private JLabel                  latitudeLabel;
   private JSpinner                latitudeSpinner;
   private JLabel                  timeZoneLabel;
-  private JComboBox               timeZoneComboBox;
+  private JComboBox<String> timeZoneComboBox;
   private JLabel                  northDirectionLabel;
   private JSpinner                northDirectionSpinner;
   private String                  dialogTitle;
@@ -199,7 +199,7 @@ public class CompassPanel extends JPanel implements DialogView {
       });
 
     this.latitudeLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, CompassPanel.class, "latitudeLabel.text"));
-    final SpinnerNumberModel latitudeSpinnerModel = new SpinnerNumberModel(new Float(0), new Float(-90), new Float(90), new Float(5));
+    final SpinnerNumberModel latitudeSpinnerModel = new SpinnerNumberModel(Float.valueOf(0), Float.valueOf(-90), Float.valueOf(90), Float.valueOf(5));
     this.latitudeSpinner = new AutoCommitSpinner(latitudeSpinnerModel);
     // Change positive / negative notation by North / South
     JFormattedTextField textField = ((DefaultEditor)this.latitudeSpinner.getEditor()).getTextField();
@@ -223,7 +223,7 @@ public class CompassPanel extends JPanel implements DialogView {
       });
 
     this.longitudeLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, CompassPanel.class, "longitudeLabel.text"));
-    final SpinnerNumberModel longitudeSpinnerModel = new SpinnerNumberModel(new Float(0), new Float(-180), new Float(180), new Float(5));
+    final SpinnerNumberModel longitudeSpinnerModel = new SpinnerNumberModel(Float.valueOf(0), Float.valueOf(-180), Float.valueOf(180), Float.valueOf(5));
     this.longitudeSpinner = new AutoCommitSpinner(longitudeSpinnerModel);
     // Change positive / negative notation by East / West
     textField = ((DefaultEditor)this.longitudeSpinner.getEditor()).getTextField();
@@ -263,7 +263,7 @@ public class CompassPanel extends JPanel implements DialogView {
     }
     String [] timeZoneIdsArray = timeZoneIds.toArray(new String [timeZoneIds.size()]);
     Arrays.sort(timeZoneIdsArray);
-    this.timeZoneComboBox = new JComboBox(timeZoneIdsArray);
+    this.timeZoneComboBox = new JComboBox<>(timeZoneIdsArray);
     this.timeZoneComboBox.setSelectedItem(controller.getTimeZone());
     final PropertyChangeListener timeZoneChangeListener = new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {
@@ -306,7 +306,7 @@ public class CompassPanel extends JPanel implements DialogView {
     // Create a spinner model able to choose an angle modulo 360
     final SpinnerNumberModel northDirectionSpinnerModel = new AutoCommitSpinner.SpinnerModuloNumberModel(0, 0, 360, 5);
     this.northDirectionSpinner = new AutoCommitSpinner(northDirectionSpinnerModel);
-    northDirectionSpinnerModel.setValue(new Integer(Math.round(controller.getNorthDirectionInDegrees())));
+    northDirectionSpinnerModel.setValue(Integer.valueOf(Math.round(controller.getNorthDirectionInDegrees())));
     this.northDirectionComponent = new JComponent() {
         @Override
         public Dimension getPreferredSize() {

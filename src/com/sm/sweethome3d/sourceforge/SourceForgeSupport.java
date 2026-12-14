@@ -19,6 +19,8 @@
  */
 package com.sm.sweethome3d.sourceforge;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.EventQueue;
 import java.awt.GridBagLayout;
 import java.awt.Image;
@@ -151,6 +153,9 @@ public final class SourceForgeSupport {
   private static boolean isExistingInstallation(File preferencesFolder) {
     if (new File(preferencesFolder, PREFERENCES_FILE).exists()) {
       return true;
+    }
+    if (OperatingSystem.isWindows()) {
+      return false; // The JDK 25 profile is independent of legacy installations.
     }
     try {
       Preferences root = Preferences.userRoot();
@@ -302,7 +307,7 @@ public final class SourceForgeSupport {
           String url = toolbarButtonConfig.getToolbarButtonUrl();
           if (url != null) {
             try {
-              SwingTools.showDocumentInBrowser(new URL(url));
+              SwingTools.showDocumentInBrowser(URLTools.toURL(url));
             } catch (MalformedURLException ex) {
               ex.printStackTrace();
             }

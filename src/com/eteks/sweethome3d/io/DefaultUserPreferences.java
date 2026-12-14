@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.math.BigDecimal;
 import java.net.MalformedURLException;
@@ -161,7 +163,7 @@ public class DefaultUserPreferences extends UserPreferences {
     }
     try {
       // Try first to interpret contentFile as an absolute URL
-      return new URLContent(new URL(contentFile));
+      return new URLContent(URLTools.toURL(contentFile));
     } catch (MalformedURLException ex) {
       // Otherwise find if it's a resource
       return new ResourceURLContent(DefaultFurnitureCatalog.class, contentFile);

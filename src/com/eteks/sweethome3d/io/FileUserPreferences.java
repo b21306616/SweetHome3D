@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.BufferedInputStream;
@@ -181,7 +183,7 @@ public class FileUserPreferences extends UserPreferences {
   static {
     PreferencesURLContent dummyURLContent = null;
     try {
-      dummyURLContent = new PreferencesURLContent(new URL("file:/missingSweetHome3DContent"));
+      dummyURLContent = new PreferencesURLContent(URLTools.toURL("file:/missingSweetHome3DContent"));
     } catch (MalformedURLException ex) {
     }
     MISSING_CONTENT = dummyURLContent;
@@ -528,8 +530,8 @@ public class FileUserPreferences extends UserPreferences {
       }
       int underscoreIndex = language.indexOf('_');
       Locale locale = underscoreIndex < 0
-          ? new Locale(language)
-          : new Locale(language.substring(0, underscoreIndex), language.substring(underscoreIndex + 1));
+          ? Locale.of(language)
+          : Locale.of(language.substring(0, underscoreIndex), language.substring(underscoreIndex + 1));
       description += locale.getDisplayLanguage(Locale.ENGLISH);
       if (underscoreIndex >= 0) {
         description += " (" + locale.getDisplayCountry(Locale.ENGLISH) + ")";
@@ -859,9 +861,9 @@ public class FileUserPreferences extends UserPreferences {
         URL url;
         if (content.startsWith(preferencesFolderUrl)
             || content.startsWith("jar:" + preferencesFolderUrl)) {
-          url = new URL(content);
+          url = URLTools.toURL(content);
         } else {
-          url = new URL(content.replace("file:", preferencesFolderUrl));
+          url = URLTools.toURL(content.replace("file:", preferencesFolderUrl));
         }
         PreferencesURLContent urlContent = new PreferencesURLContent(url);
         // Check if a local file exists
@@ -1273,7 +1275,7 @@ public class FileUserPreferences extends UserPreferences {
             // If content is a JAR entry copy the content of its URL and rebuild a new URL content from
             // this copy and the entry name
             PreferencesURLContent copiedContent = copyToPreferencesURLContent(new URLContent(urlContent.getJAREntryURL()), contentPrefix);
-            preferencesContent = new PreferencesURLContent(new URL("jar:" + copiedContent.getURL() + "!/" + urlContent.getJAREntryName()));
+            preferencesContent = new PreferencesURLContent(URLTools.toURL("jar:" + copiedContent.getURL() + "!/" + urlContent.getJAREntryName()));
           } catch (MalformedURLException ex) {
             // Shouldn't happen
             throw new RecorderException("Can't build URL", ex);

@@ -165,7 +165,7 @@ public class FurnitureTransferHandler extends LocatedTransferHandler {
       try {
         List<DataFlavor> flavorList = Arrays.asList(transferable.getTransferDataFlavors());
         if (flavorList.contains(HomeTransferableList.HOME_FLAVOR)) {
-          List<Selectable> items = (List<Selectable>)transferable.getTransferData(HomeTransferableList.HOME_FLAVOR);
+          List<Selectable> items = HomeTransferableList.readList(transferable, HomeTransferableList.HOME_FLAVOR, Selectable.class);
           List<HomePieceOfFurniture> furniture = Home.getFurnitureSubList(items);
           if (isDrop()) {
             HomePieceOfFurniture beforePiece = getDropPieceOfFurniture(destination);
@@ -186,7 +186,7 @@ public class FurnitureTransferHandler extends LocatedTransferHandler {
           }
           return true;
         } else {
-          List<File> files = (List<File>)transferable.getTransferData(DataFlavor.javaFileListFlavor);
+          List<File> files = HomeTransferableList.readList(transferable, DataFlavor.javaFileListFlavor, File.class);
           final List<String> importableModels = getModelContents(files, this.contentManager);
           EventQueue.invokeLater(new Runnable() {
               public void run() {

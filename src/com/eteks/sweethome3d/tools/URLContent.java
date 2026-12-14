@@ -107,7 +107,7 @@ public class URLContent implements Content {
     }
     try {
       String file = this.url.getFile();
-      return new URL(file.substring(0, file.indexOf("!/")));
+      return URLTools.toURL(file.substring(0, file.indexOf("!/")));
     } catch (MalformedURLException ex) {
       throw new IllegalStateException("Invalid URL base for JAR entry", ex);
     }

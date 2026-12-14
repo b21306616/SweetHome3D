@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
@@ -58,7 +60,7 @@ class ResourceBundleTools {
     for (String suffix : suffixes) {
       try {
         // Return a stream managed by URLContent to be able to delete the writable files accessed with jar protocol
-        URLContent content = new URLContent(new URL("jar:" + pluginFurnitureCatalogUrl.toURI() + "!/" + familyName + suffix));
+        URLContent content = new URLContent(URLTools.toURL("jar:" + pluginFurnitureCatalogUrl.toURI() + "!/" + familyName + suffix));
         InputStream in = content.openStream();
         if (in != null) {
           final ResourceBundle parentResourceBundle = resourceBundle;

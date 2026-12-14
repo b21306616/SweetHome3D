@@ -208,7 +208,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
     private JLabel                  chosenTextureLabel;
     private ScaledImageComponent    texturePreviewComponent;
     private JLabel                  availableTexturesLabel;
-    private JList                   availableTexturesList;
+    private JList<CatalogTexture> availableTexturesList;
     private JLabel                  xOffsetLabel;
     private JSpinner                xOffsetSpinner;
     private JLabel                  yOffsetLabel;
@@ -241,7 +241,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
       this.availableTexturesLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
           TextureChoiceComponent.class, "availableTexturesLabel.text"));
       final TexturesCatalogListModel texturesListModel = new TexturesCatalogListModel(preferences.getTexturesCatalog());
-      this.availableTexturesList = new JList(texturesListModel) {
+      this.availableTexturesList = new JList<>(texturesListModel) {
           @Override
           public JToolTip createToolTip() {
             if (toolTip.isTipTextComplete()) {
@@ -385,7 +385,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
             @Override
             public boolean importData(JComponent comp, Transferable transferedFiles) {
               try {
-                List<File> files = (List<File>)transferedFiles.getTransferData(DataFlavor.javaFileListFlavor);
+                List<File> files = HomeTransferableList.readList(transferedFiles, DataFlavor.javaFileListFlavor, File.class);
                 final String textureName = files.get(0).getAbsolutePath();
                 EventQueue.invokeLater(new Runnable() {
                     public void run() {
@@ -403,7 +403,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
 
         this.xOffsetLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, TextureChoiceComponent.class,
             "xOffsetLabel.text"));
-        final SpinnerNumberModel xOffsetSpinnerModel = new SpinnerNumberModel(new Float(0f), new Float(0f), new Float(100f), new Float(5f));
+        final SpinnerNumberModel xOffsetSpinnerModel = new SpinnerNumberModel(Float.valueOf(0f), Float.valueOf(0f), Float.valueOf(100f), Float.valueOf(5f));
         this.xOffsetSpinner = new AutoCommitSpinner(xOffsetSpinnerModel);
         ChangeListener textureAttributeChangeListener = new ChangeListener() {
             public void stateChanged(ChangeEvent ev) {
@@ -414,7 +414,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
 
         this.yOffsetLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, TextureChoiceComponent.class,
             "yOffsetLabel.text"));
-        final SpinnerNumberModel yOffsetSpinnerModel = new SpinnerNumberModel(new Float(0f), new Float(0f), new Float(100f), new Float(5f));
+        final SpinnerNumberModel yOffsetSpinnerModel = new SpinnerNumberModel(Float.valueOf(0f), Float.valueOf(0f), Float.valueOf(100f), Float.valueOf(5f));
         this.yOffsetSpinner = new AutoCommitSpinner(yOffsetSpinnerModel);
         yOffsetSpinnerModel.addChangeListener(textureAttributeChangeListener);
 
@@ -427,7 +427,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
 
         this.scaleLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, TextureChoiceComponent.class,
             "scaleLabel.text"));
-        final SpinnerNumberModel scaleSpinnerModel = new SpinnerNumberModel(new Float(100f), new Float(1f), new Float(10000f), new Float(5f));
+        final SpinnerNumberModel scaleSpinnerModel = new SpinnerNumberModel(Float.valueOf(100f), Float.valueOf(1f), Float.valueOf(10000f), Float.valueOf(5f));
         this.scaleSpinner = new AutoCommitSpinner(scaleSpinnerModel);
 
         if (controller.getFitAreaText() != null) {
@@ -484,10 +484,10 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
       HomeTexture texture = controller.getTexture();
       setPreviewTexture(texture);
       if (texture instanceof HomeTexture) {
-        this.xOffsetSpinner.setValue(new Float(texture.getXOffset() * 100f));
-        this.yOffsetSpinner.setValue(new Float(texture.getYOffset() * 100f));
-        this.angleSpinner.setValue(new Float((float)Math.toDegrees(texture.getAngle())));
-        this.scaleSpinner.setValue(new Float(texture.getScale() * 100f));
+        this.xOffsetSpinner.setValue(Float.valueOf(texture.getXOffset() * 100f));
+        this.yOffsetSpinner.setValue(Float.valueOf(texture.getYOffset() * 100f));
+        this.angleSpinner.setValue(Float.valueOf((float)Math.toDegrees(texture.getAngle())));
+        this.scaleSpinner.setValue(Float.valueOf(texture.getScale() * 100f));
         if (this.fittingAreaCheckBox != null) {
           this.fittingAreaCheckBox.setSelected(texture.isFittingArea());
           enableComponents(texture.isFittingArea());
@@ -998,7 +998,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
     /**
      * List model adaptor to CatalogTexture instances of catalog.
      */
-    private static class TexturesCatalogListModel extends AbstractListModel {
+    private static class TexturesCatalogListModel extends AbstractListModel<CatalogTexture> {
       private TexturesCatalog        catalog;
       private List<CatalogTexture>   textures;
       private String                 filterText;
@@ -1014,7 +1014,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
         resetTexturesList();
       }
 
-      public Object getElementAt(int index) {
+      public CatalogTexture getElementAt(int index) {
         checkTexturesList();
         return this.textures.get(index);
       }

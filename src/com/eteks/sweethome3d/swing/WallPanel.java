@@ -105,7 +105,7 @@ public class WallPanel extends JPanel implements DialogView {
   private JRadioButton         rightSideShinyRadioButton;
   private JButton              rightSideBaseboardButton;
   private JLabel               patternLabel;
-  private JComboBox            patternComboBox;
+  private JComboBox<TextureImage> patternComboBox;
   private JLabel               topColorLabel;
   private JRadioButton         topDefaultColorRadioButton;
   private JRadioButton         topColorRadioButton;
@@ -470,7 +470,7 @@ public class WallPanel extends JPanel implements DialogView {
       patterns = new ArrayList<TextureImage>(patterns);
       patterns.add(0, null);
     }
-    this.patternComboBox = new JComboBox(new DefaultComboBoxModel(patterns.toArray()));
+    this.patternComboBox = new JComboBox<>(new DefaultComboBoxModel<>(patterns.toArray(TextureImage[]::new)));
     final float resolutionScale = SwingTools.getResolutionScale();
     this.patternComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
@@ -721,7 +721,7 @@ public class WallPanel extends JPanel implements DialogView {
     this.arcExtentLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         WallPanel.class, "arcExtentLabel.text", unitName));
     final NullableSpinner.NullableSpinnerNumberModel arcExtentSpinnerModel =
-        new NullableSpinner.NullableSpinnerNumberModel(new Float(0), new Float(-270), new Float(270), new Float(5));
+        new NullableSpinner.NullableSpinnerNumberModel(Float.valueOf(0), Float.valueOf(-270), Float.valueOf(270), Float.valueOf(5));
     this.arcExtentSpinner = new NullableSpinner(arcExtentSpinnerModel);
     final PropertyChangeListener arcExtentChangeListener = new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {

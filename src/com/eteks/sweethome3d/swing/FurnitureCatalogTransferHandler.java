@@ -79,8 +79,7 @@ public class FurnitureCatalogTransferHandler extends VisualTransferHandler {
     try {
       if (transferable.isDataFlavorSupported(HomeTransferableList.HOME_FLAVOR)) {
         // Return the image icon of the piece of furniture contained in transfer data
-        List<Selectable> transferedItems = (List<Selectable>)transferable.
-            getTransferData(HomeTransferableList.HOME_FLAVOR);
+        List<Selectable> transferedItems = HomeTransferableList.readList(transferable, HomeTransferableList.HOME_FLAVOR, Selectable.class);
         if (transferedItems.size() == 1) {
           Selectable transferedItem = transferedItems.get(0);
           if(transferedItem instanceof PieceOfFurniture) {
@@ -133,7 +132,7 @@ public class FurnitureCatalogTransferHandler extends VisualTransferHandler {
   public boolean importData(JComponent destination, Transferable transferable) {
     if (canImport(destination, transferable.getTransferDataFlavors())) {
       try {
-        List<File> files = (List<File>)transferable.getTransferData(DataFlavor.javaFileListFlavor);
+        List<File> files = HomeTransferableList.readList(transferable, DataFlavor.javaFileListFlavor, File.class);
         final List<String> importableModels = new ArrayList<String>();        
         for (File file : files) {
           final String absolutePath = file.getAbsolutePath();

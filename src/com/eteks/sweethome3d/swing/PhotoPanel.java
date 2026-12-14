@@ -134,10 +134,10 @@ public class PhotoPanel extends JPanel implements DialogView {
   private JSpinner                 timeSpinner;
   private JLabel                   dayNightLabel;
   private JLabel                   lensLabel;
-  private JComboBox                lensComboBox;
+  private JComboBox<Camera.Lens> lensComboBox;
   private JCheckBox                ceilingLightEnabledCheckBox;
   private JLabel                   rendererLabel;
-  private JComboBox                rendererComboBox;
+  private JComboBox<String> rendererComboBox;
   private String                   dialogTitle;
   private JPanel                   photoPanel;
   private CardLayout               photoCardLayout;
@@ -148,7 +148,7 @@ public class PhotoPanel extends JPanel implements DialogView {
   private JButton                  closeButton;
 
   private static PhotoPanel        currentPhotoPanel; // Support only one photo panel opened at a time
-  private AbstractPhotoRenderer    photoRenderer;
+  private volatile AbstractPhotoRenderer photoRenderer;
 
   public PhotoPanel(Home home,
                     UserPreferences preferences,
@@ -391,7 +391,7 @@ public class PhotoPanel extends JPanel implements DialogView {
 
     // Create lens label and combo box
     this.lensLabel = new JLabel();
-    this.lensComboBox = new JComboBox(Camera.Lens.values());
+    this.lensComboBox = new JComboBox<>(Camera.Lens.values());
     this.lensComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value,
@@ -451,7 +451,7 @@ public class PhotoPanel extends JPanel implements DialogView {
       });
 
     this.rendererLabel = new JLabel();
-    this.rendererComboBox = new JComboBox(AbstractPhotoRenderer.getAvailableRenderers().toArray());
+    this.rendererComboBox = new JComboBox<>(AbstractPhotoRenderer.getAvailableRenderers().toArray(String[]::new));
     this.rendererComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
@@ -818,34 +818,36 @@ public class PhotoPanel extends JPanel implements DialogView {
     int imageHeight = this.controller.getHeight();
     try {
       if (quality >= 2) {
-        this.photoRenderer = AbstractPhotoRenderer.createInstance(
+        AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
             this.controller.getRenderer(), home, this.object3dFactory,
             quality == 2
                 ? AbstractPhotoRenderer.Quality.LOW
                 : AbstractPhotoRenderer.Quality.HIGH);
-        int bestImageHeight;
-        // Check correct ratio if lens is fisheye or spherical
-        Camera camera = home.getCamera();
-        if (camera.getLens() == Camera.Lens.FISHEYE) {
-          bestImageHeight = imageWidth;
-        } else if (camera.getLens() == Camera.Lens.SPHERICAL) {
-          bestImageHeight = imageWidth / 2;
-        } else {
-          bestImageHeight = imageHeight;
-        }
-        if (photoCreationExecutor != null) {
-          image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-          this.photoComponent.setImage(image);
-          EventQueue.invokeLater(new Runnable() {
-            public void run() {
-              photoCardLayout.show(photoPanel, PHOTO_CARD);
-            }
-          });
-          this.photoRenderer.render(image, camera, this.photoComponent);
-          if (this.photoRenderer != null) {
-            this.photoRenderer.dispose();
-            this.photoRenderer = null;
+        this.photoRenderer = renderer;
+        try {
+          int bestImageHeight;
+          // Check correct ratio if lens is fisheye or spherical
+          Camera camera = home.getCamera();
+          if (camera.getLens() == Camera.Lens.FISHEYE) {
+            bestImageHeight = imageWidth;
+          } else if (camera.getLens() == Camera.Lens.SPHERICAL) {
+            bestImageHeight = imageWidth / 2;
+          } else {
+            bestImageHeight = imageHeight;
           }
+          if (photoCreationExecutor != null) {
+            image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
+            this.photoComponent.setImage(image);
+            EventQueue.invokeLater(new Runnable() {
+              public void run() {
+                photoCardLayout.show(photoPanel, PHOTO_CARD);
+              }
+            });
+            renderer.render(image, camera, this.photoComponent);
+          }
+        } finally {
+          this.photoRenderer = null;
+          renderer.dispose();
         }
       } else {
         // Compute 3D view offscreen image
@@ -921,9 +923,9 @@ public class PhotoPanel extends JPanel implements DialogView {
         // Will interrupt executor thread
         this.photoCreationExecutor.shutdownNow();
         this.photoCreationExecutor = null;
-        if (this.photoRenderer != null) {
-          this.photoRenderer.stop();
-          this.photoRenderer = null;
+        AbstractPhotoRenderer renderer = this.photoRenderer;
+        if (renderer != null) {
+          renderer.stop();
         }
         this.createButton.setAction(getActionMap().get(ActionType.START_PHOTO_CREATION));
         // Disable button until the rendering process will actually end

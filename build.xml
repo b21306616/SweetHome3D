@@ -67,28 +67,23 @@
     <os family="unix"/>
   </condition>
 
-  <target name="build"
-          description="Builds build/SweetHome3D.jar with all its classes">
-    <echo message="compiling Sweet Home 3D for Java ${classTarget} minimum version"/>
-    <!-- Compile Sweet Home 3D -->
+  <target name="build" description="Builds the Java 25 desktop application classes and resources">
+    <fail message="Set JAVA_HOME to a 64-bit JDK 25.">
+      <condition><not><and>
+        <equals arg1="${ant.java.version}" arg2="25"/>
+        <equals arg1="${sun.arch.data.model}" arg2="64"/>
+      </and></not></condition>
+    </fail>
+    <delete dir="build/classes"/>
     <mkdir dir="build/classes"/>
-    <!-- Compile Sweet Home 3D applets first with javac 1.1 to be able to detect current Java version
-         during applet launch (otherwise Java 1.1 to 1.4 plug-ins refuse to load Applet class) -->
-    <javac srcdir="src" destdir="build/classes"
-           includes="com/eteks/sweethome3d/applet/SweetHome3D*.java"
-           encoding="ISO-8859-1" target="${appletClassTarget}" source="${appletClassSource}"
-           debug="false" debuglevel="lines,vars,source"/>
-    <!-- Compile other classes -->
-    <javac srcdir="src" destdir="build/classes"
-           encoding="ISO-8859-1" target="${classTarget}" source="${classSource}"
-           debug="false" debuglevel="lines,vars,source">
-      <!-- Use lib as an extension directory to override default Java 3D libraries -->
-      <extdirs>
-        <pathelement location="lib"/>
-      </extdirs>
+    <javac srcdir="src" destdir="build/classes" excludes="com/eteks/sweethome3d/applet/**"
+           includeantruntime="false" release="25" encoding="ISO-8859-1" debug="true" debuglevel="lines,source">
+      <compilerarg value="-Xlint:deprecation,unchecked,removal,dep-ann"/>
+      <compilerarg value="-Werror"/>
       <classpath>
+        <fileset dir="lib/java3d-1.6" includes="j3dcore.jar,j3dutils.jar,vecmath.jar"/>
+        <fileset dir="lib" includes="*.jar" excludes="j3dcore.jar,j3dutils.jar,vecmath.jar"/>
         <pathelement location="libtest/AppleJavaExtensions.jar"/>
-        <pathelement location="libtest/javaAwtDesktop.jar"/>
         <pathelement location="libtest/jnlp.jar"/>
       </classpath>
     </javac>
@@ -98,6 +93,7 @@
       <fileset dir="src">
         <include name="**"/>
         <exclude name="**/*.java"/>
+        <exclude name="com/eteks/sweethome3d/applet/**"/>
         <exclude name="**/*.cpp"/>
         <exclude name="**/*.h"/>
         <exclude name="**/package.html"/>
@@ -118,12 +114,23 @@
   </target>
 
   <target name="application" depends="build"
-          description="Builds build/SweetHome3D.jar application with all its classes">
-    <zip destfile="build/SweetHome3DStandalone.jar">
-      <zipfileset src="build/SweetHome3D.jar"
-                  excludes="com/eteks/sweethome3d/applet/**"/>
-    </zip>
-    <move file="build/SweetHome3DStandalone.jar" tofile="build/SweetHome3D.jar"/>
+          description="Builds build/SweetHome3D.jar for the desktop"/>
+
+  <target name="-yafaray-cleanup">
+    <exec executable="powershell.exe" failonerror="true" outputproperty="msvc.bin">
+      <arg line="-NoProfile -NonInteractive -Command"/>
+      <arg value="&amp; { $ErrorActionPreference = 'Stop';
+        $vs = &amp; (Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe') -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath;
+        $version = (Get-Content (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim();
+        Join-Path $vs ('VC/Tools/MSVC/' + $version + '/bin/Hostx64/x64') }"/>
+    </exec>
+    <mkdir dir="build/yafaray/windows/x64"/>
+    <exec executable="${msvc.bin}/cl.exe" failonerror="true">
+      <arg line="/nologo /c /WX /Zl /Fobuild/cleanup.obj install/windows/yafaray-cleanup.c"/>
+    </exec>
+    <exec executable="${msvc.bin}/link.exe" failonerror="true">
+      <arg line="/nologo /dll /noimplib /noexp /noentry /machine:x64 /WX build/cleanup.obj /out:build/yafaray/windows/x64/sh3d-yafaray-cleanup.dll"/>
+    </exec>
   </target>
 
   <target name="furniture"
@@ -576,13 +583,14 @@
     <echo message="deploy dir ready for ftp"/>
   </target>
 
-  <target name="jarExecutable" depends="application,furniture,textures,examples,help,jogl-java3d,jogl-java3d-x86"
+  <target name="jarExecutable" depends="application,furniture,textures,examples,help,jogl-java3d,-yafaray-cleanup"
           description="Builds install/SweetHome3D-version.jar executable Jar">
     <!-- Create SweetHome3D-version.jar containing Sweet Home 3D classes and resources,
          and other DLLs and jars -->
     <jar destfile="install/SweetHome3D-${version}.jar">
       <manifest>
-        <attribute name="Add-opens" value="java.desktop/java.awt java.desktop/sun.awt java.desktop/com.apple.eio java.desktop/com.apple.eawt"/>
+        <attribute name="Enable-Native-Access" value="ALL-UNNAMED"/>
+        <attribute name="Add-Opens" value="java.desktop/java.awt java.desktop/sun.awt"/>
         <attribute name="Main-Class" value="com.eteks.sweethome3d.SweetHome3DBootstrap"/>
       </manifest>
       <zipfileset src="build/SweetHome3D.jar"/>
@@ -592,25 +600,17 @@
       <zipfileset src="build/Help.jar"/>
       <fileset dir="lib">
         <include name="*.jar"/>
-        <include name="macosx/*.jar"/>
+        <exclude name="j3dcore.jar"/>
+        <exclude name="j3dutils.jar"/>
+        <exclude name="vecmath.jar"/>
         <include name="java3d-1.6/*.jar"/>
-        <include name="java3d-1.6/i586/gluegen-rt.jar"/>
         <exclude name="java3d-1.6/jogl-all.jar"/>
+        <include name="java3d-1.6/windows/amd64/*.dll"/>
+        <include name="yafaray/windows/x64/**/*.dll"/>
       </fileset>
       <fileset dir="build">
         <include name="java3d-1.6/jogl-java3d.jar"/>
-        <include name="java3d-1.6/i586/jogl-java3d.jar"/>
-      </fileset>
-      <fileset dir="lib">
-        <include name="windows/**/*.dll"/>
-        <include name="java3d-1.6/windows/**/*.dll"/>
-        <include name="yafaray/windows/**/*.dll"/>
-        <include name="linux/**/*.so"/>
-        <include name="java3d-1.6/linux/**/*.so"/>
-        <include name="yafaray/linux/**/*.so"/>
-        <include name="macosx/*.jnilib"/>
-        <include name="java3d-1.6/macosx/*.dylib"/>
-        <include name="yafaray/macosx/**/*.dylib"/>
+        <include name="yafaray/windows/x64/sh3d-yafaray-cleanup.dll"/>
       </fileset>
       <fileset dir="libtest">
         <include name="jnlp.jar"/>
@@ -632,224 +632,52 @@
 
     <!-- Clean build directory -->
     <delete dir="build"/>
-
-    <echo message="install/SweetHome3D-${version}.jar ready for ftp"/>
+    <echo message="install/SweetHome3D-${version}.jar ready"/>
   </target>
 
-  <!-- Builds Sweet Home 3D Windows launcher in install/windows/build directory.
-       CAUTION : May be run only under Windows 64 bit and requires 
-                 Windows 32 bit JRE 1.8.0_202 installed in ${javaHome_windows_x86},
-                 Windows 64 bit OpenJDK installed in ${javaHome_windows_x64}, 
-                 and launch4j installed in their default location -->
-  <target name="windowsLauncher" depends="application,furniture,textures,examples,help,jogl-java3d,jogl-java3d-x86"
-          description="Builds Sweet Home 3D Windows launcher">
-    <!-- Copy SweetHome3D JARs and Windows Java 3D DLLs and JARs for Java 3D
-         to install/windows/build/lib -->
-    <mkdir dir="install/windows/build/lib/java3d-1.6/x86"/>
-    <move file="build/SweetHome3D.jar" todir="install/windows/build/lib" />
-    <move file="build/Furniture.jar"   todir="install/windows/build/lib" />
-    <move file="build/Textures.jar"    todir="install/windows/build/lib" />
-    <move file="build/Examples.jar"    todir="install/windows/build/lib" />
-    <move file="build/Help.jar"        todir="install/windows/build/lib" />
-    <copy todir="install/windows/build/lib" >
-      <fileset dir="lib">
-        <include name="*.jar"/>
-        <include name="java3d-1.6/*.jar"/>
-        <include name="java3d-1.6/i586/gluegen-rt.jar"/>
-        <exclude name="java3d-1.6/jogl-all.jar"/>
-      </fileset>
-      <fileset dir="build">
-        <include name="java3d-1.6/jogl-java3d.jar"/>
-        <include name="java3d-1.6/i586/jogl-java3d.jar"/>
-      </fileset>
+  <property name="windows.build" location="install/windows/build"/>
+  <property name="windows.image" location="${windows.build}/Sweet Home 3D"/>
+  <target name="windowsLauncher" depends="jarExecutable"
+          description="Builds the self-contained Sweet Home 3D Windows x64 application image">
+    <delete dir="${windows.image}"/>
+    <delete dir="${windows.build}/input"/>
+    <copy file="install/SweetHome3D-${version}.jar" todir="${windows.build}/input"/>
+    <copy todir="${windows.build}/input/licenses">
+      <fileset dir="." includes="LICENSE.TXT,COPYING.TXT,THIRDPARTY-LICENSE-*"/>
     </copy>
-    <copy file="libtest/jnlp.jar" todir="install/windows/build/lib"/>
-    <copy todir="install/windows/build/lib/x86" >
-      <fileset dir="lib/windows/i386">
-        <include name="*.dll"/>
-      </fileset>
-    </copy>
-    <mkdir dir="install/windows/build/lib/yafaray/i386"/>
-    <copy todir="install/windows/build/lib/yafaray/i386" >
-      <fileset dir="lib/yafaray/windows/i386">
-        <include name="**/*.dll"/>
-      </fileset>
-    </copy>
-    <mkdir dir="install/windows/build/lib/x64"/>
-    <copy todir="install/windows/build/lib/x64" >
-      <fileset dir="lib/windows/x64">
-        <include name="*.dll"/>
-      </fileset>
-    </copy>
-    <copy todir="install/windows/build/lib/java3d-1.6/x86" >
-      <fileset dir="lib/java3d-1.6/windows/i586">
-        <include name="*.dll"/>
-      </fileset>
-    </copy>
-    <mkdir dir="install/windows/build/lib/java3d-1.6/x64"/>
-    <copy todir="install/windows/build/lib/java3d-1.6/x64" >
-      <fileset dir="lib/java3d-1.6/windows/amd64">
-        <include name="*.dll"/>
-      </fileset>
-    </copy>
-    <mkdir dir="install/windows/build/lib/yafaray/x64"/>
-    <copy todir="install/windows/build/lib/yafaray/x64" >
-      <fileset dir="lib/yafaray/windows/x64">
-        <include name="**/*.dll"/>
-      </fileset>
-    </copy>
-    <!-- Copy COPYING.TXT and licenses texts to install/windows/build/ -->
-    <copy file="COPYING.TXT" todir="install/windows/build"/>
-    <copy file="LICENSE.TXT" todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-JAVA.TXT"      todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-OPENJDK.TXT"   todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-JAVA3D.TXT"    todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-JOGL.TXT"      todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-BATIK.TXT"     todir="install/windows/build"/>
-    <copy file="THIRDPARTY-LICENSE-JEKSPARSER.TXT"     todir="install/windows/build"/>
-    <copy file="THIRDPARTY-LICENSE-ITEXT.TXT"          todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-VECTORGRAPHICS.TXT" todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-SUNFLOW.TXT"   todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-YAFARAY.TXT"   todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-JMF.HTML"      todir="install/windows/build"/>
-    <copy file="THIRDPARTY-LICENSE-LAUNCH4J.TXT"  todir="install/windows/build" />
-    <copy file="THIRDPARTY-LICENSE-INNOSETUP.TXT" todir="install/windows/build" />
-
-    <!-- Copy 32 bit JRE to install/windows/build/runtime/x86... excluding files mentioned
-         in JRE README.TXT file (JRE bin/javaw.exe command excepted) -->
-    <copy todir="install/windows/build/runtime/x86">
-      <fileset dir="${javaHome_windows_x86}">
-        <include name="*"/>
-        <include name="bin/**"/>
-        <include name="lib/**"/>
-
-        <exclude name="lib/ext/sunec.jar"/>
-        <exclude name="lib/ext/sunpkcs11.jar"/>
-        <exclude name="bin/rmid.exe"/>
-        <exclude name="bin/rmiregistry.exe"/>
-        <exclude name="bin/tnameserv.exe"/>
-        <exclude name="bin/keytool.exe"/>
-        <exclude name="bin/kinit.exe"/>
-        <exclude name="bin/klist.exe"/>
-        <exclude name="bin/ktab.exe"/>
-        <exclude name="bin/policytool.exe"/>
-        <exclude name="bin/orbd.exe"/>
-        <exclude name="bin/servertool.exe"/>
-        <exclude name="lib/jfr/**"/>
-        <exclude name="lib/jfr.jar"/>
-
-        <exclude name="bin/java.exe"/>
-        <exclude name="bin/javaws.exe"/>
-        <exclude name="bin/javacpl.exe"/>
-        <exclude name="bin/jucheck.exe"/>
-        <exclude name="bin/dtplugin/**"/>
-        <exclude name="bin/jabswitch.exe"/>
-        <exclude name="bin/java_crw_demo.dll"/>
-        <exclude name="bin/wsdetect.dll"/>
-        <exclude name="bin/plugin2/**"/>
-        <exclude name="bin/deploy.dll"/>
-        <exclude name="bin/jfr.dll"/>
-        <exclude name="bin/javacpl.dll"/>
-        <exclude name="lib/deploy.jar"/>
-        <exclude name="lib/plugin.jar"/>
-        <exclude name="lib/deploy/**"/>
-        <exclude name="lib/cmm/PYCC.pf"/>
-        <!-- No need of JavaFX support -->
-        <exclude name="THIRDPARTYLICENSEREADME-JAVAFX.txt"/>
-        <exclude name="lib/javafx.properties"/>
-        <exclude name="lib/jfxswt.jar"/>
-        <exclude name="bin/decora_sse.dll"/>
-        <exclude name="bin/fxplugins.dll"/>
-        <exclude name="bin/glass.dll"/>
-        <exclude name="bin/glib-lite.dll"/>
-        <exclude name="bin/gstreamer-lite.dll"/>
-        <exclude name="bin/javafx_font.dll"/>
-        <exclude name="bin/javafx_font_t2k.dll"/>
-        <exclude name="bin/javafx_iio.dll"/>
-        <exclude name="bin/jfxmedia.dll"/>
-        <exclude name="bin/jfxwebkit.dll"/>
-        <exclude name="bin/prism_common.dll"/>
-        <exclude name="bin/prism_d3d.dll"/>
-        <exclude name="bin/prism_es2.dll"/>
-        <exclude name="bin/prism_sw.dll"/>
-        <exclude name="lib/ext/jfxrt.jar"/>
-        <exclude name="lib/ext/nashorn.jar"/>
-      </fileset>
-    </copy>
-
-     <!-- Copy 64 bit OpenJDK to install/windows/build/runtime/x64... -->
-    <copy todir="install/windows/build/runtime/x64">
-      <fileset dir="${javaHome_windows_x64}">
-        <include name="release"/>
-        <include name="readme.txt"/>
-        <include name="DISCLAIMER"/>
-        <include name="bin/*.dll"/>
-        <include name="bin/server/*.dll"/>
-        <include name="bin/javaw.exe"/>
-        <include name="conf/**"/>
-        <include name="lib/**"/>
-        <include name="legal/**"/>
-        <exclude name="bin/jabsysinfo.dll"/>
-        <exclude name="bin/saproc.dll"/>
-        <exclude name="lib/src.zip"/>
-      </fileset>
-    </copy>
-    <!-- Remove legal files not exported by jpackage -->
-    <delete dir="install/windows/build/runtime/x64/legal/jdk.jcmd"/>
-    <delete dir="install/windows/build/runtime/x64/legal/jdk.hotspot.agent"/>
-    <delete dir="install/windows/build/runtime/x64/legal/java.se"/>
-
-    <!-- Create SweetHome3D-x86.exe and SweetHome3D-x64.exe with launch4j -->
-    <exec executable="C:\Program Files (x86)\Launch4j\launch4jc.exe" failonerror="yes">
-      <arg value="${basedir}\install\windows\installerLaunch4j-java3d-1.5.2-x86.xml"/>
+    <exec executable="${java.home}/bin/jpackage.exe" failonerror="true">
+      <arg line="--type app-image --name"/><arg value="Sweet Home 3D"/>
+      <arg value="--dest"/><arg path="${windows.build}"/>
+      <arg value="--input"/><arg path="${windows.build}/input"/>
+      <arg line="--main-jar SweetHome3D-${version}.jar --app-version ${version}"/>
+      <arg value="--vendor"/><arg value="Space Mushrooms"/>
+      <arg value="--icon"/><arg path="install/windows/SweetHome3D.ico"/>
+      <arg line="--java-options --enable-native-access=ALL-UNNAMED"/>
+      <arg line="--java-options --add-opens=java.desktop/java.awt=ALL-UNNAMED"/>
+      <arg line="--java-options --add-opens=java.desktop/sun.awt=ALL-UNNAMED"/>
+      <arg line="--add-modules java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.mscapi,jdk.localedata,jdk.charsets,jdk.zipfs,jdk.accessibility"/>
     </exec>
-    <exec executable="C:\Program Files (x86)\Launch4j\launch4jc.exe" failonerror="yes">
-      <arg value="${basedir}\install\windows\installerLaunch4j-java3d-1.5.2-x86-d3d.xml"/>
-    </exec>
-    <exec executable="C:\Program Files (x86)\Launch4j\launch4jc.exe" failonerror="yes">
-      <arg value="${basedir}\install\windows\installerLaunch4j-java3d-1.5.2-x64.xml"/>
-    </exec>
-    <exec executable="C:\Program Files (x86)\Launch4j\launch4jc.exe" failonerror="yes">
-      <arg value="${basedir}\install\windows\installerLaunch4j-x86.xml"/>
-    </exec>
-    <exec executable="C:\Program Files (x86)\Launch4j\launch4jc.exe" failonerror="yes">
-      <arg value="${basedir}\install\windows\installerLaunch4j-x64.xml"/>
-    </exec>
-
-    <!-- Pack 32 bit JRE rt.jar -->
-    <exec executable="${javaHome_windows_x86}\bin\pack200.exe" failonerror="yes">
-      <arg value="-J-Xmx512m"/>
-      <arg value="${basedir}\install\windows\build\runtime\x86\lib\rt.pack.gz"/>
-      <arg value="${basedir}\install\windows\build\runtime\x86\lib\rt.jar"/>
-    </exec>
-    <delete file="${basedir}\install\windows\build\runtime\x86\lib\rt.jar"/>
+    <delete dir="${windows.build}/input"/>
   </target>
 
-  <!-- Builds install/SweetHome3D-version-windows.exe installer able to install SweetHome3D.exe
-       with a Windows JRE and Sweet Home 3D libraries.
-       CAUTION : May be run only under Windows 64 bit and requires 
-                 Windows 32 bit JRE 1.8.0_202 installed in ${javaHome_windows_x86},
-                 Windows 64 bit OpenJDK installed in ${javaHome_windows_x64}, 
-                 launch4j, Inno Setup 5 Unicode and SignTool included in Windows platform SDK
-                 installed in their default location -->
   <target name="windowsInstaller" depends="windowsLauncher"
-          description="Builds install/SweetHome3D-version-windows.exe installer">
-    <!-- Create SweetHome3D-version-windows.exe with Inno Setup 5 Unicode -->
-    <exec executable="C:\Program Files (x86)\Inno Setup 5\ISCC.exe" failonerror="yes">
-      <arg value="${basedir}\install\windows\installerInnoSetup.iss"/>
+          description="Builds the unsigned machine-wide Windows x64 installer with WiX">
+    <delete dir="${windows.build}/package"/>
+    <delete dir="${windows.build}/temp"/>
+    <exec executable="${java.home}/bin/jpackage.exe" failonerror="true">
+      <arg line="--type exe --name"/><arg value="Sweet Home 3D"/>
+      <arg value="--app-image"/><arg path="${windows.image}"/>
+      <arg value="--dest"/><arg path="${windows.build}/package"/>
+      <arg value="--temp"/><arg path="${windows.build}/temp"/>
+      <arg line="--app-version ${version} --vendor"/><arg value="Space Mushrooms"/>
+      <arg value="--icon"/><arg path="install/windows/SweetHome3D.ico"/>
+      <arg value="--install-dir"/><arg value="Sweet Home 3D JDK 25"/>
+      <arg line="--win-menu --win-menu-group"/><arg value="Sweet Home 3D JDK 25"/>
+      <arg line="--win-upgrade-uuid 159afc0e-b980-4e0c-9a78-b6af218917b4"/>
+      <arg value="--resource-dir"/><arg path="install/windows/wix"/>
     </exec>
-
-    <move todir="${basedir}\install">
-      <fileset dir="${basedir}\install\windows">
-        <include name="SweetHome3D*.exe"/>
-      </fileset>
-    </move>
-
-    <!-- Clean build directories -->
-    <delete dir="build"/>
-    <delete dir="install/windows/build"/>
-
-    <echo message="install/SweetHome3D-${version}-windows.exe ready for ftp"/>
+    <move file="${windows.build}/package/Sweet Home 3D-${version}.exe"
+          tofile="install/SweetHome3D-${version}-windows.exe" overwrite="true" force="true"/>
   </target>
 
   <!-- Builds install/SweetHome3D-version-windows.exe signed installer able to install SweetHome3D.exe

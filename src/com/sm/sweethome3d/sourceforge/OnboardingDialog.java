@@ -19,6 +19,8 @@
  */
 package com.sm.sweethome3d.sourceforge;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -288,7 +290,7 @@ class OnboardingDialog extends JDialog {
    */
   private void showFullVersionPage() {
     try {
-      SwingTools.showDocumentInBrowser(new URL(this.fullVersionUrl));
+      SwingTools.showDocumentInBrowser(URLTools.toURL(this.fullVersionUrl));
     } catch (MalformedURLException ex) {
       ex.printStackTrace();
     }

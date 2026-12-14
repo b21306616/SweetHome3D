@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -139,7 +141,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
   private JTextField                        nameTextField;
   private JCheckBox                         addToCatalogCheckBox;
   private JLabel                            categoryLabel;
-  private JComboBox                         categoryComboBox;
+  private JComboBox<FurnitureCategory> categoryComboBox;
   private JLabel                            creatorLabel;
   private JTextField                        creatorTextField;
   private JLabel                            widthLabel;
@@ -232,7 +234,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
             boolean documentShown = false;
             try {
               // Display Find models page in browser
-              documentShown = SwingTools.showDocumentInBrowser(new URL(findModelsUrl));
+              documentShown = SwingTools.showDocumentInBrowser(URLTools.toURL(findModelsUrl));
             } catch (MalformedURLException ex) {
               // Document isn't shown
             }
@@ -270,7 +272,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
         public boolean importData(JComponent comp, Transferable transferedFiles) {
           boolean success = false;
           try {
-            List<File> files = (List<File>)transferedFiles.getTransferData(DataFlavor.javaFileListFlavor);
+            List<File> files = HomeTransferableList.readList(transferedFiles, DataFlavor.javaFileListFlavor, File.class);
             for (File file : files) {
               final String modelName = file.getAbsolutePath();
               // Try to import the first file that would be accepted by content manager
@@ -471,7 +473,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
       });
     this.categoryLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         ImportedFurnitureWizardStepsPanel.class, "categoryLabel.text"));
-    this.categoryComboBox = new JComboBox(preferences.getFurnitureCatalog().getCategories().toArray());
+    this.categoryComboBox = new JComboBox<>(preferences.getFurnitureCatalog().getCategories().toArray(FurnitureCategory[]::new));
     // The piece category isn't enabled by default for home furniture import
     this.categoryComboBox.setEnabled(!importHomePiece);
     this.categoryComboBox.setEditable(true);
@@ -1299,7 +1301,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
                 int slashIndex = entryName.lastIndexOf('/');
                 String entryFileName = entryName.substring(++slashIndex);
                 if (!entryFileName.startsWith(".")) {
-                  URL entryUrl = new URL("jar:" + urlContent.getURL() + "!/"
+                  URL entryUrl = URLTools.toURL("jar:" + urlContent.getURL() + "!/"
                       + URLEncoder.encode(entryName, "UTF-8").replace("+", "%20").replace("%2F", "/"));
                   final Content entryContent = new TemporaryURLContent(entryUrl);
                   final AtomicReference<Vector3f> modelSize = new AtomicReference<Vector3f>();
@@ -1458,7 +1460,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
       }
       File tempZipFile = OperatingSystem.createTemporaryFile("import", ".zip");
       OBJWriter.writeNodeInZIPFile(model, tempZipFile, 0, objFile, "3D model import " + modelName);
-      return new TemporaryURLContent(new URL("jar:" + tempZipFile.toURI().toURL() + "!/"
+      return new TemporaryURLContent(URLTools.toURL("jar:" + tempZipFile.toURI().toURL() + "!/"
           + URLEncoder.encode(objFile, "UTF-8").replace("+", "%20")));
     } finally {
       setDefaultState();
@@ -1574,7 +1576,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
       return this.iconPreviewComponent.getIcon(400);
     } catch (IOException ex) {
       try {
-        return new URLContent(new URL("file:/dummySweetHome3DContent"));
+        return new URLContent(URLTools.toURL("file:/dummySweetHome3DContent"));
       } catch (MalformedURLException ex1) {
         return null;
       }

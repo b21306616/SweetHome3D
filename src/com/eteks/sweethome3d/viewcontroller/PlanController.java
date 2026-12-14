@@ -10963,7 +10963,7 @@ public class PlanController extends FurnitureController implements Controller {
           } else {
             // Edit arc extent
             planView.setToolTipEditedProperties(new EditableProperty [] {EditableProperty.ARC_EXTENT},
-                new Object [] {new Integer((int)Math.round(Math.toDegrees(this.wallArcExtent)))},
+                new Object [] {Integer.valueOf((int)Math.round(Math.toDegrees(this.wallArcExtent)))},
                 this.newWall.getXEnd(), this.newWall.getYEnd());
           }
         }

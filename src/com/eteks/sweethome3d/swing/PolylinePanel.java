@@ -70,11 +70,11 @@ public class PolylinePanel extends JPanel implements DialogView {
   private JLabel           thicknessLabel;
   private JSpinner         thicknessSpinner;
   private JLabel           arrowsStyleLabel;
-  private JComboBox        arrowsStyleComboBox;
+  private JComboBox<ArrowsStyle> arrowsStyleComboBox;
   private JLabel           joinStyleLabel;
-  private JComboBox        joinStyleComboBox;
+  private JComboBox<Polyline.JoinStyle> joinStyleComboBox;
   private JLabel           dashStyleLabel;
-  private JComboBox        dashStyleComboBox;
+  private JComboBox<Polyline.DashStyle> dashStyleComboBox;
   private JLabel           dashOffsetLabel;
   private JSpinner         dashOffsetSpinner;
   private JLabel           colorLabel;
@@ -130,7 +130,7 @@ public class PolylinePanel extends JPanel implements DialogView {
       arrowsStylesList.addAll(Arrays.asList(arrowsStyles));
       arrowsStyles = arrowsStylesList.toArray(new ArrowsStyle [arrowsStylesList.size()]);
     }
-    this.arrowsStyleComboBox = new JComboBox(new DefaultComboBoxModel(arrowsStyles));
+    this.arrowsStyleComboBox = new JComboBox<>(new DefaultComboBoxModel<>(arrowsStyles));
     this.arrowsStyleComboBox.setMaximumRowCount(arrowsStyles.length);
     final float resolutionScale = SwingTools.getResolutionScale();
     this.arrowsStyleComboBox.setRenderer(new DefaultListCellRenderer() {
@@ -234,7 +234,7 @@ public class PolylinePanel extends JPanel implements DialogView {
       joinStylesList.addAll(Arrays.asList(joinStyles));
       joinStyles = joinStylesList.toArray(new Polyline.JoinStyle [joinStylesList.size()]);
     }
-    this.joinStyleComboBox = new JComboBox(new DefaultComboBoxModel(joinStyles));
+    this.joinStyleComboBox = new JComboBox<>(new DefaultComboBoxModel<>(joinStyles));
     final GeneralPath joinPath = new GeneralPath();
     joinPath.moveTo(4, 4);
     joinPath.lineTo(58, 4);
@@ -303,7 +303,7 @@ public class PolylinePanel extends JPanel implements DialogView {
     if (controller.getDashStyle() == null) {
       dashStyles.add(0, null);
     }
-    this.dashStyleComboBox = new JComboBox(new DefaultComboBoxModel(dashStyles.toArray(new Polyline.DashStyle [dashStyles.size()])));
+    this.dashStyleComboBox = new JComboBox<>(new DefaultComboBoxModel<>(dashStyles.toArray(new Polyline.DashStyle [dashStyles.size()])));
     this.dashStyleComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(final JList list,

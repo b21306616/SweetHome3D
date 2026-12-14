@@ -157,7 +157,7 @@ public class ThreadedTaskPanel extends JPanel implements ThreadedTaskView {
               dialog.dispose();
               if (ThreadedTaskPanel.this.taskRunning
                   && (cancelButton == optionPane.getValue()
-                      || new Integer(JOptionPane.CLOSED_OPTION).equals(optionPane.getValue()))) {
+                      || Integer.valueOf(JOptionPane.CLOSED_OPTION).equals(optionPane.getValue()))) {
                 dialog = null;
                 controller.cancelTask();
               }

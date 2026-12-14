@@ -793,7 +793,7 @@ public class ColorButton extends JButton {
   /**
    * A combo box able to display a color palette.
    */
-  private static class PaletteComboBox extends JComboBox {
+  private static class PaletteComboBox extends JComboBox<ColorCode> {
     private PaletteComboBox(ColorCode [] colors) {
       super(colors);
       // Set combo box popup wider as suggested at http://forums.java.net/jive/message.jspa?messageID=61267

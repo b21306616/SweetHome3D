@@ -116,7 +116,7 @@ public class ModelMaterialsComponent extends JButton implements View {
     private JLabel                 previewLabel;
     private ModelPreviewComponent  previewComponent;
     private JLabel                 materialsLabel;
-    private JList                  materialsList;
+    private JList<HomeMaterial> materialsList;
     private JLabel                 colorAndTextureLabel;
     private JRadioButton           defaultColorAndTextureRadioButton;
     private JRadioButton           invisibleRadioButton;
@@ -145,7 +145,7 @@ public class ModelMaterialsComponent extends JButton implements View {
       this.materialsLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
           ModelMaterialsComponent.class, "materialsLabel.text"));
       final MaterialsListModel materialsListModel = new MaterialsListModel(controller);
-      this.materialsList = new JList(materialsListModel);
+      this.materialsList = new JList<>(materialsListModel);
       this.materialsList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
       this.materialsList.setCellRenderer(new MaterialListCellRenderer());
 
@@ -188,7 +188,7 @@ public class ModelMaterialsComponent extends JButton implements View {
                 HomeMaterial material = materialsListModel.getDefaultMaterialAt(i);
                 if (material.getName() != null
                     && material.getName().equals(pickedMaterial.getName())) {
-                  if ((ev.getModifiers() & Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()) != 0) {
+                  if ((ev.getModifiersEx() & Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()) != 0) {
                     int [] selectedIndices = materialsList.getSelectedIndices();
                     if (Arrays.binarySearch(selectedIndices, i) >= 0) {
                       materialsList.removeSelectionInterval(i, i);
@@ -688,7 +688,7 @@ public class ModelMaterialsComponent extends JButton implements View {
     /**
      * Model for materials list.
      */
-    private static class MaterialsListModel extends AbstractListModel {
+    private static class MaterialsListModel extends AbstractListModel<HomeMaterial> {
       private HomeMaterial [] defaultMaterials;
       private HomeMaterial [] materials;
 
@@ -731,7 +731,7 @@ public class ModelMaterialsComponent extends JButton implements View {
           });
       }
 
-      public Object getElementAt(int index) {
+      public HomeMaterial getElementAt(int index) {
         if (this.materials != null
             && this.materials [index] != null
             && this.materials [index].getName() != null

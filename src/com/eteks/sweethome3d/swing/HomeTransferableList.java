@@ -46,6 +46,23 @@ public class HomeTransferableList implements Transferable {
     }
   }
   
+  /** Check the elements of an untyped clipboard payload before handing it to a controller. */
+  static <T> List<T> readList(Transferable source, DataFlavor flavor, Class<T> type)
+      throws UnsupportedFlavorException, java.io.IOException {
+    Object data = source.getTransferData(flavor);
+    if (!(data instanceof List<?> items)) {
+      throw new UnsupportedFlavorException(flavor);
+    }
+    List<T> result = new java.util.ArrayList<>(items.size());
+    for (Object item : items) {
+      if (!type.isInstance(item)) {
+        throw new UnsupportedFlavorException(flavor);
+      }
+      result.add(type.cast(item));
+    }
+    return result;
+  }
+
   // Stores a copy of the transfered items
   private final List<Selectable> transferedItems;
 

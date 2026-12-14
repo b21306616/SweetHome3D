@@ -33,7 +33,6 @@ import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.lang.ref.WeakReference;
-import java.security.AccessControlException;
 import java.text.DecimalFormat;
 import java.util.Arrays;
 import java.util.Collections;
@@ -82,12 +81,12 @@ import com.eteks.sweethome3d.viewcontroller.View;
 public class UserPreferencesPanel extends JPanel implements DialogView {
   private final UserPreferencesController controller;
   private JLabel           languageLabel;
-  private JComboBox        languageComboBox;
+  private JComboBox<String> languageComboBox;
   private JButton          languageLibraryImportButton;
   private JLabel           unitLabel;
-  private JComboBox        unitComboBox;
+  private JComboBox<LengthUnit> unitComboBox;
   private JLabel           currencyLabel;
-  private JComboBox        currencyComboBox;
+  private JComboBox<String> currencyComboBox;
   private JCheckBox        valueAddedTaxCheckBox;
   private JLabel           furnitureCatalogViewLabel;
   private JRadioButton     treeRadioButton;
@@ -112,14 +111,14 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
   private JRadioButton     catalogIconRadioButton;
   private JRadioButton     topViewRadioButton;
   private JLabel           iconSizeLabel;
-  private JComboBox        iconSizeComboBox;
+  private JComboBox<Integer> iconSizeComboBox;
   private JLabel           roomRenderingLabel;
   private JRadioButton     monochromeRadioButton;
   private JRadioButton     floorColorOrTextureRadioButton;
   private JLabel           wallPatternLabel;
-  private JComboBox        wallPatternComboBox;
+  private JComboBox<TextureImage> wallPatternComboBox;
   private JLabel           newWallPatternLabel;
-  private JComboBox        newWallPatternComboBox;
+  private JComboBox<TextureImage> newWallPatternComboBox;
   private JLabel           newWallThicknessLabel;
   private JSpinner         newWallThicknessSpinner;
   private JLabel           newWallHeightLabel;
@@ -156,7 +155,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
       // Create language label and combo box bound to controller LANGUAGE property
       this.languageLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
           UserPreferencesPanel.class, "languageLabel.text"));
-      this.languageComboBox = new JComboBox(new DefaultComboBoxModel(preferences.getSupportedLanguages()));
+      this.languageComboBox = new JComboBox<>(new DefaultComboBoxModel<>(preferences.getSupportedLanguages()));
       this.languageComboBox.setRenderer(new DefaultListCellRenderer() {
           @Override
           public Component getListCellRendererComponent(JList list,
@@ -165,10 +164,10 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
             Locale locale;
             int underscoreIndex = language.indexOf("_");
             if (underscoreIndex != -1) {
-              locale = new Locale(language.substring(0, underscoreIndex),
+              locale = Locale.of(language.substring(0, underscoreIndex),
                   language.substring(underscoreIndex + 1));
             } else {
-              locale = new Locale(language);
+              locale = Locale.of(language);
             }
             String displayedValue = locale.getDisplayLanguage(locale);
             displayedValue = Character.toUpperCase(displayedValue.charAt(0)) + displayedValue.substring(1);
@@ -213,7 +212,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
       // Create unit label and combo box bound to controller UNIT property
       this.unitLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
           UserPreferencesPanel.class, "unitLabel.text"));
-      this.unitComboBox = new JComboBox(LengthUnit.values());
+      this.unitComboBox = new JComboBox<>(LengthUnit.values());
       final Map<LengthUnit, String> comboBoxTexts = new HashMap<LengthUnit, String>();
       comboBoxTexts.put(LengthUnit.MILLIMETER, preferences.getLocalizedString(
           UserPreferencesPanel.class, "unitComboBox.millimeter.text"));
@@ -277,7 +276,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
         currencies.add(0, defaultLocaleCurrency.getCurrencyCode()); // Add also the currency of the current locale
       }
       currencies.add(0, null);
-      this.currencyComboBox = new JComboBox(currencies);
+      this.currencyComboBox = new JComboBox<>(currencies);
       final String noCurrencyText = preferences.getLocalizedString(UserPreferencesPanel.class, "currencyComboBox.noCurrency.text");
       this.currencyComboBox.setRenderer(new DefaultListCellRenderer() {
           @Override
@@ -359,7 +358,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
     boolean no3D;
     try {
       no3D = Boolean.getBoolean("com.eteks.sweethome3d.no3D");
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       // If com.eteks.sweethome3d.no3D property can't be read,
       // security manager won't allow to access to Java 3D DLLs required by 3D view too
       no3D = true;
@@ -548,7 +547,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
             UserPreferencesPanel.class, "iconSizeLabel.text"));
         Set<Integer> iconSizes = new TreeSet<Integer>(Arrays.asList(128, 256, 512 ,1024));
         iconSizes.add(controller.getFurnitureModelIconSize());
-        this.iconSizeComboBox = new JComboBox(iconSizes.toArray());
+        this.iconSizeComboBox = new JComboBox<>(iconSizes.toArray(Integer[]::new));
         this.iconSizeComboBox.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
@@ -638,7 +637,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
       this.newWallPatternLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
           UserPreferencesPanel.class, "newWallPatternLabel.text"));
       List<TextureImage> patterns = preferences.getPatternsCatalog().getPatterns();
-      this.newWallPatternComboBox = new JComboBox(new DefaultComboBoxModel(patterns.toArray()));
+      this.newWallPatternComboBox = new JComboBox<>(new DefaultComboBoxModel<>(patterns.toArray(TextureImage[]::new)));
       this.newWallPatternComboBox.setRenderer(getPatternRenderer());
       TextureImage newWallPattern = controller.getNewWallPattern();
       this.newWallPatternComboBox.setSelectedItem(newWallPattern != null
@@ -660,7 +659,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
       this.wallPatternLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
           UserPreferencesPanel.class, "wallPatternLabel.text"));
       List<TextureImage> patterns = preferences.getPatternsCatalog().getPatterns();
-      this.wallPatternComboBox = new JComboBox(new DefaultComboBoxModel(patterns.toArray()));
+      this.wallPatternComboBox = new JComboBox<>(new DefaultComboBoxModel<>(patterns.toArray(TextureImage[]::new)));
       this.wallPatternComboBox.setRenderer(getPatternRenderer());
       this.wallPatternComboBox.setSelectedItem(controller.getWallPattern());
       this.wallPatternComboBox.addItemListener(new ItemListener() {
@@ -876,10 +875,10 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
         ((UserPreferences)ev.getSource()).removePropertyChangeListener(
             UserPreferences.Property.SUPPORTED_LANGUAGES, this);
       } else {
-        final JComboBox languageComboBox = userPreferencesPanel.languageComboBox;
+        final JComboBox<String> languageComboBox = userPreferencesPanel.languageComboBox;
         List<String> oldSupportedLanguages = Arrays.asList((String [])ev.getOldValue());
         String [] supportedLanguages = (String [])ev.getNewValue();
-        languageComboBox.setModel(new DefaultComboBoxModel(supportedLanguages));
+        languageComboBox.setModel(new DefaultComboBoxModel<>(supportedLanguages));
         languageComboBox.setSelectedItem(userPreferencesPanel.controller.getLanguage());
         // Select the first language added to supported languages
         for (final String language : supportedLanguages) {
@@ -1329,7 +1328,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
                               final float inchStepSize,
                               final UserPreferencesController controller) {
       // Invoke constructor that take objects in parameter to avoid any ambiguity
-      super(new Float(1f), new Float(0f), new Float(100000f), new Float(centimeterStepSize));
+      super(Float.valueOf(1f), Float.valueOf(0f), Float.valueOf(100000f), Float.valueOf(centimeterStepSize));
       // Add a listener to update step when unit changes
       controller.addPropertyChangeListener(UserPreferencesController.Property.UNIT,
         new PropertyChangeListener () {

@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -277,7 +279,7 @@ public class FurnitureCatalogTree extends JTree implements View {
                 point.y -= rowBounds.y + pane.getY();
                 if (point.x > 0 && point.y > 0) {
                   // Search in information pane if point is over a HTML link
-                  int position = pane.viewToModel(point);
+                  int position = pane.viewToModel2D(point);
                   if (position > 0) {
                     HTMLDocument hdoc = (HTMLDocument)pane.getDocument();
                     Element element = hdoc.getCharacterElement(position);
@@ -287,7 +289,7 @@ public class FurnitureCatalogTree extends JTree implements View {
                       String href = (String)anchor.getAttribute(HTML.Attribute.HREF);
                       if (href != null) {
                         try {
-                          return new URL(href);
+                          return URLTools.toURL(href);
                         } catch (MalformedURLException ex) {
                           // Ignore malformed URL
                         }

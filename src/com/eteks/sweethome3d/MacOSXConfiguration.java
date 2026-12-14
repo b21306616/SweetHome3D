@@ -28,18 +28,11 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.Desktop;
+import java.awt.Taskbar;
 import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Window;
-import java.awt.desktop.AboutEvent;
-import java.awt.desktop.AboutHandler;
-import java.awt.desktop.OpenFilesEvent;
-import java.awt.desktop.OpenFilesHandler;
-import java.awt.desktop.PreferencesEvent;
-import java.awt.desktop.PreferencesHandler;
-import java.awt.desktop.QuitEvent;
-import java.awt.desktop.QuitHandler;
-import java.awt.desktop.QuitResponse;
 import java.awt.desktop.QuitStrategy;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
@@ -77,9 +70,6 @@ import javax.swing.event.MenuListener;
 import javax.swing.event.MouseInputAdapter;
 
 import com.apple.eawt.AppEvent.FullScreenEvent;
-import com.apple.eawt.Application;
-import com.apple.eawt.ApplicationAdapter;
-import com.apple.eawt.ApplicationEvent;
 import com.apple.eawt.FullScreenAdapter;
 import com.apple.eawt.FullScreenListener;
 import com.apple.eawt.FullScreenUtilities;
@@ -112,28 +102,13 @@ class MacOSXConfiguration {
    * Returns <code>true</code> if the screen menu bar is supported.
    */
   public static boolean isScreenMenuBarSupported() {
-    if (OperatingSystem.isJavaVersionGreaterOrEqual("1.9")) {
-      try {
-        // Call Desktop.isSupported(Desktop.Action.APP_ABOUT)
-        Class<?> desktopClass = Class.forName("java.awt.Desktop");
-        Object desktopInstance = desktopClass.getMethod("getDesktop").invoke(null);
-        Class<?> desktopActionEnum = Class.forName("java.awt.Desktop$Action");
-        return (Boolean)desktopClass.getMethod("isSupported", desktopActionEnum).invoke(
-            desktopInstance, desktopActionEnum.getField("APP_ABOUT").get(null));
-      } catch (Throwable ex) {
-        return false;
-      }
-    } else {
-      // By default, About menu item is available
-      return Application.getApplication().isAboutMenuItemPresent();
-    }
+    return Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_ABOUT);
   }
 
   /**
    * Binds <code>homeApplication</code> to Mac OS X application menu.
    */
   public static void bindToApplicationMenu(final SweetHome3D homeApplication) {
-    final Application macosxApplication = Application.getApplication();
     // Create a default controller for an empty home and disable unrelated actions
     final HomeController defaultController =
         homeApplication.createHomeFrameController(homeApplication.createHome()).getHomeController();
@@ -141,95 +116,31 @@ class MacOSXConfiguration {
     setDefaultActionsEnabled(defaultHomeView, false);
     final JMenuBar defaultMenuBar = defaultHomeView.getJMenuBar();
 
+    Desktop desktop = Desktop.getDesktop();
     JFrame frame = null;
-    if (Boolean.getBoolean("apple.laf.useScreenMenuBar")) {
-      if (OperatingSystem.isJavaVersionBetween("1.7", "1.7.0_60")) {
-        // Application#setDefaultMenuBar does nothing under Java 7 < 1.7.0_60
+    if (Boolean.getBoolean("apple.laf.useScreenMenuBar")
+        && UIManager.getLookAndFeel().getClass().getName().equals(UIManager.getSystemLookAndFeelClassName())) {
+      if (desktop.isSupported(Desktop.Action.APP_MENU_BAR)) {
+        desktop.setDefaultMenuBar(defaultMenuBar);
+        addWindowMenu(null, defaultMenuBar, homeApplication, defaultHomeView, null);
+      } else {
         frame = createDummyFrameWithDefaultMenuBar(homeApplication, defaultHomeView, defaultMenuBar);
-      } else if (UIManager.getLookAndFeel().getClass().getName().equals(UIManager.getSystemLookAndFeelClassName())) {
-        try {
-          if (OperatingSystem.isJavaVersionGreaterOrEqual("1.9")) {
-            // Call Desktop.setDefaultMenuBar(defaultMenuBar)
-            Class desktopClass = Class.forName("java.awt.Desktop");
-            Object desktopInstance = desktopClass.getMethod("getDesktop").invoke(null);
-            desktopClass.getMethod("setDefaultMenuBar", JMenuBar.class).invoke(desktopInstance, defaultMenuBar);
-          } else {
-            macosxApplication.setDefaultMenuBar(defaultMenuBar);
-          }
-          addWindowMenu(null, defaultMenuBar, homeApplication, defaultHomeView, null);
-        } catch (Throwable ex) {
-          // Create default frame if setDefaultMenuBar isn't available
-          frame = createDummyFrameWithDefaultMenuBar(homeApplication, defaultHomeView, defaultMenuBar);
-        }
       }
     }
-
     final JFrame defaultFrame = frame;
-    boolean applicationListenerSupported = false;
-    try {
-      // Add a listener to Mac OS X application that will call
-      // controller methods of the active frame
-      // Call macosxApplication.addApplicationListener(new MacOSXApplicationListener(homeApplication, defaultController, defaultFrame));
-      macosxApplication.getClass().getMethod("addApplicationListener", Class.forName("com.apple.eawt.ApplicationListener")).invoke(macosxApplication,
-          MacOSXApplicationListener.class.getConstructor(SweetHome3D.class, HomeController.class, JFrame.class).newInstance(homeApplication, defaultController, defaultFrame));
-      macosxApplication.setEnabledAboutMenu(true);
-      macosxApplication.setEnabledPreferencesMenu(true);
-      applicationListenerSupported = true;
-    } catch (NoSuchMethodException ex) {
-    } catch (IllegalAccessException ex) {
-    } catch (InvocationTargetException ex) {
-    } catch (ClassNotFoundException ex) {
-    } catch (InstantiationException ex) {
-    }
-
-    if (!applicationListenerSupported) {
-      // Probably running under Java 9 where previous methods were removed
-      if (OperatingSystem.isJavaVersionGreaterOrEqual("1.9")) {
-        try {
-          // Instantiate Java 9 handlers and set them on desktop by reflection
-          Class<?> desktopClass = Class.forName("java.awt.Desktop");
-          Object desktopInstance = desktopClass.getMethod("getDesktop").invoke(null);
-
-          Object quitHandler = new QuitHandler() {
-              public void handleQuitRequestWith(QuitEvent ev, QuitResponse answer) {
-                MacOSXConfiguration.handleQuit(homeApplication, defaultController, defaultFrame);
-                answer.cancelQuit();
-              }
-            };
-          desktopClass.getMethod("setQuitHandler", QuitHandler.class).invoke(desktopInstance, quitHandler);
-
-          Object aboutHandler = new AboutHandler() {
-              public void handleAbout(AboutEvent ev) {
-                MacOSXConfiguration.handleAbout(homeApplication, defaultController, defaultFrame);
-              }
-            };
-          desktopClass.getMethod("setAboutHandler", AboutHandler.class).invoke(desktopInstance, aboutHandler);
-
-          Object preferencesHandler = new PreferencesHandler() {
-              public void handlePreferences(PreferencesEvent ev) {
-                MacOSXConfiguration.handlePreferences(homeApplication, defaultController, defaultFrame);
-              }
-            };
-          desktopClass.getMethod("setPreferencesHandler", PreferencesHandler.class).invoke(desktopInstance, preferencesHandler);
-
-          Object openFilesHandler = new OpenFilesHandler() {
-              public void openFiles(OpenFilesEvent ev) {
-                for (java.io.File file : ev.getFiles()) {
-                  MacOSXConfiguration.handleOpenFile(homeApplication, file.getAbsolutePath());
-                }
-              }
-            };
-          desktopClass.getMethod("setOpenFileHandler", OpenFilesHandler.class).invoke(desktopInstance, openFilesHandler);
-
-          // Call Desktop.getDesktop().setQuitStrategy(QuitStrategy.CLOSE_ALL_WINDOWS) to prevent default call to System#exit
-          desktopClass.getMethod("setQuitStrategy", QuitStrategy.class).invoke(desktopInstance, QuitStrategy.CLOSE_ALL_WINDOWS);
-        } catch (NoSuchMethodException ex) {
-        } catch (IllegalAccessException ex) {
-        } catch (InvocationTargetException ex) {
-        } catch (ClassNotFoundException ex) {
-        }
+    desktop.setQuitHandler((event, response) -> {
+      handleQuit(homeApplication, defaultController, defaultFrame);
+      response.cancelQuit();
+    });
+    desktop.setAboutHandler(event -> handleAbout(homeApplication, defaultController, defaultFrame));
+    desktop.setPreferencesHandler(event -> handlePreferences(homeApplication, defaultController, defaultFrame));
+    desktop.setOpenFileHandler(event -> {
+      for (java.io.File file : event.getFiles()) {
+        handleOpenFile(homeApplication, file.getAbsolutePath());
       }
-    }
+    });
+    desktop.addAppEventListener((java.awt.desktop.AppReopenedListener)event -> handleReOpenApplication(homeApplication));
+    desktop.setQuitStrategy(QuitStrategy.CLOSE_ALL_WINDOWS);
 
     homeApplication.addHomesListener(new CollectionListener<Home>() {
       public void collectionChanged(CollectionEvent<Home> ev) {
@@ -340,7 +251,9 @@ class MacOSXConfiguration {
       try {
         String iconPath = homeApplication.getUserPreferences().getLocalizedString(HomePane.class, "about.icon");
         Image icon = ImageIO.read(HomePane.class.getResource(iconPath));
-        macosxApplication.setDockIconImage(icon);
+        if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
+          Taskbar.getTaskbar().setIconImage(icon);
+        }
       } catch (NoSuchMethodError ex) {
         // Ignore icon change if setDockIconImage isn't available
       } catch (IOException ex) {
@@ -433,7 +346,6 @@ class MacOSXConfiguration {
    * Handles actions launched from the application menu.
    */
   private static void handleApplicationMenuAction(Runnable runnable, JFrame defaultFrame) {
-    final Application macosxApplication = Application.getApplication();
     Frame activeFrame = getActiveFrame(defaultFrame);
     if (defaultFrame != null && activeFrame == null) {
       // Move default frame to center to display dialogs at center
@@ -442,21 +354,7 @@ class MacOSXConfiguration {
       defaultFrame.setAlwaysOnTop(true);
     }
 
-    try {
-      // Disable About and Preferences menu items if possible
-      macosxApplication.setEnabledAboutMenu(false);
-      macosxApplication.setEnabledPreferencesMenu(false);
-    } catch (NoSuchMethodError ex) {
-    }
-
     runnable.run();
-
-    try {
-      // Enable About and Preferences menu items again
-      macosxApplication.setEnabledAboutMenu(true);
-      macosxApplication.setEnabledPreferencesMenu(true);
-    } catch (NoSuchMethodError ex) {
-    }
 
     // Activate previous frame again
     if (activeFrame != null) {
@@ -868,52 +766,5 @@ class MacOSXConfiguration {
    */
   public static boolean isWindowFullScreen(final JFrame frame) {
     return fullScreen;
-  }
-
-  /**
-   * Listener for Mac OS X application events.
-   * Declared in a separate static class and instantiated by reflection to be able to run Sweet Home 3D with Java 10.
-   */
-  private static class MacOSXApplicationListener extends ApplicationAdapter {
-    private final JFrame         defaultFrame;
-    private final SweetHome3D    homeApplication;
-    private final HomeController defaultController;
-
-    public MacOSXApplicationListener(SweetHome3D homeApplication, HomeController defaultController, JFrame defaultFrame) {
-      this.defaultFrame = defaultFrame;
-      this.homeApplication = homeApplication;
-      this.defaultController = defaultController;
-    }
-
-    @Override
-    public void handleQuit(ApplicationEvent ev) {
-      MacOSXConfiguration.handleQuit(this.homeApplication, this.defaultController, this.defaultFrame);
-    }
-
-    @Override
-    public void handleAbout(ApplicationEvent ev) {
-      MacOSXConfiguration.handleAbout(this.homeApplication, this.defaultController, this.defaultFrame);
-      ev.setHandled(true);
-    }
-
-    @Override
-    public void handlePreferences(ApplicationEvent ev) {
-      MacOSXConfiguration.handlePreferences(this.homeApplication, this.defaultController, this.defaultFrame);
-    }
-
-    @Override
-    public void handleOpenFile(ApplicationEvent ev) {
-      // handleOpenFile is called when user opens a document
-      // associated with a Java Web Start application
-      // Just call main with -open file arguments as JNLP specifies
-      MacOSXConfiguration.handleOpenFile(this.homeApplication, ev.getFilename());
-    }
-
-    @Override
-    public void handleReOpenApplication(ApplicationEvent ev) {
-      // handleReOpenApplication is called when user launches
-      // the application when it's already open
-      MacOSXConfiguration.handleReOpenApplication(this.homeApplication);
-    }
   }
 }

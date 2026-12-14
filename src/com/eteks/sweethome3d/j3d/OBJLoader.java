@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.j3d;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.File;
@@ -1591,7 +1593,7 @@ public class OBJLoader extends LoaderBase implements Loader {
     InputStream in = null;
     try {
       if (baseUrl != null) {
-        in = openStream(new URL(baseUrl, file.replace("%", "%25").replace("#", "%23")), this.useCaches);
+        in = openStream(URLTools.toURL(baseUrl, file.replace("%", "%25").replace("#", "%23")), this.useCaches);
       } else {
         in = new FileInputStream(file);
       }
@@ -1807,7 +1809,7 @@ public class OBJLoader extends LoaderBase implements Loader {
     InputStream in = null;
     try {
       URL textureImageUrl = baseUrl != null
-          ? new URL(baseUrl, imageFileName.replace("%", "%25").replace("#", "%23"))
+          ? URLTools.toURL(baseUrl, imageFileName.replace("%", "%25").replace("#", "%23"))
           : new File(imageFileName).toURI().toURL();
       // Check texture image wasn't already loaded
       for (Appearance appearance : appearances.values()) {

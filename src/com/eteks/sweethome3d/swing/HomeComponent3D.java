@@ -1927,7 +1927,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
          */
         private MouseEvent deriveEvent(MouseEvent ev, Component component, int id, int x, int y) {
           return new MouseEvent(component, id, ev.getWhen(),
-              ev.getModifiersEx() | ev.getModifiers(), x, y,
+              ev.getModifiersEx(), x, y,
               ev.getClickCount(), ev.isPopupTrigger(), ev.getButton());
         }
       };
@@ -2324,6 +2324,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
    * or <code>null</code> if not found.
    * @deprecated Use rather {@linkplain getClosestSelectableItemAt}.
    */
+  @Deprecated
   public Selectable getClosestItemAt(int x, int y) {
     return getClosestSelectableItemAt(x, y);
   }
@@ -2998,8 +2999,10 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       addLabelListener(homeRoot);
       this.selectionListener = new SelectionListener() {
           public void selectionChanged(SelectionEvent ev) {
-            updateObjectsAndFurnitureGroups((Collection<? extends Selectable>)ev.getOldSelectedItems());
-            updateObjectsAndFurnitureGroups((Collection<? extends Selectable>)ev.getSelectedItems());
+            if (ev.getOldSelectedItems() != null) {
+              updateObjectsAndFurnitureGroups(ev.getOldSelectedItems().stream().map(Selectable.class::cast).toList());
+            }
+            updateObjectsAndFurnitureGroups(ev.getSelectedItems().stream().map(Selectable.class::cast).toList());
           }
         };
       this.home.addSelectionListener(this.selectionListener);
@@ -3645,6 +3648,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
    * @deprecated Subclasses which used to override this method must be updated to create an instance of
    *    a {@link Object3DFactory factory} and give it as parameter to the constructor of this class.
    */
+  @Deprecated
   private Object3DBranch createObject3D(Selectable homeObject,
                                         boolean waitForLoading) {
     return (Object3DBranch)getObject3DFactory().createObject3D(this.home, homeObject, waitForLoading);

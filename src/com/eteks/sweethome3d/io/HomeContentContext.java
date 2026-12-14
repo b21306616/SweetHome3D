@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -98,7 +100,7 @@ class HomeContentContext {
                 if (entryName == null) {
                   throw new IOException("Missing entry name");
                 } else {
-                  URL url = new URL("jar:" + homeUrl + "!/" + entryName);
+                  URL url = URLTools.toURL("jar:" + homeUrl + "!/" + entryName);
                   contentDigests.put(new HomeURLContent(url), digest);
                   entryName = null;
                 }
@@ -125,7 +127,7 @@ class HomeContentContext {
    * Returns the {@link Content} instance matching the given entry name in home stream.
    */
   public Content lookupContent(String contentEntryName) throws IOException {
-    URL fileURL = new URL("jar:" + this.homeUrl + "!/" + contentEntryName);
+    URL fileURL = URLTools.toURL("jar:" + this.homeUrl + "!/" + contentEntryName);
     HomeURLContent urlContent = new HomeURLContent(fileURL);
     ContentDigestManager contentDigestManager = ContentDigestManager.getInstance();
     if (!isValid(urlContent)) {

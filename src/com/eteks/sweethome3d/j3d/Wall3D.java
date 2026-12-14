@@ -217,12 +217,10 @@ public class Wall3D extends Object3DBranch {
       currentGeometriesCounts [i] = wallFilledShapes [i].numGeometries();
     }
     if (wall.getLevel() == null || wall.getLevel().isViewableAndVisible()) {
-      List [] wallGeometries = {new ArrayList<Geometry>(),
-                                new ArrayList<Geometry>(),
-                                new ArrayList<Geometry>(),
-                                new ArrayList<Geometry>()};
+      List<List<Geometry>> wallGeometries = List.of(new ArrayList<>(), new ArrayList<>(),
+          new ArrayList<>(), new ArrayList<>());
       // Create geometries of the wall side
-      createWallGeometries(wallGeometries [0], wallGeometries [2], wallGeometries [3], wallSide,
+      createWallGeometries(wallGeometries.get(0), wallGeometries.get(2), wallGeometries.get(3), wallSide,
           null, wallTexture, waitDoorOrWindowModelsLoadingEnd);
       if (baseboard != null) {
         HomeTexture baseboardTexture = baseboard.getTexture();
@@ -231,11 +229,11 @@ public class Wall3D extends Object3DBranch {
           baseboardTexture = wallTexture;
         }
         // Create geometries of its baseboard
-        createWallGeometries(wallGeometries [1], wallGeometries [1], wallGeometries [1], wallSide,
+        createWallGeometries(wallGeometries.get(1), wallGeometries.get(1), wallGeometries.get(1), wallSide,
             baseboard, baseboardTexture, waitDoorOrWindowModelsLoadingEnd);
       }
       for (int i = 0; i < wallSideGroups.length; i++) {
-        for (Geometry wallGeometry : (List<Geometry>)wallGeometries [i]) {
+        for (Geometry wallGeometry : wallGeometries.get(i)) {
           if (wallGeometry != null) {
             wallFilledShapes [i].addGeometry(wallGeometry);
             if (wallOutlineShapes [i] != null) {
@@ -571,7 +569,7 @@ public class Wall3D extends Object3DBranch {
       }
       if (missingModels.size() > 0) {
         final ModelManager modelManager = ModelManager.getInstance();
-        for (final HomeDoorOrWindow doorOrWindow : (List<HomeDoorOrWindow>)missingModels.clone()) {
+        for (final HomeDoorOrWindow doorOrWindow : new ArrayList<>(missingModels)) {
           double angleDifference = Math.abs(wallYawAngle - doorOrWindow.getAngle()) % (2 * Math.PI);
           final int frontOrBackSide = Math.abs(angleDifference - Math.PI) < epsilon ? 1 : -1;
           // Load the model of the door or window to compute its front area

@@ -327,7 +327,7 @@ public class PluginManager {
         // Instantiate each plug-in class
         for (PluginLibrary pluginLibrary : this.pluginLibraries.values()) {
           try {
-            Plugin plugin = pluginLibrary.getPluginClass().newInstance();
+            Plugin plugin = pluginLibrary.getPluginClass().getConstructor().newInstance();
             plugin.setPluginClassLoader(pluginLibrary.getPluginClassLoader());
             plugin.setName(pluginLibrary.getName());
             plugin.setDescription(pluginLibrary.getDescription());
@@ -339,12 +339,8 @@ public class PluginManager {
             plugin.setHomeController(homeController);
             plugin.setUndoableEditSupport(undoSupport);
             plugins.add(plugin);
-          } catch (InstantiationException ex) {
-            // Shouldn't happen : plug-in class was checked during readPlugin call
-            throw new RuntimeException(ex);
-          } catch (IllegalAccessException ex) {
-            // Shouldn't happen : plug-in class was checked during readPlugin call
-            throw new RuntimeException(ex);
+          } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Cannot create plug-in", ex);
           }
         }
 

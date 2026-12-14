@@ -38,7 +38,6 @@ import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.security.AccessControlException;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -438,12 +437,12 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
       this.angleSpinner = new NullableSpinner(angleSpinnerModel);
       Float angle = controller.getAngle();
       angleSpinnerModel.setNullable(angle == null);
-      angleSpinnerModel.setValue(angle != null ? new Float((float)Math.toDegrees(angle)) : null);
+      angleSpinnerModel.setValue(angle != null ? Float.valueOf((float)Math.toDegrees(angle)) : null);
       final PropertyChangeListener angleChangeListener = new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent ev) {
             Float newAngle = (Float)ev.getNewValue();
             angleSpinnerModel.setNullable(newAngle == null);
-            angleSpinnerModel.setValue(newAngle != null ? new Float((float)Math.toDegrees(newAngle)) : null);
+            angleSpinnerModel.setValue(newAngle != null ? Float.valueOf((float)Math.toDegrees(newAngle)) : null);
           }
         };
       controller.addPropertyChangeListener(HomeFurnitureController.Property.ANGLE, angleChangeListener);
@@ -480,12 +479,12 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
         this.rollSpinner = new NullableSpinner(rollSpinnerModel);
         Float roll = controller.getRoll();
         rollSpinnerModel.setNullable(roll == null);
-        rollSpinnerModel.setValue(roll != null ? new Float((float)Math.toDegrees(roll)) : null);
+        rollSpinnerModel.setValue(roll != null ? Float.valueOf((float)Math.toDegrees(roll)) : null);
         final PropertyChangeListener rollChangeListener = new PropertyChangeListener() {
             public void propertyChange(PropertyChangeEvent ev) {
               Float newRoll = (Float)ev.getNewValue();
               rollSpinnerModel.setNullable(newRoll == null);
-              rollSpinnerModel.setValue(newRoll != null ? new Float((float)Math.toDegrees(newRoll)) : null);
+              rollSpinnerModel.setValue(newRoll != null ? Float.valueOf((float)Math.toDegrees(newRoll)) : null);
             }
           };
         controller.addPropertyChangeListener(HomeFurnitureController.Property.ROLL, rollChangeListener);
@@ -522,12 +521,12 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
         this.pitchSpinner = new NullableSpinner(pitchSpinnerModel);
         Float pitch = controller.getPitch();
         pitchSpinnerModel.setNullable(pitch == null);
-        pitchSpinnerModel.setValue(pitch != null ? new Float((float)Math.toDegrees(pitch)) : null);
+        pitchSpinnerModel.setValue(pitch != null ? Float.valueOf((float)Math.toDegrees(pitch)) : null);
         final PropertyChangeListener pitchChangeListener = new PropertyChangeListener() {
             public void propertyChange(PropertyChangeEvent ev) {
               Float newPitch = (Float)ev.getNewValue();
               pitchSpinnerModel.setNullable(newPitch == null);
-              pitchSpinnerModel.setValue(newPitch != null ? new Float((float)Math.toDegrees(newPitch)) : null);
+              pitchSpinnerModel.setValue(newPitch != null ? Float.valueOf((float)Math.toDegrees(newPitch)) : null);
             }
           };
         controller.addPropertyChangeListener(HomeFurnitureController.Property.PITCH, pitchChangeListener);
@@ -767,7 +766,7 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
                 });
           }
         }
-      } catch (AccessControlException ex) {
+      } catch (SecurityException ex) {
         // com.eteks.sweethome3d.no3D property can't be read
       }
     }
@@ -864,7 +863,7 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
           this.modelMaterialsRadioButton.setEnabled(uniqueModel);
           this.modelMaterialsComponent.setEnabled(uniqueModel);
         }
-      } catch (AccessControlException ex) {
+      } catch (SecurityException ex) {
         // com.eteks.sweethome3d.no3D property can't be read
       }
     }
@@ -1966,7 +1965,7 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
     private JButton                 viewFromSideButton;
     private JButton                 viewFromTopButton;
     private JLabel                  presetTransformationsLabel;
-    private JComboBox               presetTransformationsComboBox;
+    private JComboBox<Object> presetTransformationsComboBox;
     private String                  dialogTitle;
 
     public ModelTransformationsPanel(UserPreferences preferences,
@@ -2010,7 +2009,7 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
         });
       updateComponents(controller);
       this.presetTransformationsLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, ModelTransformationsPanel.class, "presetTransformationsLabel.text"));
-      DefaultComboBoxModel presetTransformationsModel = new DefaultComboBoxModel();
+      DefaultComboBoxModel<Object> presetTransformationsModel = new DefaultComboBoxModel<>();
       presetTransformationsModel.addElement(preferences.getLocalizedString(ModelTransformationsPanel.class, "presetTransformationsComboBox.chooseTransformations.text"));
       final List<String> modelPresetTransformationsNames = controller.getModelPresetTransformationsNames();
       for (int i = 0; i < modelPresetTransformationsNames.size(); i++) {
@@ -2018,7 +2017,7 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
         presetTransformationsModel.addElement(i);
       }
 
-      this.presetTransformationsComboBox = new JComboBox(presetTransformationsModel);
+      this.presetTransformationsComboBox = new JComboBox<>(presetTransformationsModel);
       this.presetTransformationsComboBox.setRenderer(new DefaultListCellRenderer() {
           @Override
           public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,

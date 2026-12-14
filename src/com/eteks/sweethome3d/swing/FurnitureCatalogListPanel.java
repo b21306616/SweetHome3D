@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -113,10 +115,10 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
 
   private ListSelectionListener listSelectionListener;
   private JLabel                categoryFilterLabel;
-  private JComboBox             categoryFilterComboBox;
+  private JComboBox<FurnitureCategory> categoryFilterComboBox;
   private JLabel                searchLabel;
   private JTextField            searchTextField;
-  private JList                 catalogFurnitureList;
+  private JList<CatalogPieceOfFurniture> catalogFurnitureList;
 
   /**
    * Creates a panel that displays <code>catalog</code> furniture in a list with a filter combo box
@@ -138,7 +140,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
                                 final UserPreferences preferences,
                                 final FurnitureCatalogController controller) {
     final FurnitureCatalogListModel catalogListModel = new FurnitureCatalogListModel(catalog);
-    this.catalogFurnitureList = new JList(catalogListModel) {
+    this.catalogFurnitureList = new JList<>(catalogListModel) {
         private CatalogItemToolTip toolTip = new CatalogItemToolTip(false, preferences);
         private boolean mousePressed;
         private boolean firstScroll;
@@ -249,7 +251,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
     List<FurnitureCategory> categories = new ArrayList<FurnitureCategory>();
     categories.add(null);
     categories.addAll(catalog.getCategories());
-    this.categoryFilterComboBox = new JComboBox(new DefaultComboBoxModel(categories.toArray())) {
+    this.categoryFilterComboBox = new JComboBox<>(new DefaultComboBoxModel<>(categories.toArray(FurnitureCategory[]::new))) {
         @Override
         public Dimension getMinimumSize() {
           return new Dimension(60, super.getMinimumSize().height);
@@ -356,8 +358,8 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
       if (furnitureCatalogPanel == null) {
         catalog.removeFurnitureListener(this);
       } else {
-        DefaultComboBoxModel model =
-            (DefaultComboBoxModel)furnitureCatalogPanel.categoryFilterComboBox.getModel();
+        DefaultComboBoxModel<FurnitureCategory> model =
+            (DefaultComboBoxModel<FurnitureCategory>)furnitureCatalogPanel.categoryFilterComboBox.getModel();
         FurnitureCategory category = ev.getItem().getCategory();
         List<FurnitureCategory> categories = catalog.getCategories();
         if (!categories.contains(category)) {
@@ -374,7 +376,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
    * Adds mouse listeners that will select only the piece under mouse cursor in the furniture list
    * before the start of a drag operation, ensuring only one piece can be dragged at a time.
    */
-  private void addDragListener(final JList catalogFurnitureList) {
+  private void addDragListener(final JList<CatalogPieceOfFurniture> catalogFurnitureList) {
     MouseInputAdapter mouseListener = new MouseInputAdapter() {
         private CatalogPieceOfFurniture exportedPiece;
 
@@ -413,7 +415,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
    * Adds mouse listeners to the furniture list to modify selected furniture
    * and manage links in piece information.
    */
-  private void addMouseListeners(final JList catalogFurnitureList,
+  private void addMouseListeners(final JList<CatalogPieceOfFurniture> catalogFurnitureList,
                                  final FurnitureCatalogController controller) {
     final Cursor handCursor = new Cursor(Cursor.HAND_CURSOR);
     MouseInputAdapter mouseListener = new MouseInputAdapter () {
@@ -448,7 +450,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
             });
         }
 
-        private URL getURLAt(Point point, JList list) {
+        private URL getURLAt(Point point, JList<CatalogPieceOfFurniture> list) {
           int pieceIndex = list.locationToIndex(point);
           if (pieceIndex != -1) {
             CatalogPieceOfFurniture piece = (CatalogPieceOfFurniture)list.getModel().getElementAt(pieceIndex);
@@ -462,7 +464,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
                 point.y -= cellBounds.y + pane.getY();
                 if (point.x > 0 && point.y > 0) {
                   // Search in information pane if point is over a HTML link
-                  int position = pane.viewToModel(point);
+                  int position = pane.viewToModel2D(point);
                   if (position > 1
                       && pane.getDocument() instanceof HTMLDocument) {
                     HTMLDocument hdoc = (HTMLDocument)pane.getDocument();
@@ -473,7 +475,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
                       String href = (String)anchor.getAttribute(HTML.Attribute.HREF);
                       if (href != null) {
                         try {
-                          return new URL(href);
+                          return URLTools.toURL(href);
                         } catch (MalformedURLException ex) {
                           // Ignore malformed URL
                         }
@@ -580,10 +582,10 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
    * won't be seen.
    */
   private void spreadFurnitureIconsAlongListWidth() {
-    ListModel model = this.catalogFurnitureList.getModel();
+    ListModel<CatalogPieceOfFurniture> model = this.catalogFurnitureList.getModel();
     int size = model.getSize();
     int extentWidth = ((JViewport)this.catalogFurnitureList.getParent()).getExtentSize().width;
-    ListCellRenderer cellRenderer = this.catalogFurnitureList.getCellRenderer();
+    ListCellRenderer<? super CatalogPieceOfFurniture> cellRenderer = this.catalogFurnitureList.getCellRenderer();
     // Search max width and height
     int maxCellWidth = 1;
     int maxCellHeight = 0;
@@ -639,7 +641,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
     this.catalogFurnitureList.clearSelection();
     List<CatalogPieceOfFurniture> selectedFurniture = controller.getSelectedFurniture();
     if (selectedFurniture.size() > 0) {
-      ListModel model = this.catalogFurnitureList.getModel();
+      ListModel<CatalogPieceOfFurniture> model = this.catalogFurnitureList.getModel();
       List<Integer> selectedIndices = new ArrayList<Integer>();
       for (CatalogPieceOfFurniture piece : selectedFurniture) {
         for (int i = 0, n = model.getSize(); i < n; i++) {
@@ -668,7 +670,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
    * Returns the selected furniture in list.
    */
   private List<CatalogPieceOfFurniture> getSelectedFurniture() {
-    Object [] selectedValues = this.catalogFurnitureList.getSelectedValues();
+    Object [] selectedValues = this.catalogFurnitureList.getSelectedValuesList().toArray();
     CatalogPieceOfFurniture [] selectedFurniture = new CatalogPieceOfFurniture [selectedValues.length];
     System.arraycopy(selectedValues, 0, selectedFurniture, 0, selectedValues.length);
     return Arrays.asList(selectedFurniture);
@@ -709,7 +711,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
   /**
    * Cell renderer for the furniture list.
    */
-  private static class CatalogCellRenderer extends JComponent implements ListCellRenderer {
+  private static class CatalogCellRenderer extends JComponent implements ListCellRenderer<Object> {
     private int                     iconHeight;
     private Font                    defaultFont;
     private Font                    modifiablePieceFont;
@@ -814,7 +816,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
   /**
    * List model adaptor to CatalogPieceOfFurniture instances of catalog.
    */
-  private static class FurnitureCatalogListModel extends AbstractListModel {
+  private static class FurnitureCatalogListModel extends AbstractListModel<CatalogPieceOfFurniture> {
     private FurnitureCatalog                catalog;
     private List<CatalogPieceOfFurniture>   furniture;
     private FurnitureCategory               filterCategory;
@@ -836,7 +838,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
       resetFurnitureList();
     }
 
-    public Object getElementAt(int index) {
+    public CatalogPieceOfFurniture getElementAt(int index) {
       checkFurnitureList();
       return this.furniture.get(index);
     }

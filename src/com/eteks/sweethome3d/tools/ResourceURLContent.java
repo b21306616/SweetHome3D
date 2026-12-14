@@ -98,7 +98,7 @@ public class ResourceURLContent extends URLContent {
 
         if (!fixedUrl.equals(defaultUrlExternalForm)) {
           try {
-            return new URL(fixedUrl);
+            return URLTools.toURL(fixedUrl);
           } catch (MalformedURLException ex) {
             // Too bad: keep defaultUrl
           }

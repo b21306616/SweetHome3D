@@ -75,7 +75,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
   private JLabel                        heightLabel;
   private JSpinner                      heightSpinner;
   private JCheckBox                     applyProportionsCheckBox;
-  private JComboBox                     aspectRatioComboBox;
+  private JComboBox<AspectRatio> aspectRatioComboBox;
   private JLabel                        qualityLabel;
   private JSlider                       qualitySlider;
   private JLabel                        fastQualityLabel;
@@ -144,7 +144,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
               : AspectRatio.FREE_RATIO);
         }
       });
-    this.aspectRatioComboBox = new JComboBox(new Object [] {
+    this.aspectRatioComboBox = new JComboBox<>(new AspectRatio [] {
         AspectRatio.VIEW_3D_RATIO,
         AspectRatio.SQUARE_RATIO,
         AspectRatio.RATIO_4_3,

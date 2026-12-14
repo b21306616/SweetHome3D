@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.io;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.File;
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -244,7 +246,7 @@ public class DefaultHomeOutputStream extends FilterOutputStream {
           for (ContentDigestManager.ZipEntryData zipEntry : ContentDigestManager.getInstance().getZipURLEntries(urlContent)) {
             String zipEntryName = zipEntry.getName();
             if (zipEntryName.startsWith(entryDirectory)) {
-              Content siblingContent = new URLContent(new URL("jar:" + zipUrl + "!/"
+              Content siblingContent = new URLContent(URLTools.toURL("jar:" + zipUrl + "!/"
                   + URLEncoder.encode(zipEntryName, "UTF-8").replace("+", "%20")));
               writeZipEntry(zipOut, entryNameOrDirectory + zipEntryName.substring(lastSlashIndex), siblingContent);
             }
@@ -294,7 +296,7 @@ public class DefaultHomeOutputStream extends FilterOutputStream {
       for (ContentDigestManager.ZipEntryData zipEntry : ContentDigestManager.getInstance().getZipURLEntries(urlContent)) {
         String zipEntryName = zipEntry.getName();
         if (zipEntryName.startsWith(entryDirectory)) {
-          Content siblingContent = new URLContent(new URL("jar:" + zipUrl + "!/"
+          Content siblingContent = new URLContent(URLTools.toURL("jar:" + zipUrl + "!/"
               + URLEncoder.encode(zipEntryName, "UTF-8").replace("+", "%20")));
           writeZipEntry(zipOut, entryNameOrDirectory + zipEntryName.substring(slashIndex), siblingContent);
         }
@@ -314,7 +316,7 @@ public class DefaultHomeOutputStream extends FilterOutputStream {
     // Write in alphabetic order each zipped stream entry in home stream
     for (ContentDigestManager.ZipEntryData zipEntry : ContentDigestManager.getInstance().getZipURLEntries(urlContent)) {
       String zipEntryName = zipEntry.getName();
-      Content siblingContent = new URLContent(new URL("jar:" + urlContent.getJAREntryURL() + "!/"
+      Content siblingContent = new URLContent(URLTools.toURL("jar:" + urlContent.getJAREntryURL() + "!/"
           + URLEncoder.encode(zipEntryName, "UTF-8").replace("+", "%20")));
       writeZipEntry(zipOut, directory + "/" + zipEntryName, siblingContent);
     }
@@ -457,7 +459,7 @@ public class DefaultHomeOutputStream extends FilterOutputStream {
           // Ensure that the duplicated content share the same replaced URLContent instance
           URLContent replacedContent = this.replacedContents.get(savedContentName);
           if (replacedContent == null) {
-            replacedContent = new URLContent(new URL("jar:file:temp!/" + savedContentName));
+            replacedContent = new URLContent(URLTools.toURL("jar:file:temp!/" + savedContentName));
             this.replacedContents.put(savedContentName, replacedContent);
           }
           return replacedContent;

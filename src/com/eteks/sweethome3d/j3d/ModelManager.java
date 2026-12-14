@@ -227,7 +227,7 @@ public class ModelManager {
   // Executor used to load models
   private ExecutorService           modelsLoader;
   // List of additional loader classes
-  private Class<Loader> []          additionalLoaderClasses;
+  private final List<Class<Loader>> additionalLoaderClasses;
 
   private ModelManager() {
     // This class is a singleton
@@ -246,7 +246,7 @@ public class ModelManager {
         }
       }
     }
-    this.additionalLoaderClasses = loaderClasses.toArray(new Class [loaderClasses.size()]);
+    this.additionalLoaderClasses = List.copyOf(loaderClasses);
   }
 
   /**
@@ -923,17 +923,13 @@ public class ModelManager {
                                                new DAELoader(),
                                                new Max3DSLoader(),
                                                new Lw3dLoader()};
-    Loader [] loaders = new Loader [defaultLoaders.length + this.additionalLoaderClasses.length];
+    Loader [] loaders = new Loader [defaultLoaders.length + this.additionalLoaderClasses.size()];
     System.arraycopy(defaultLoaders, 0, loaders, 0, defaultLoaders.length);
-    for (int i = 0; i < this.additionalLoaderClasses.length; i++) {
+    for (int i = 0; i < this.additionalLoaderClasses.size(); i++) {
       try {
-        loaders [defaultLoaders.length + i] = this.additionalLoaderClasses [i].newInstance();
-      } catch (InstantiationException ex) {
-        // Can't happen: getLoaderClass checked this class is instantiable
-        throw new InternalError(ex.getMessage());
-      } catch (IllegalAccessException ex) {
-        // Can't happen: getLoaderClass checked this class is instantiable
-        throw new InternalError(ex.getMessage());
+        loaders [defaultLoaders.length + i] = this.additionalLoaderClasses.get(i).getConstructor().newInstance();
+      } catch (ReflectiveOperationException ex) {
+        throw new IllegalStateException("Cannot create model loader", ex);
       }
     }
 
@@ -1449,8 +1445,8 @@ public class ModelManager {
       ((Light)node).setEnable(false);
     } else if (node instanceof Shape3D) {
       Shape3D shape = ((Shape3D)node);
-      for (Enumeration<Geometry> it = shape.getAllGeometries(); it.hasMoreElements(); ) {
-        it.nextElement().setCapability(Geometry.ALLOW_INTERSECT);
+      for (int i = 0; i < shape.numGeometries(); i++) {
+        shape.getGeometry(i).setCapability(Geometry.ALLOW_INTERSECT);
       }
       Appearance appearance = shape.getAppearance();
       if (appearance != null) {

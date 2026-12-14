@@ -19,6 +19,8 @@
  */
 package com.sm.sweethome3d.sourceforge;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -104,7 +106,7 @@ final class RemoteConfig {
    * @throws IOException if the configuration can't be read or is invalid
    */
   public static RemoteConfig download() throws IOException {
-    URLConnection connection = new URL(System.getProperty(CONFIG_URL_PROPERTY, CONFIG_URL)).openConnection();
+    URLConnection connection = URLTools.toURL(System.getProperty(CONFIG_URL_PROPERTY, CONFIG_URL)).openConnection();
     connection.setConnectTimeout(CONNECT_TIMEOUT);
     connection.setReadTimeout(READ_TIMEOUT);
     connection.setUseCaches(false);
@@ -164,7 +166,7 @@ final class RemoteConfig {
       return false;
     }
     try {
-      String protocol = new URL(url).getProtocol();
+      String protocol = URLTools.toURL(url).getProtocol();
       return "https".equals(protocol) || "http".equals(protocol);
     } catch (IOException ex) {
       return false;

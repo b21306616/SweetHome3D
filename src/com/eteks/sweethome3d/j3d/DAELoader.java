@@ -19,6 +19,8 @@
  */
 package com.eteks.sweethome3d.j3d;
 
+import com.eteks.sweethome3d.tools.URLTools;
+
 import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -665,7 +667,7 @@ public class DAELoader extends LoaderBase implements Loader {
         InputStream in = null;
         try {
           // Don't interpret possible # sign in URLs as anchor separator
-          URL textureImageUrl = new URL(this.baseUrl, getCharacters().replace("#", "%23"));
+          URL textureImageUrl = URLTools.toURL(this.baseUrl, getCharacters().replace("#", "%23"));
           in = openStream(textureImageUrl);
           BufferedImage textureImage;
           try {

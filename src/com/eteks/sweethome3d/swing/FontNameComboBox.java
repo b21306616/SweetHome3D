@@ -36,7 +36,7 @@ import com.eteks.sweethome3d.model.UserPreferences;
  * A combo box used to choose the name of a font.
  * @author Emmanuel Puybaret
  */
-public class FontNameComboBox extends JComboBox {
+public class FontNameComboBox extends JComboBox<String> {
   public static final String DEFAULT_SYSTEM_FONT_NAME = "DEFAULT_SYSTEM_FONT_NAME";
   
   private static final String [] availableFontNames;
@@ -51,7 +51,7 @@ public class FontNameComboBox extends JComboBox {
   
   public FontNameComboBox(UserPreferences preferences) {
     this.preferences = preferences;
-    DefaultComboBoxModel fontNamesModel = new DefaultComboBoxModel(availableFontNames);
+    DefaultComboBoxModel<String> fontNamesModel = new DefaultComboBoxModel<>(availableFontNames);
     fontNamesModel.insertElementAt(DEFAULT_SYSTEM_FONT_NAME, 0);
     setModel(fontNamesModel);
     final String systemFontName = preferences.getLocalizedString(FontNameComboBox.class, "systemFontName");
@@ -88,7 +88,7 @@ public class FontNameComboBox extends JComboBox {
   
   @Override
   public void setSelectedItem(final Object item) {
-    final DefaultComboBoxModel model = (DefaultComboBoxModel)getModel();
+    final DefaultComboBoxModel<String> model = (DefaultComboBoxModel<String>)getModel();
     Object firstItem = model.getElementAt(0);
     // If selected item is null, add null as first item
     if (firstItem != null && item == null) {
@@ -112,7 +112,7 @@ public class FontNameComboBox extends JComboBox {
       if (firstItem != DEFAULT_SYSTEM_FONT_NAME) {
         model.removeElementAt(0);
       }
-      model.insertElementAt(item, 0);
+      model.insertElementAt((String)item, 0);
       this.unavailableFontName = preferences.getLocalizedString(FontNameComboBox.class, "unavailableFontName", item);
     }
     super.setSelectedItem(item);

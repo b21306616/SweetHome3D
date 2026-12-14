@@ -36,7 +36,6 @@ import java.awt.print.Paper;
 import java.awt.print.PrinterJob;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.security.AccessControlException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -93,7 +92,7 @@ public class PageSetupPanel extends JPanel implements DialogView {
   private JLabel              printedLevelsLabel;
   private JRadioButton        selectedLevelRadioButton;
   private JRadioButton        printedLevelsRadioButton;
-  private JList               printedLevelsList;
+  private JList<Level> printedLevelsList;
   private JCheckBox           view3DPrintedCheckBox;
   private JLabel              headerFormatLabel;
   private JTextField          headerFormatTextField;
@@ -182,7 +181,7 @@ public class PageSetupPanel extends JPanel implements DialogView {
     printedLevelsButtonsGroup.add(this.selectedLevelRadioButton);
     printedLevelsButtonsGroup.add(this.printedLevelsRadioButton);
     List<Level> printableLevels = controller.getPrintableLevels();
-    this.printedLevelsList = new JList(printableLevels.toArray());
+    this.printedLevelsList = new JList<>(printableLevels.toArray(Level[]::new));
     this.printedLevelsList.setCellRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
@@ -343,7 +342,7 @@ public class PageSetupPanel extends JPanel implements DialogView {
     boolean no3D;
     try {
       no3D = Boolean.getBoolean("com.eteks.sweethome3d.no3D");
-    } catch (AccessControlException ex) {
+    } catch (SecurityException ex) {
       // If com.eteks.sweethome3d.no3D property can't be read,
       // security manager won't allow to access to Java 3D DLLs required to print 3D images too
       no3D = true;
@@ -386,7 +385,7 @@ public class PageSetupPanel extends JPanel implements DialogView {
       this.view3DPrintedCheckBox.setSelected(homePrint.isView3DPrinted() && offscreenCanvas3DSupported);
       userPlanScaleSpinnerModel.setNullable(homePrint.getPlanScale() == null);
       userPlanScaleSpinnerModel.setValue(homePrint.getPlanScale() != null
-          ? new Integer(Math.round(1 / homePrint.getPlanScale()))
+          ? Integer.valueOf(Math.round(1 / homePrint.getPlanScale()))
           : null);
       String headerFormat = homePrint.getHeaderFormat();
       this.headerFormatTextField.setText(headerFormat != null ? headerFormat : "");
@@ -433,7 +432,7 @@ public class PageSetupPanel extends JPanel implements DialogView {
     }
     Paper paper = this.pageFormat.getPaper();
     List<Level> printedLevels = new ArrayList<Level>();
-    for (Object level : this.printedLevelsList.getSelectedValues()) {
+    for (Object level : this.printedLevelsList.getSelectedValuesList()) {
       printedLevels.add((Level)level);
     }
     HomePrint homePrint = new HomePrint(paperOrientation, (float)paper.getWidth(), (float)paper.getHeight(),
