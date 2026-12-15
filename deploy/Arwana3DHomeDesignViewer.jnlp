@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!--
-   SweetHome3DViewer.jnlp 
+   Arwana3DHomeDesignViewer.jnlp 
    
    Sweet Home 3D, Copyright (c) 2026 Space Mushrooms <info@sweethome3d.com>
    
@@ -19,17 +19,16 @@
    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 -->
 <!-- 
-  Accompanying JNLP file for Sweet Home 3D Viewer.
-  Should match the applet script in SweetHome3DViewer.html and used 
+  Accompanying JNLP file for Arwana 3D Home Design Viewer.
+  Should match the applet script in Arwana3DHomeDesignViewer.html and used 
   as its jnlp_embedded parameter value after a conversion to base64.
   Under Unix, conversion to base64 can be done with the following command:
-    base64 -i SweetHome3DViewer.jnlp" 
+    base64 -i Arwana3DHomeDesignViewer.jnlp" 
 -->
-<jnlp href="SweetHome3DViewer.jnlp">
+<jnlp href="Arwana3DHomeDesignViewer.jnlp">
   <information>
-    <title>Sweet Home 3D Viewer</title>
-    <vendorSpace Mushrooms</vendor>
-    <homepage href="http://www.sweethome3d.com/"/>
+    <title>Arwana 3D Home Design Viewer</title>
+    <vendor>Arwana</vendor>
   </information>
 
   <security>
@@ -68,5 +67,5 @@
   </resources>
 
   <applet-desc main-class="com.eteks.sweethome3d.applet.SweetHome3DViewer" 
-               name="SweetHome3DViewer" width="600" height="600"/>
+               name="Arwana 3D Home Design Viewer" width="600" height="600"/>
 </jnlp>

@@ -28,7 +28,7 @@ import java.io.OutputStream;
 import java.util.Properties;
 
 /**
- * Settings of the SourceForge version stored in a properties file
+ * Tutorial settings stored in a properties file
  * placed in Sweet Home 3D preferences folder, next to <code>preferences.xml</code>,
  * so that portable installations keep them in their own folder.
  */
@@ -37,10 +37,6 @@ final class LocalSettings {
 
   static final String NEW_USER               = "newUser";
   static final String ONBOARDING_SHOWN       = "onboardingShown";
-  // Last downloaded value of the remote option that displays onboarding at each launch
-  static final String ONBOARDING_FORCED      = "onboardingForced";
-  static final String TOOLBAR_BUTTON_ENABLED = "toolbarButton.enabled";
-  static final String TOOLBAR_BUTTON_URL     = "toolbarButton.url";
 
   private final File       file;
   private final Properties properties;
@@ -75,20 +71,8 @@ final class LocalSettings {
     return Boolean.parseBoolean(this.properties.getProperty(key));
   }
 
-  public synchronized String getString(String key) {
-    return this.properties.getProperty(key);
-  }
-
   public synchronized void setBoolean(String key, boolean value) {
     this.properties.setProperty(key, String.valueOf(value));
-  }
-
-  public synchronized void setString(String key, String value) {
-    if (value == null) {
-      this.properties.remove(key);
-    } else {
-      this.properties.setProperty(key, value);
-    }
   }
 
   /**
@@ -102,7 +86,7 @@ final class LocalSettings {
       }
       OutputStream out = new FileOutputStream(this.file);
       try {
-        this.properties.store(out, "Sweet Home 3D SourceForge settings");
+        this.properties.store(out, "Arwana 3D Home Design tutorial");
       } finally {
         out.close();
       }

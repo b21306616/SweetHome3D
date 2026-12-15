@@ -20,8 +20,6 @@
 package com.eteks.sweethome3d.applet;
 
 import java.io.File;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.text.DecimalFormat;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -36,7 +34,6 @@ import com.eteks.sweethome3d.model.RecorderException;
 import com.eteks.sweethome3d.plugin.HomePluginController;
 import com.eteks.sweethome3d.plugin.PluginManager;
 import com.eteks.sweethome3d.swing.FileContentManager;
-import com.eteks.sweethome3d.swing.SwingTools;
 import com.eteks.sweethome3d.viewcontroller.ContentManager;
 import com.eteks.sweethome3d.viewcontroller.HomeController;
 import com.eteks.sweethome3d.viewcontroller.HomeView;
@@ -234,19 +231,6 @@ public class HomeAppletController extends HomePluginController {
     } else {
       saveTask.run();
     }
-  }
-
-  /**
-   * Displays Sweet Home user guide in a navigator window.
-   */
-  @Override
-  public void help() {
-    try { 
-      String helpIndex = this.application.getUserPreferences().getLocalizedString(HomeAppletController.class, "helpIndex");
-      SwingTools.showDocumentInBrowser(new URL(helpIndex)); 
-    } catch (MalformedURLException ex) {
-      ex.printStackTrace();
-    } 
   }
 
   /**

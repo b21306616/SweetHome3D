@@ -1,9 +1,9 @@
 # Read-only inspection of the actual MSI generated for the Windows installer.
 [CmdletBinding()]
-param([string]$Version = '7.6.1')
+param([string]$Version = '7.6.2')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$msi = Join-Path $root "install\windows\build\temp\msi\Sweet Home 3D-$Version.msi"
+$msi = Join-Path $root "install\windows\build\temp\msi\Arwana 3D Home Design-$Version.msi"
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase($msi, 0)
 function Read-InstallerRows([string]$Table, [string[]]$Columns) {
@@ -23,14 +23,25 @@ function Read-InstallerRows([string]$Table, [string[]]$Columns) {
 }
 $properties = @{}
 Read-InstallerRows Property @('Property','Value') | ForEach-Object { $properties[$_.Property] = $_.Value }
+if ($properties.ProductName -ne 'Arwana 3D Home Design' -or $properties.Manufacturer -ne 'Arwana') {
+    throw 'Incorrect product name or publisher'
+}
 if ($properties.ALLUSERS -ne '1' -or $properties.ProductVersion -ne $Version -or
     $properties.UpgradeCode -ne '{159AFC0E-B980-4E0C-9A78-B6AF218917B4}') {
     throw "Unexpected scope, version or upgrade code for $msi"
 }
 $directory = Read-InstallerRows Directory @('Directory','DefaultDir') |
     Where-Object { $_.Directory -eq 'INSTALLDIR' }
-if ($directory.DefaultDir -notmatch 'Sweet Home 3D JDK 25$') { throw 'Incorrect install folder' }
+if ($directory.DefaultDir -notmatch 'Arwana 3D Home Design$') { throw 'Incorrect install folder' }
 $rows = Read-InstallerRows Registry @('Root','Key','Name','Value')
+foreach ($entry in @(
+    @('Software\Classes\SweetHome3D.Desktop25','Arwana 3D Home Design'),
+    @('Software\Classes\SweetHome3D.Desktop25\DefaultIcon','"[INSTALLDIR]Arwana 3D Home Design.exe",0')
+)) {
+    if (!($rows | Where-Object { $_.Key -eq $entry[0] -and $_.Value -eq $entry[1] })) {
+        throw "Missing branded registry entry $($entry[0])"
+    }
+}
 foreach ($ext in 'sh3d','sh3x','sh3f','sh3t','sh3l','sh3p') {
     $key = "Software\Classes\.$ext"
     if ($rows | Where-Object { $_.Key -eq $key -and !$_.Name }) { throw "Replaces .$ext default" }
@@ -38,8 +49,8 @@ foreach ($ext in 'sh3d','sh3x','sh3f','sh3t','sh3l','sh3p') {
             $_.Name -eq 'SweetHome3D.Desktop25' })) { throw "Missing .$ext registration" }
 }
 if (!($rows | Where-Object { $_.Key -eq 'Software\Classes\SweetHome3D.Desktop25\shell\open\command' -and
-        $_.Value -eq '"[INSTALLDIR]Sweet Home 3D.exe" -open "%1"' })) { throw 'Invalid Open with command' }
-if (!(Read-InstallerRows Shortcut @('Name') | Where-Object { $_.Name -match 'Sweet Home 3D$' })) {
+        $_.Value -eq '"[INSTALLDIR]Arwana 3D Home Design.exe" -open "%1"' })) { throw 'Invalid Open with command' }
+if (!(Read-InstallerRows Shortcut @('Name') | Where-Object { $_.Name -match 'Arwana 3D Home Design$' })) {
     throw 'Missing Start menu shortcut'
 }
 Write-Output 'MSI scope, version, upgrade ID, folder, shortcut and six Open with registrations verified.'

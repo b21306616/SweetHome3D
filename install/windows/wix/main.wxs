@@ -118,9 +118,9 @@
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="Desktop25OpenWith" Guid="E3599F6F-CF7A-458D-AADB-DA44B9C832CD" Bitness="always64">
         <RegistryKey Root="HKLM" Key="Software\Classes\SweetHome3D.Desktop25">
-          <RegistryValue Type="string" Value="Sweet Home 3D (JDK 25)" KeyPath="yes"/>
-          <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]Sweet Home 3D.exe&quot;,0"/>
-          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Sweet Home 3D.exe&quot; -open &quot;%1&quot;"/>
+          <RegistryValue Type="string" Value="Arwana 3D Home Design" KeyPath="yes"/>
+          <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]Arwana 3D Home Design.exe&quot;,0"/>
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Arwana 3D Home Design.exe&quot; -open &quot;%1&quot;"/>
         </RegistryKey>
         <?foreach ext in sh3d;sh3x;sh3f;sh3t;sh3l;sh3p ?>
           <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.ext)\OpenWithProgids"

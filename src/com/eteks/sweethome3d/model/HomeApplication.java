@@ -119,7 +119,7 @@ public abstract class HomeApplication {
    * @since 1.6
    */
   public String getName() {
-    return "Sweet Home 3D";
+    return "Arwana 3D Home Design";
   }
   
   /**

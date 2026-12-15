@@ -1,52 +1,50 @@
 <?xml version="1.0"?>
 <jnlp spec="1.5+" 
-      codebase="http://www.sweethome3d.com/" 
-      href="SweetHome3D.jnlp">
+      href="Arwana3DHomeDesign.jnlp">
   <information>
-    <title>Sweet Home 3D</title>
-    <vendor>Space Mushrooms</vendor>
-    <homepage href="http://www.sweethome3d.com/"/>
-    <description>Sweet Home 3D</description>
+    <title>Arwana 3D Home Design</title>
+    <vendor>Arwana</vendor>
+    <description>Arwana 3D Home Design</description>
     <description kind="short">Arrange the furniture of your house</description>
-    <icon href="SweetHome3DIcon.gif"/>
-    <icon kind="shortcut" href="SweetHome3DIcon32x32.png" width="32" height="32"/>
-    <icon kind="shortcut" href="SweetHome3DIcon48x48.png" width="48" height="48"/>
-    <icon kind="splash" href="SweetHome3DSplashScreen.jpg"/>
+    <icon href="Arwana3DHomeDesignIcon.gif"/>
+    <icon kind="shortcut" href="Arwana3DHomeDesignIcon32x32.png" width="32" height="32"/>
+    <icon kind="shortcut" href="Arwana3DHomeDesignIcon48x48.png" width="48" height="48"/>
+    <icon kind="splash" href="Arwana3DHomeDesignSplashScreen.jpg"/>
     <offline-allowed/>
     <shortcut online="false">
       <desktop/>
-      <menu submenu="Sweet Home 3D"/>
+      <menu submenu="Arwana 3D Home Design"/>
     </shortcut>
     <association extensions="sh3d sh3x sh3l sh3f sh3t sh3p" 
                  mime-type="application/SweetHome3D"/>
   </information>
   <information locale="fr">
-    <title>Sweet Home 3D</title>
+    <title>Arwana 3D Home Design</title>
     <description kind="short">Amenagez les meubles de votre logement</description>
     <offline-allowed/>
   </information>
   <information locale="pt">
-    <title>Sweet Home 3D</title>
+    <title>Arwana 3D Home Design</title>
     <description kind="short">Organiza as mobilias da sua casa</description>
     <offline-allowed/>
   </information>
   <information locale="cs">
-    <title>Sweet Home 3D</title>
+    <title>Arwana 3D Home Design</title>
     <description kind="short">Sestavte si design interieru vaseho domu</description>
     <offline-allowed/>
   </information>
   <information locale="pl">
-    <title>Sweet Home 3D</title>
+    <title>Arwana 3D Home Design</title>
     <description kind="short">Zaprojektuj wnetrze swojego domu</description>
     <offline-allowed/>    
   </information>  
   <information locale="hu">
-    <title>Sweet Home 3D</title>
+    <title>Arwana 3D Home Design</title>
     <description kind="short">Keszitse el lakasanak belso kialakitasat!</description>
     <offline-allowed/>    
   </information>  
   <information locale="se">
-    <title>Sweet Home 3D</title>
+    <title>Arwana 3D Home Design</title>
     <description kind="short">Fixa heminredningen i ditt hem</description>
     <offline-allowed/>    
   </information>  

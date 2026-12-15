@@ -19,6 +19,7 @@ import com.eteks.sweethome3d.tools.URLTools;
 public class DesktopTest {
   public static void main(String[] args) {
     try {
+      BrandingTest.checkPackage();
       checkHome();
       checkRenderer(false);
       checkRenderer(true);

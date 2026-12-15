@@ -19,7 +19,6 @@
  */
 package com.sm.sweethome3d.sourceforge;
 
-import com.eteks.sweethome3d.tools.URLTools;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
@@ -42,10 +41,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -64,22 +60,19 @@ import javax.swing.Timer;
 import javax.swing.WindowConstants;
 
 import com.eteks.sweethome3d.model.UserPreferences;
-import com.eteks.sweethome3d.swing.SwingTools;
 
 /**
  * Onboarding displayed to new users at first launch.
  * Its first slides reproduce the onboarding of the store versions: texts on the left
  * with a continue button and pagination dots, an image on the right.
- * When a web page is available for the full version, a last slide presents it.
  */
 class OnboardingDialog extends JDialog {
-  // Colors and sizes shared with FullVersionSlide
   static final Color BACKGROUND               = new Color(0xF5F5F5);
   private static final Color IMAGE_BACKGROUND = new Color(0xF0F0F0);
-  static final Color ACCENT                   = new Color(0x1D5FF9);
-  private static final Color ACCENT_ROLLOVER  = new Color(0x1B59EA);
-  private static final Color ACCENT_PRESSED   = new Color(0x1850D2);
-  static final Color TITLE_COLOR              = new Color(0x434343);
+  static final Color ACCENT                   = new Color(0x087D74);
+  private static final Color ACCENT_ROLLOVER  = new Color(0x076961);
+  private static final Color ACCENT_PRESSED   = new Color(0x12324B);
+  static final Color TITLE_COLOR              = new Color(0x12324B);
   private static final Color DOT_COLOR        = new Color(0, 0, 0, 0x4D);
 
   // Sizes in pixels matching the CSS of the store versions onboarding (1rem = 16px)
@@ -113,7 +106,6 @@ class OnboardingDialog extends JDialog {
       {"ACCURATE",   "4.png"}};
 
   private final UserPreferences  preferences;
-  private final String           fullVersionUrl;
   private final int              slideCount;
   private final JLabel           tagLabel;
   private final JTextArea        titleTextArea;
@@ -122,18 +114,12 @@ class OnboardingDialog extends JDialog {
   private final PaginationDots   paginationDots;
   private final SlideImage       slideImage;
   private final JPanel           textPanel;
-  private final FullVersionSlide fullVersionSlide;
   private int                    currentSlide;
 
-  /**
-   * Creates the onboarding dialog. If <code>fullVersionUrl</code> isn't <code>null</code>,
-   * the last slide presents the full version with a button opening this URL.
-   */
-  OnboardingDialog(Frame owner, UserPreferences preferences, final String fullVersionUrl) {
-    super(owner, "", true);
+  OnboardingDialog(Frame owner, UserPreferences preferences) {
+    super(owner, owner == null ? "" : owner.getTitle(), true);
     this.preferences = preferences;
-    this.fullVersionUrl = fullVersionUrl;
-    this.slideCount = SLIDES.length + (fullVersionUrl != null ? 1 : 0);
+    this.slideCount = SLIDES.length;
     this.tagLabel = new JLabel();
     this.tagLabel.setFont(loadInterFont("Inter-Bold-24.ttf", TAG_FONT_SIZE, true));
     this.tagLabel.setForeground(ACCENT);
@@ -152,9 +138,6 @@ class OnboardingDialog extends JDialog {
     for (int i = 1; i < SLIDES.length; i++) {
       images.add("resources/onboarding/" + SLIDES [i][1]);
     }
-    if (fullVersionUrl != null) {
-      images.addAll(Arrays.asList(FullVersionSlide.getImages()));
-    }
     this.slideImage.preloadImages(images);
 
     this.textPanel = new TextPanel();
@@ -163,21 +146,6 @@ class OnboardingDialog extends JDialog {
     this.textPanel.add(this.descriptionTextArea);
     this.textPanel.add(this.continueButton);
     this.textPanel.add(this.paginationDots);
-    if (fullVersionUrl != null) {
-      this.fullVersionSlide = new FullVersionSlide(preferences, this.slideCount,
-          new ActionListener() {
-            public void actionPerformed(ActionEvent ev) {
-              showFullVersionPage();
-            }
-          },
-          new ActionListener() {
-            public void actionPerformed(ActionEvent ev) {
-              dispose();
-            }
-          });
-    } else {
-      this.fullVersionSlide = null;
-    }
     JPanel contentPane = new ContentPanel();
     setContentPane(contentPane);
 
@@ -285,36 +253,8 @@ class OnboardingDialog extends JDialog {
     }
   }
 
-  /**
-   * Opens the web page of the full version, keeping the onboarding open.
-   */
-  private void showFullVersionPage() {
-    try {
-      SwingTools.showDocumentInBrowser(URLTools.toURL(this.fullVersionUrl));
-    } catch (MalformedURLException ex) {
-      ex.printStackTrace();
-    }
-  }
-
-  private boolean isFullVersionSlide(int index) {
-    return index == SLIDES.length;
-  }
-
   private void updateSlide(int index) {
     this.currentSlide = index;
-    boolean fullVersionSlide = isFullVersionSlide(index);
-    this.textPanel.setVisible(!fullVersionSlide);
-    if (this.fullVersionSlide != null) {
-      this.fullVersionSlide.setVisible(fullVersionSlide);
-    }
-    if (fullVersionSlide) {
-      // Keep the top left corner of the images where the application window is displayed
-      this.slideImage.setImages(FullVersionSlide.getImages(), true);
-      // Content pane is a JPanel: call JComponent#revalidate available from Java 1.2
-      ((JComponent)getContentPane()).revalidate();
-      getContentPane().repaint();
-      return;
-    }
     String keyPrefix = SLIDES [index][0];
     this.tagLabel.setText(getLocalizedString(keyPrefix));
     this.titleTextArea.setText(getLocalizedString(keyPrefix + "_title"));
@@ -332,9 +272,6 @@ class OnboardingDialog extends JDialog {
     public ContentPanel() {
       super(null);
       add(textPanel);
-      if (fullVersionSlide != null) {
-        add(fullVersionSlide);
-      }
       add(slideImage);
     }
 
@@ -345,9 +282,6 @@ class OnboardingDialog extends JDialog {
       // Texts use 38% of width, or 50% in narrow windows
       int textWidth = Math.round(width * (width <= 800 ? 0.5f : 0.38f));
       textPanel.setBounds(0, 0, textWidth, height);
-      if (fullVersionSlide != null) {
-        fullVersionSlide.setBounds(0, 0, textWidth, height);
-      }
       slideImage.setBounds(textWidth, 0, width - textWidth, height);
     }
   }

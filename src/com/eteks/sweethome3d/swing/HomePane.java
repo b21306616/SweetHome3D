@@ -141,7 +141,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
@@ -214,7 +213,6 @@ import com.eteks.sweethome3d.tools.OperatingSystem;
 import com.eteks.sweethome3d.tools.URLContent;
 import com.eteks.sweethome3d.viewcontroller.ContentManager;
 import com.eteks.sweethome3d.viewcontroller.ExportableView;
-import com.sm.sweethome3d.sourceforge.SourceForgeSupport;
 import com.eteks.sweethome3d.viewcontroller.FurnitureController;
 import com.eteks.sweethome3d.viewcontroller.HomeController;
 import com.eteks.sweethome3d.viewcontroller.HomeController3D;
@@ -2639,8 +2637,6 @@ public class HomePane extends JRootPane implements HomeView {
     }
 
     addActionToToolBar(ActionType.HELP, toolBar);
-    // Add the button controlled by the remote configuration of the SourceForge version
-    SourceForgeSupport.addToolbarButton(toolBar, preferences);
 
     // Remove useless separators
     for (int i = toolBar.getComponentCount() - 1; i > 0; i--) {
@@ -4328,7 +4324,6 @@ public class HomePane extends JRootPane implements HomeView {
     String message = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.message");
     String title = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.title");
     final String useSelectedHome = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.useSelectedExample");
-    String findMoreExamples = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.findMoreExamples");
     String cancel = this.preferences.getLocalizedString(HomePane.class, "newHomeFromExample.cancel");
     final JList<HomeDescriptor> homeExamplesList = new JList<>(this.preferences.getHomeExamples().toArray(HomeDescriptor[]::new)) {
         @Override
@@ -4383,11 +4378,9 @@ public class HomePane extends JRootPane implements HomeView {
         0, 1, 1, 1, 0, 0, GridBagConstraints.CENTER,
         GridBagConstraints.BOTH, new Insets(0, 0, 0, 0), 0, 0));
 
-    Object [] options = findMoreExamples.length() > 0
-        ? new Object [] {useSelectedHome, findMoreExamples, cancel}
-        : new Object [] {useSelectedHome, cancel};
+    Object [] options = {useSelectedHome, cancel};
     int option = JOptionPane.showOptionDialog(this, panel, title,
-        findMoreExamples.length() > 0 ? JOptionPane.YES_NO_CANCEL_OPTION : JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
+        JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
         null, options, useSelectedHome);
     switch (option) {
       // Convert showOptionDialog answer to SaveAnswer enum constants
@@ -4396,30 +4389,6 @@ public class HomePane extends JRootPane implements HomeView {
         return homeContent instanceof URLContent
             ? ((URLContent)homeContent).getURL().toString()
             : null;
-      case JOptionPane.NO_OPTION :
-        if (findMoreExamples.length() > 0) {
-          String findModelsUrl = preferences.getLocalizedString(HomePane.class, "findMoreExamples.url");
-          boolean documentShown = false;
-          try {
-            // Display Find more demos (gallery) page in browser
-            documentShown = SwingTools.showDocumentInBrowser(URLTools.toURL(findModelsUrl));
-          } catch (MalformedURLException ex) {
-            // Document isn't shown
-          }
-          if (!documentShown) {
-            // If the document wasn't shown, display a message
-            // with a copiable URL in a message box
-            JTextArea findMoreExamplesMessageTextArea = new JTextArea(preferences.getLocalizedString(
-                HomePane.class, "findMoreExamplesMessage.text"));
-            String findMoreExamplesTitle = preferences.getLocalizedString(
-                HomePane.class, "findMoreExamplesMessage.title");
-            findMoreExamplesMessageTextArea.setEditable(false);
-            findMoreExamplesMessageTextArea.setOpaque(false);
-            SwingTools.showMessageDialog(this,
-                findMoreExamplesMessageTextArea, findMoreExamplesTitle, JOptionPane.INFORMATION_MESSAGE);
-          }
-        }
-        // No break
       default :
         return null;
     }

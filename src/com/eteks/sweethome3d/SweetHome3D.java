@@ -133,9 +133,6 @@ import com.sm.sweethome3d.sourceforge.SourceForgeSupport;
  * from running as a single instance under operating systems different from Mac OS X. By default, it will try to
  * run as a single instance when possible.
  *
- * <li><code>com.eteks.sweethome3d.checkUpdates</code> should be set to <code>false</code>
- * if application and library updates shouldn't be checked in Sweet Home 3D.
- *
  * <li><code>com.eteks.sweethome3d.resolutionScale</code> can be set to a decimal value different from 1 to enlarge
  * or reduce user interface elements with a given factor. For example, <code>1.2</code> will make them look 20% larger.
  *
@@ -175,7 +172,6 @@ public class SweetHome3D extends HomeApplication {
   private ViewFactory             viewFactory;
   private PluginManager           pluginManager;
   private boolean                 pluginManagerInitialized;
-  private boolean                 checkUpdatesNeeded;
   private AutoRecoveryManager     autoRecoveryManager;
   private final Map<Home, HomeFrameController> homeFrameControllers;
 
@@ -186,7 +182,6 @@ public class SweetHome3D extends HomeApplication {
    */
   protected SweetHome3D() {
     this.homeFrameControllers = new HashMap<Home, HomeFrameController>();
-    this.checkUpdatesNeeded = Boolean.parseBoolean(System.getProperty("com.eteks.sweethome3d.checkUpdates", "true"));
   }
 
   /**
@@ -496,7 +491,7 @@ public class SweetHome3D extends HomeApplication {
 
     addComponent3DRenderingErrorObserver();
 
-    // Detect new users before preferences file is created and download remote configuration
+    // Detect new users before preferences file is created
     SourceForgeSupport.initialize();
     getUserPreferences();
     try {
@@ -829,7 +824,6 @@ public class SweetHome3D extends HomeApplication {
           });
         // Read home file in args [1] if args [0] == "-open" with a dummy controller
         createHomeFrameController(createHome()).getHomeController().open(args [1]);
-        checkUpdates();
       } else if (getContentManager().isAcceptable(args [1], ContentManager.ContentType.LANGUAGE_LIBRARY)) {
         showDefaultHomeFrame();
         final String languageLibraryName = args [1];
@@ -845,7 +839,6 @@ public class SweetHome3D extends HomeApplication {
                 break;
               }
             }
-            checkUpdates();
           }
         });
       } else if (getContentManager().isAcceptable(args [1], ContentManager.ContentType.FURNITURE_LIBRARY)) {
@@ -855,7 +848,6 @@ public class SweetHome3D extends HomeApplication {
           public void run() {
             // Import furniture library with a dummy controller
             createHomeFrameController(createHome()).getHomeController().importFurnitureLibrary(furnitureLibraryName);
-            checkUpdates();
           }
         });
       } else if (getContentManager().isAcceptable(args [1], ContentManager.ContentType.TEXTURES_LIBRARY)) {
@@ -865,7 +857,6 @@ public class SweetHome3D extends HomeApplication {
           public void run() {
             // Import textures library with a dummy controller
             createHomeFrameController(createHome()).getHomeController().importTexturesLibrary(texturesLibraryName);
-            checkUpdates();
           }
         });
       } else if (getContentManager().isAcceptable(args [1], ContentManager.ContentType.PLUGIN)) {
@@ -878,13 +869,11 @@ public class SweetHome3D extends HomeApplication {
             if (homeController instanceof HomePluginController) {
               ((HomePluginController)homeController).importPlugin(pluginName);
             }
-            checkUpdates();
           }
         });
       }
     } else {
       showDefaultHomeFrame();
-      checkUpdates();
     }
   }
 
@@ -923,25 +912,6 @@ public class SweetHome3D extends HomeApplication {
       }
 
       showHomeFrame(home);
-    }
-  }
-
-  /**
-   * Check updates if needed.
-   */
-  private void checkUpdates() {
-    if (this.checkUpdatesNeeded) {
-      this.checkUpdatesNeeded = false;
-      if (getUserPreferences().isCheckUpdatesEnabled()) {
-        // Delay updates checking to let program launch finish
-        new Timer(500, new ActionListener() {
-            public void actionPerformed(ActionEvent ev) {
-              ((Timer)ev.getSource()).stop();
-              // Check updates with a dummy controller
-              createHomeFrameController(createHome()).getHomeController().checkUpdates(true);
-            }
-          }).start();
-      }
     }
   }
 

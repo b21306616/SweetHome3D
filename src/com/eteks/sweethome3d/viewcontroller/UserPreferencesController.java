@@ -170,6 +170,8 @@ public class UserPreferencesController implements Controller {
     switch (property) {
       case LANGUAGE :
         return this.preferences.isLanguageEditable();
+      case CHECK_UPDATES_ENABLED :
+        return false;
       default :
         return true;
     }

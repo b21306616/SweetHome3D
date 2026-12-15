@@ -2,10 +2,10 @@
 ;
 ; Sweet Home 3D, Copyright (c) 2026 Space Mushrooms <info@sweethome3d.com>
 ;
-; SweetHome3D-7.6.1-windows.exe setup program creator
+; Arwana3DHomeDesign-7.6.2-windows.exe setup program creator
 ; This UTF-8 BOM encoded script requires Inno Setup Unicode available at http://www.jrsoftware.org/isinfo.php
 ; and a build directory stored in current directory containing :
-;   a SweetHome3D.exe file built with launch4j
+;   a Arwana 3D Home Design.exe file built with launch4j
 ; + a jre... subdirectory containing a dump of Windows JRE without the files mentioned 
 ;   in the JRE README.TXT file (JRE bin/javaw.exe command excepted)     
 ; + a lib subdirectory containing SweetHome3D.jar and Windows Java 3D DLLs and JARs for Java 3D
@@ -13,29 +13,27 @@
 
 [Setup]
 DisableWelcomePage=no
-AppName=Sweet Home 3D
-AppVersion=7.6.1
+SetupIconFile=Arwana3DHomeDesign.ico
+AppName=Arwana 3D Home Design
+AppVersion=7.6.2
 AppCopyright=Copyright (c) 2026 Space Mushrooms
-AppVerName=Sweet Home 3D version 7.6.1
-AppPublisher=Space Mushrooms
-AppPublisherURL=http://www.sweethome3d.com
-AppSupportURL=http://sweethome3d.sourceforge.net
-AppUpdatesURL=http://sweethome3d.sourceforge.net
+AppVerName=Arwana 3D Home Design version 7.6.2
+AppPublisher=Arwana
 DisableDirPage=no
-DefaultDirName={pf}\Sweet Home 3D
-DefaultGroupName=Sweet Home 3D
+DefaultDirName={pf}\Arwana 3D Home Design
+DefaultGroupName=Arwana 3D Home Design
 LicenseFile=..\..\COPYING.TXT
 OutputDir=.
-OutputBaseFilename=SweetHome3D-7.6.1-windows
+OutputBaseFilename=Arwana3DHomeDesign-7.6.2-windows
 Compression=lzma2/ultra64
 SolidCompression=yes
 ChangesAssociations=yes
 ExtraDiskSpaceRequired=104900000
-VersionInfoVersion=7.6.1.0
-VersionInfoTextVersion=7.6.1
-VersionInfoDescription=Sweet Home 3D Setup
+VersionInfoVersion=7.6.2.0
+VersionInfoTextVersion=7.6.2
+VersionInfoDescription=Arwana 3D Home Design Setup
 VersionInfoCopyright=Copyright (c) 2026 Space Mushrooms
-VersionInfoCompany=Space Mushrooms
+VersionInfoCompany=Arwana
 ; Install in 64 bit mode if possible
 ArchitecturesInstallIn64BitMode=x64
 
@@ -110,26 +108,26 @@ Source: "build\lib\x64\*.dll"; DestDir: "{app}\lib"; Flags: ignoreversion; Check
 Source: "build\lib\java3d-1.6\x64\*.dll"; DestDir: "{app}\lib\java3d-1.6"; Flags: ignoreversion; Check: Is64BitInstalled and not IsJava3D152Installed
 Source: "build\lib\yafaray\x64\*.dll"; DestDir: "{app}\lib\yafaray"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: Is64BitInstalled
 ; Install program for not 64 bit and Java 3D 1.5.2
-Source: "build\SweetHome3D-java3d-1.5.2-x86.exe"; DestDir: "{app}"; DestName: "SweetHome3D.exe"; Flags: ignoreversion; Check: not Is64BitInstalled and IsJava3D152Installed and not IsARM64
+Source: "build\Arwana3DHomeDesign-java3d-1.5.2-x86.exe"; DestDir: "{app}"; DestName: "Arwana 3D Home Design.exe"; Flags: ignoreversion; Check: not Is64BitInstalled and IsJava3D152Installed and not IsARM64
 ; Install program for not 64 bit and not Java 3D 1.5.2
-Source: "build\SweetHome3D-x86.exe"; DestDir: "{app}"; DestName: "SweetHome3D.exe"; Flags: ignoreversion; Check: not Is64BitInstalled and not IsJava3D152Installed
+Source: "build\Arwana3DHomeDesign-x86.exe"; DestDir: "{app}"; DestName: "Arwana 3D Home Design.exe"; Flags: ignoreversion; Check: not Is64BitInstalled and not IsJava3D152Installed
 ; Install program for 64 bit and Java 3D 1.5.2
-Source: "build\SweetHome3D-java3d-1.5.2-x64.exe"; DestDir: "{app}"; DestName: "SweetHome3D.exe"; Flags: ignoreversion; Check: Is64BitInstalled and IsJava3D152Installed
+Source: "build\Arwana3DHomeDesign-java3d-1.5.2-x64.exe"; DestDir: "{app}"; DestName: "Arwana 3D Home Design.exe"; Flags: ignoreversion; Check: Is64BitInstalled and IsJava3D152Installed
 ; Install program for 64 bit and not Java 3D 1.5.2
-Source: "build\SweetHome3D-x64.exe"; DestDir: "{app}"; DestName: "SweetHome3D.exe"; Flags: ignoreversion; Check: Is64BitInstalled and not IsJava3D152Installed
+Source: "build\Arwana3DHomeDesign-x64.exe"; DestDir: "{app}"; DestName: "Arwana 3D Home Design.exe"; Flags: ignoreversion; Check: Is64BitInstalled and not IsJava3D152Installed
 ; Install program for ARM 64 bit 
-Source: "build\SweetHome3D-java3d-1.5.2-x86-d3d.exe"; DestDir: "{app}"; DestName: "SweetHome3D.exe"; Flags: ignoreversion; Check: not Is64BitInstalled and IsJava3D152Installed and IsARM64
+Source: "build\Arwana3DHomeDesign-java3d-1.5.2-x86-d3d.exe"; DestDir: "{app}"; DestName: "Arwana 3D Home Design.exe"; Flags: ignoreversion; Check: not Is64BitInstalled and IsJava3D152Installed and IsARM64
 
 [Icons]
-Name: "{group}\Sweet Home 3D"; Filename: "{app}\SweetHome3D.exe"; Comment: "{cm:SweetHome3DComment}"
-Name: "{group}\{cm:UninstallProgram,Sweet Home 3D}"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Sweet Home 3D"; Filename: "{app}\SweetHome3D.exe"; Tasks: desktopicon; Comment: "{cm:SweetHome3DComment}"
+Name: "{group}\Arwana 3D Home Design"; Filename: "{app}\Arwana 3D Home Design.exe"; Comment: "{cm:SweetHome3DComment}"
+Name: "{group}\{cm:UninstallProgram,Arwana 3D Home Design}"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\Arwana 3D Home Design"; Filename: "{app}\Arwana 3D Home Design.exe"; Tasks: desktopicon; Comment: "{cm:SweetHome3DComment}"
 
 [Run]
 ; Unpack rt.jar
 Filename: "{app}\runtime\bin\unpack200.exe"; Parameters:"-r -q ""{app}\runtime\lib\rt.pack.gz"" ""{app}\runtime\lib\rt.jar"""; Flags: runhidden; StatusMsg: "{cm:UnpackingMessage,rt.jar}"; Check: not Is64BitInstalled
-; Propose user to launch Sweet Home 3D at installation end
-Filename: "{app}\SweetHome3D.exe"; Description: "{cm:LaunchProgram,Sweet Home 3D}"; Flags: nowait postinstall skipifsilent
+; Propose user to launch Arwana 3D Home Design at installation end
+Filename: "{app}\Arwana 3D Home Design.exe"; Description: "{cm:LaunchProgram,Arwana 3D Home Design}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Delete files created by Launch4j
@@ -191,32 +189,15 @@ UnpackingMessage=Unpacking %1...
 french.UnpackingMessage=Décompression du fichier %1...
 
 [Registry]
-Root: HKCR; Subkey: ".sh3d"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: ".sh3x"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "Sweet Home 3D\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SweetHome3D.exe,0"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SweetHome3D.exe"" -open ""%1"""; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D\Settings"; ValueType: string; ValueName: "checkUpdates"; ValueData: "{code:AreUpdatesChecked}"; Flags: uninsdeletevalue
-
-Root: HKCR; Subkey: ".sh3l"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D Language Library"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Language Library"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "Sweet Home 3D Language Library\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SweetHome3D.exe,0"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Language Library\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SweetHome3D.exe"" -open ""%1"""; Flags: uninsdeletevalue
-
-Root: HKCR; Subkey: ".sh3f"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D Furniture Library"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Furniture Library"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "Sweet Home 3D Furniture Library\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SweetHome3D.exe,0"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Furniture Library\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SweetHome3D.exe"" -open ""%1"""; Flags: uninsdeletevalue
-
-Root: HKCR; Subkey: ".sh3t"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D Textures Library"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Furniture Library"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "Sweet Home 3D Furniture Library\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SweetHome3D.exe,0"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Furniture Library\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SweetHome3D.exe"" -open ""%1"""; Flags: uninsdeletevalue
-
-Root: HKCR; Subkey: ".sh3p"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D Plugin"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Plugin"; ValueType: string; ValueName: ""; ValueData: "Sweet Home 3D"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "Sweet Home 3D Plugin\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SweetHome3D.exe,0"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "Sweet Home 3D Plugin\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SweetHome3D.exe"" -open ""%1"""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: "Arwana3DHomeDesign.Legacy"; ValueType: string; ValueName: ""; ValueData: "Arwana 3D Home Design"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "Arwana3DHomeDesign.Legacy\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Arwana 3D Home Design.exe,0"
+Root: HKCR; Subkey: "Arwana3DHomeDesign.Legacy\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Arwana 3D Home Design.exe"" -open ""%1"""
+Root: HKCR; Subkey: ".sh3d\OpenWithProgids"; ValueType: string; ValueName: "Arwana3DHomeDesign.Legacy"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: ".sh3x\OpenWithProgids"; ValueType: string; ValueName: "Arwana3DHomeDesign.Legacy"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: ".sh3l\OpenWithProgids"; ValueType: string; ValueName: "Arwana3DHomeDesign.Legacy"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: ".sh3f\OpenWithProgids"; ValueType: string; ValueName: "Arwana3DHomeDesign.Legacy"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: ".sh3t\OpenWithProgids"; ValueType: string; ValueName: "Arwana3DHomeDesign.Legacy"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCR; Subkey: ".sh3p\OpenWithProgids"; ValueType: string; ValueName: "Arwana3DHomeDesign.Legacy"; ValueData: ""; Flags: uninsdeletevalue
 
 [Code]
 var architecture64Bit : boolean;
@@ -294,7 +275,7 @@ var
   uninstallKeyName : String;
   uninstallPath : String;
 begin
-  uninstallKeyName := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Sweet Home 3D_is1';
+  uninstallKeyName := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Arwana 3D Home Design_is1';
   uninstallPath := '';
   if not RegQueryStringValue(HKLM, uninstallKeyName, 'UninstallString', uninstallPath) then
     RegQueryStringValue(HKCU, uninstallKeyName, 'UninstallString', uninstallPath);
@@ -387,17 +368,3 @@ begin
              '', SW_HIDE, ewWaitUntilTerminated, resultCode);
   end;
 end;
-
-function AreUpdatesChecked(param: String) : String;
-var
-  i : Integer;
-begin
-  Result := 'true';
-  (* Search checkUpdatesDisabled custom param *)
-  for i := 1 to ParamCount do
-    if CompareText('/checkUpdatesDisabled', ParamStr(i)) = 0 then
-      begin
-        Result := 'false';
-        break;
-      end;
-end; 

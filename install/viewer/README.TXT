@@ -1,8 +1,8 @@
-SWEET HOME 3D VIEWER v 7.6.1
+Arwana 3D Home Design VIEWER v 7.6.2
 --------------------------
 
-This archive contains files required to install Sweet Home 3D Viewer, an 
-applet able to display the 3D view of a Sweet Home 3D file from its URL.
+This archive contains files required to install Arwana 3D Home Design Viewer, an
+applet able to display the 3D view of a Arwana 3D Home Design file from its URL.
 This applet can run under Windows, Mac OS X and Linux.
 The size of the library files downloaded by this applet varies from 2.2 MB 
 to 4 MB depending on the system and the Java version of the user.
@@ -12,16 +12,16 @@ and virtual visitor view, once they clicked in the applet, unless the
 the value of the parameter "activateCameraSwitchKey" isn't equal to "true".
 
 
-HOW TO INSTALL SWEET HOME 3D VIEWER
+HOW TO INSTALL Arwana 3D Home Design VIEWER
 -----------------------------------
 
-1. If you want to use Sweet Home 3D Viewer on a web server, save and compress 
+1. If you want to use Arwana 3D Home Design Viewer on a web server, save and compress
    the SH3D file you want to display using the "File > Save and compress" 
    menu item to limit its size
 2. Copy or send by FTP the SH3D file to its final directory 
 3. Copy the URL of your SH3D file to clipboard, ensuring it doesn't contain 
    spaces (or replace them by "%20" symbols)
-4. Edit the "SweetHome3DViewer.html" file and paste it as the value of the 
+4. Edit the "Arwana3DHomeDesignViewer.html" file and paste it as the value of the
    parameter named "homeURL" instead of "default.sh3d" default file :
      var parameters = {java_arguments:"-Xmx640m",
                        navigationPanel:"true",
@@ -34,9 +34,9 @@ HOW TO INSTALL SWEET HOME 3D VIEWER
                        navigationPanel:"true",
                        homeURL:"http://www.mydomain.com/myhome.sh3d",
                        jnlp_embedded:"PD94bWwgdm..."};
-5. Open the file "SweetHome3DViewer.html" in your web browser to check if
+5. Open the file "Arwana3DHomeDesignViewer.html" in your web browser to check if
    it works correctly
-6. Copy the content of the applet scripts of "SweetHome3DViewer.html" in
+6. Copy the content of the applet scripts of "Arwana3DHomeDesignViewer.html" in
    the web page of your choice ; you can change the width and the height of
    the applet by modifying the values of its "width" and "height" attributes
 7. Install this web page at the location of your choice, copying it with 
@@ -108,7 +108,7 @@ existing viewer if you want it to be able to run under Java 7u45 and superior.
                
                      
 Mentioning the following copyright on the web page where you use 
-Sweet Home 3D Viewer will be greatly appreciated:
+Arwana 3D Home Design Viewer will be greatly appreciated:
 
 Sweet Home 3D Viewer, Copyright (c) 2026 Space Mushrooms. 
 Distributed under GNU General Public License    

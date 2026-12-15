@@ -3,11 +3,11 @@
 <plist version="0.9">
 <dict>
 	<key>CFBundleGetInfoString</key>
-	<string>Sweet Home 3D 7.6.1 Copyright 2026 Space Mushrooms</string>
+	<string>Arwana 3D Home Design 7.6.2 Copyright 2026 Space Mushrooms</string>
 	<key>CFBundleVersion</key>
-	<string>7611</string>
+	<string>7621</string>
 	<key>CFBundleShortVersionString</key>
-	<string>7.6.1</string>
+	<string>7.6.2</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleExecutable</key>
@@ -19,7 +19,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Sweet Home 3D</string>
+	<string>Arwana 3D Home Design</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleSignature</key>
@@ -36,10 +36,9 @@
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.eteks.sweethome3d.SweetHome3D</string>
-			<key>UTTypeReferenceURL</key>
-	 		<string>http://www.sweethome3d.com/</string>
+
 			<key>UTTypeDescription</key>
-			<string>Sweet Home 3D Document</string>
+			<string>Arwana 3D Home Design Document</string>
 			<key>UTTypeIconFile</key>
 			<string>SweetHome3DDocument.icns</string>
 			<key>UTTypeConformsTo</key>
@@ -61,10 +60,9 @@
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.eteks.sweethome3d.SweetHome3DLanguageLibrary</string>
-			<key>UTTypeReferenceURL</key>
-	 		<string>http://www.sweethome3d.com/</string>
+
 			<key>UTTypeDescription</key>
-			<string>Sweet Home 3D Language Library</string>
+			<string>Arwana 3D Home Design Language Library</string>
 			<key>UTTypeIconFile</key>
 			<string>SweetHome3DLanguageLibrary.icns</string>
 			<key>UTTypeConformsTo</key>
@@ -85,10 +83,9 @@
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.eteks.sweethome3d.SweetHome3DFurnitureLibrary</string>
-			<key>UTTypeReferenceURL</key>
-	 		<string>http://www.sweethome3d.com/</string>
+
 			<key>UTTypeDescription</key>
-			<string>Sweet Home 3D Furniture Library</string>
+			<string>Arwana 3D Home Design Furniture Library</string>
 			<key>UTTypeIconFile</key>
 			<string>SweetHome3DFurnitureLibrary.icns</string>
 			<key>UTTypeConformsTo</key>
@@ -109,10 +106,9 @@
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.eteks.sweethome3d.SweetHome3DTexturesLibrary</string>
-			<key>UTTypeReferenceURL</key>
-	 		<string>http://www.sweethome3d.com/</string>
+
 			<key>UTTypeDescription</key>
-			<string>Sweet Home 3D Textures Library</string>
+			<string>Arwana 3D Home Design Textures Library</string>
 			<key>UTTypeIconFile</key>
 			<string>SweetHome3DTexturesLibrary.icns</string>
 			<key>UTTypeConformsTo</key>
@@ -133,10 +129,9 @@
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.eteks.sweethome3d.SweetHome3DPlugin</string>
-			<key>UTTypeReferenceURL</key>
-	 		<string>http://www.sweethome3d.com/</string>
+
 			<key>UTTypeDescription</key>
-			<string>Sweet Home 3D Plugin</string>
+			<string>Arwana 3D Home Design Plugin</string>
 			<key>UTTypeIconFile</key>
 			<string>SweetHome3DPlugin.icns</string>
 			<key>UTTypeConformsTo</key>
@@ -165,7 +160,7 @@
 			<key>CFBundleTypeIconFile</key>
 			<string>SweetHome3DDocument.icns</string>
 			<key>CFBundleTypeName</key>
-			<string>Sweet Home 3D Format</string>
+			<string>Arwana 3D Home Design Format</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 		</dict>
@@ -177,7 +172,7 @@
 			<key>CFBundleTypeIconFile</key>
 			<string>SweetHome3DLanguageLibrary.icns</string>
 			<key>CFBundleTypeName</key>
-			<string>Sweet Home 3D Language Library Format</string>
+			<string>Arwana 3D Home Design Language Library Format</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 		</dict>
@@ -189,7 +184,7 @@
 			<key>CFBundleTypeIconFile</key>
 			<string>SweetHome3DFurnitureLibrary.icns</string>
 			<key>CFBundleTypeName</key>
-			<string>Sweet Home 3D Furniture Library Format</string>
+			<string>Arwana 3D Home Design Furniture Library Format</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 		</dict>
@@ -201,7 +196,7 @@
 			<key>CFBundleTypeIconFile</key>
 			<string>SweetHome3DTexturesLibrary.icns</string>
 			<key>CFBundleTypeName</key>
-			<string>Sweet Home 3D Textures Library Format</string>
+			<string>Arwana 3D Home Design Textures Library Format</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 		</dict>
@@ -213,7 +208,7 @@
 			<key>CFBundleTypeIconFile</key>
 			<string>SweetHome3DPlugin.icns</string>
 			<key>CFBundleTypeName</key>
-			<string>Sweet Home 3D Plugin Format</string>
+			<string>Arwana 3D Home Design Plugin Format</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 		</dict>

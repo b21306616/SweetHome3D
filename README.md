@@ -1,8 +1,10 @@
-# Sweet Home 3D — internal development
+# Arwana 3D Home Design — internal development
 
-This repository contains the Sweet Home 3D 7.6.1 source baseline for company-specific development and internal use. Sweet Home 3D is a Java desktop application for drawing floor plans, arranging furniture, and viewing interiors in 3D.
+Arwana 3D Home Design 7.6.2 is a Java desktop application for drawing floor plans, arranging furniture and viewing interiors in 3D. Arwana publishes this internal build based on the Sweet Home 3D 7.6.1 source archive.
 
-The baseline was imported from `SweetHome3D-7.6.1-src.zip`. The upstream release is available on [SourceForge](https://sourceforge.net/projects/sweethome3d/files/SweetHome3D-source/SweetHome3D-7.6.1-src/).
+## Artwork
+
+The editable logo is in `branding/Arwana.svg`. Run `java branding/Render.java` from this directory to rebuild the icons and both splash sizes using the bundled Inter fonts and architectural illustration. The rendered files are versioned so ordinary builds require no artwork tools.
 
 ## Repository contents
 
@@ -36,10 +38,10 @@ javac -version
 ant -version
 ant -projecthelp
 ant jarExecutable
-java -jar .\install\SweetHome3D-7.6.1.jar
+java -jar .\install\Arwana3DHomeDesign-7.6.2.jar
 ~~~
 
-The default Ant target also builds the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. The first launch can present the SourceForge introduction before opening the editor. Close the running development copy before rebuilding to release Windows file locks.
+The default Ant target also builds the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show a four-slide offline tutorial. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
 
 ## Windows packaging
 
@@ -49,7 +51,7 @@ The full JDK supplies jpackage and jlink. Building the installer also requires W
 wix --version
 wix extension list --global
 ant windowsLauncher
-& ".\install\windows\build\Sweet Home 3D\Sweet Home 3D.exe"
+& ".\install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe"
 ~~~
 
 Keep the entire application directory together. The launcher uses its private Java 25 runtime. Close it before building the installer.
@@ -58,39 +60,35 @@ Keep the entire application directory together. The launcher uses its private Ja
 ant windowsInstaller
 ~~~
 
-The unsigned installer at `install/SweetHome3D-7.6.1-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses a separate **Sweet Home 3D JDK 25** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
+The unsigned installer at `install/Arwana3DHomeDesign-7.6.2-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses an **Arwana 3D Home Design** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
 
-The development JAR and EXE use the same per-user profile at `%APPDATA%\eTeks\Sweet Home 3D JDK 25`. Preferences, libraries, recovery files and single-instance activation are separate from the original installation. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
+Version 7.6.2 upgrades the previous JDK 25 development installer. The JAR and EXE reuse the same per-user profile at `%APPDATA%\eTeks\Sweet Home 3D JDK 25`. Preferences, libraries, recovery files and single-instance activation are separate from the original installation. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
 
 ## Verification and troubleshooting
 
 ~~~powershell
 ant -f test\desktop\build.xml
 .\test\desktop\VerifyInstaller.ps1
+.\test\desktop\VerifyLaunch.ps1
 ~~~
 
-The first command requires the executable JAR. It checks archived resource paths, catalogs, editing and reopening a sample home, repeated rendering, cancellation and disposal with both Sunflow and YafaRay. The second command reads the staged MSI after windowsInstaller. It checks installation scope, version, upgrade identity, folder, shortcut and all six registrations without changing the machine.
+The first command requires the executable JAR. It checks archived resource paths, catalogs, editing and reopening a sample home, repeated rendering, cancellation and disposal with both Sunflow and YafaRay. The second command reads the staged MSI after windowsInstaller. It checks installation scope, version, upgrade identity, folder, shortcut and all six registrations without changing the machine. The third opens and closes both launchers in a temporary French profile and checks that the saved language is respected and the tutorial stays closed.
 
 ### Installer lifecycle test
 
 Use a disposable Windows 11 x64 VM with a snapshot. Do not run this test against a working installation on the host.
 
 1. Install the original Inno Setup edition in the VM. Record its installation directory, profile contents and default handlers for the six extensions. Copy a sample home outside both application folders.
-2. Build a previous-version test installer with the command below. It uses the same development upgrade ID and a lower version for Windows Installer. Rebuild the current version afterwards.
+2. Use the archived 7.6.1 JDK 25 development installer with the same upgrade ID.
 3. Install the lower version as administrator. Launch from the new Start menu group under a standard account. Open the sample home, change a preference and exit.
-4. Run the current installer as administrator. Verify that only one development copy is registered, the changed preference survives and the original installation still opens independently. Confirm that Open with launches the new EXE and double-click still uses the original default.
+4. Run the current installer as administrator. Verify that only Arwana 3D Home Design is registered for that upgrade ID, the changed preference survives and the original installation still opens independently. Confirm that Open with launches the new EXE and double-click still uses the original default.
 5. Uninstall the development copy. Verify that its application folder, shortcut and Open with entries are gone. Check that the original application, associations, profile and sample file remain unchanged. Revert the VM snapshot.
-
-~~~powershell
-ant '-Dversion=7.6.0' windowsInstaller
-ant windowsInstaller
-~~~
 
 ### Troubleshooting
 
 If the build reports missing tools, check JAVA_HOME, the MSVC x64 workload, and WiX extensions. If a launch immediately exits, check whether a development copy is already open. If the 3D view fails, check the graphics driver and run the JAR from PowerShell to see the original error. Desktop compiler warnings fail the build. Do not add compiler suppression flags.
 
-The supported targets for this workflow are build, application, jarExecutable, windowsLauncher and windowsInstaller. Historical applet, Web Start, signed, portable and other platform recipes are outside this Windows x64 build. README.TXT describes the upstream project.
+The supported targets for this workflow are build, application, jarExecutable, windowsLauncher and windowsInstaller. Historical applet, Web Start, signed, portable and other platform templates carry Arwana branding and still require their original toolchains. README.TXT describes the upstream project.
 
 ## Licensing and internal use
 
