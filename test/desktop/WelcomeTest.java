@@ -1,9 +1,12 @@
 import java.awt.*;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Locale;
 import javax.swing.*;
 import com.eteks.sweethome3d.SweetHome3D;
+import com.eteks.sweethome3d.swing.PlanComponent;
 
 /** Startup smoke test. Always uses a fresh profile, separate from the developer's files. */
 public class WelcomeTest {
@@ -36,12 +39,82 @@ public class WelcomeTest {
     Thread.sleep(450);
   }
 
+  static JMenuItem command(JFrame editor, String name) {
+    for (Component component : editor.getJMenuBar().getComponents()) {
+      if (component instanceof JMenu menu) {
+        for (Component child : menu.getMenuComponents()) {
+          if (child instanceof JMenuItem item && name.equals(item.getText())) return item;
+        }
+      }
+    }
+    throw new AssertionError("Missing command " + name);
+  }
+
+  static void planEvent(JFrame editor, int event) throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      var plan = find(editor,PlanComponent.class,null);
+      if (event == FocusEvent.FOCUS_LOST) {
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(
+            plan,new FocusEvent(plan,FocusEvent.FOCUS_LOST));
+        return;
+      }
+      Rectangle area = plan.getVisibleRect();
+      plan.dispatchEvent(new MouseEvent(plan,event,System.currentTimeMillis(),
+          event == MouseEvent.MOUSE_PRESSED ? MouseEvent.BUTTON1_DOWN_MASK : 0,
+          area.x + 5,area.y + 5,1,false,MouseEvent.BUTTON1));
+    });
+    // The plan listener updates the menu on the next event queue turn.
+    SwingUtilities.invokeAndWait(() -> {});
+  }
+
+  /** Exercise the real frame, including commands added after the HomePane was built. */
+  static void checkEditorCommands(JFrame editor) throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      // Additional commands may use listeners without a Swing Action.
+      JMenu extras = new JMenu("Extras");
+      extras.add(new JMenuItem("Available"));
+      extras.add(new JMenuItem("Unavailable")).setEnabled(false);
+      editor.getJMenuBar().add(extras);
+    });
+    // Losing focus can prevent the plan from receiving a mouse release.
+    for (int endEvent : new int[]{MouseEvent.MOUSE_RELEASED,FocusEvent.FOCUS_LOST}) {
+      planEvent(editor,MouseEvent.MOUSE_PRESSED);
+      planEvent(editor,endEvent);
+      SwingUtilities.invokeAndWait(() -> {
+        for (String name : new String[]{"Welcome","New","Save","Import furniture...","Select","Pan",
+            "Create walls","Create rooms","Aerial view","Virtual visit","Create photo...","View tutorial","Available"}) {
+          if (!command(editor,name).isEnabled()) throw new AssertionError("Disabled menu command " + name);
+        }
+        if (command(editor,"Unavailable").isEnabled() || command(editor,"Cut").isEnabled()) {
+          throw new AssertionError("Enabled an unavailable command");
+        }
+        var toolbar = find(editor,JToolBar.class,null);
+        for (String name : new String[]{"Create walls","Create rooms","Pan","Select"}) {
+          var button = find(toolbar,JToggleButton.class,name);
+          if (button == null || !button.isEnabled()) throw new AssertionError("Unavailable tool " + name);
+          button.doClick(0);
+          if (!command(editor,name).isSelected()) throw new AssertionError("Inactive mode " + name);
+        }
+        for (String name : new String[]{"Virtual visit","Aerial view"}) {
+          var camera = command(editor,name);
+          camera.doClick(0);
+          if (!camera.isSelected()) throw new AssertionError("Inactive camera " + name);
+        }
+      });
+    }
+    System.out.println("Editor menus, drawing tools and camera switching passed.");
+  }
+
   private static void testRoute(File folder,String scenario) throws Exception {
     var file = new File(folder,"Saved.sh3d").toPath();
     var source = java.nio.file.Path.of("test/com/eteks/sweethome3d/junit/resources/home1.sh3d");
     Files.copy(source,file);
     var prefs = new java.util.Properties();
     prefs.setProperty("language","en");
+    if ("direct".equals(scenario)) {
+      prefs.setProperty("ignoredActionTip#1","CREATE_WALLS");
+      prefs.setProperty("ignoredActionTip#2","CREATE_ROOMS");
+    }
     prefs.setProperty("recentHomes#1",file.toString());
     if ("recovery".equals(scenario)) {
       Files.copy(source,Files.createDirectory(folder.toPath().resolve("recovery")).resolve("Saved.recovered"));
@@ -53,10 +126,11 @@ public class WelcomeTest {
     }
     SweetHome3D.main("direct".equals(scenario) ? new String[]{file.toString()} : new String[0]);
     if ("direct".equals(scenario) || "recovery".equals(scenario)) {
-      waitFor("direct".equals(scenario) ? "Saved" : "[Recovered]");
+      JFrame editor = (JFrame)waitFor("direct".equals(scenario) ? "Saved" : "[Recovered]");
       for (Window w:Window.getWindows()) {
         if ("welcome".equals(w.getName()) && w.isShowing()) throw new AssertionError("Unexpected welcome");
       }
+      if ("direct".equals(scenario)) checkEditorCommands(editor);
     } else {
       var welcome=waitFor("Welcome");
       if ("example".equals(scenario)) {

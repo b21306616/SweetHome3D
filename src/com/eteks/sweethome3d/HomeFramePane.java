@@ -43,6 +43,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.AbstractAction;
+import javax.swing.Action;
 import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -140,10 +142,16 @@ public class HomeFramePane extends JRootPane implements View {
       if (this.application instanceof SweetHome3D desktop) {
         var prefs = desktop.getUserPreferences();
 
-        var welcome = new javax.swing.JMenuItem();
-        var tour = new javax.swing.JMenuItem();
-        welcome.addActionListener(ev -> desktop.showWelcome());
-        tour.addActionListener(ev -> com.sm.sweethome3d.sourceforge.SourceForgeSupport.replayTutorial(homeFrame, prefs));
+        Action welcome = new AbstractAction() {
+          public void actionPerformed(ActionEvent ev) {
+            desktop.showWelcome();
+          }
+        };
+        Action tour = new AbstractAction() {
+          public void actionPerformed(ActionEvent ev) {
+            com.sm.sweethome3d.sourceforge.SourceForgeSupport.replayTutorial(homeFrame, prefs);
+          }
+        };
         for (java.awt.Component entry : getJMenuBar().getComponents()) {
           if (entry instanceof javax.swing.JMenu menu) {
             if ("fileMenu".equals(menu.getName())) menu.insert(welcome, 0);
@@ -151,8 +159,8 @@ public class HomeFramePane extends JRootPane implements View {
           }
         }
         Runnable translate = () -> {
-          welcome.setText(prefs.getLocalizedString(WelcomePane.class, "welcome"));
-          tour.setText(prefs.getLocalizedString(WelcomePane.class, "tour"));
+          welcome.putValue(Action.NAME, prefs.getLocalizedString(WelcomePane.class, "welcome"));
+          tour.putValue(Action.NAME, prefs.getLocalizedString(WelcomePane.class, "tour"));
         };
         translate.run();
         java.beans.PropertyChangeListener language = ev -> translate.run();

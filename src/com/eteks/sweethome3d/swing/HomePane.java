@@ -96,6 +96,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -4044,6 +4045,9 @@ public class HomePane extends JRootPane implements HomeView {
   private void disableMenuItemsDuringDragAndDrop(View view,
                                                  final JMenuBar menuBar) {
     class MouseAndFocusListener extends MouseAdapter implements FocusListener {
+      // Listener-only menu items have no Action to restore their state from.
+      private final HashSet<JMenuItem> temporarilyDisabled = new HashSet<JMenuItem>();
+
       @Override
       public void mousePressed(MouseEvent ev) {
         if (SwingUtilities.isLeftMouseButton(ev)) {
@@ -4075,7 +4079,13 @@ public class HomePane extends JRootPane implements HomeView {
         EventQueue.invokeLater(new Runnable() {
             public void run() {
               for (int i = 0, n = menuBar.getMenuCount(); i < n; i++) {
-                setMenuItemsEnabled(menuBar.getMenu(i), enabled);
+                JMenu menu = menuBar.getMenu(i);
+                if (menu != null) {
+                  setMenuItemsEnabled(menu, enabled);
+                }
+              }
+              if (enabled) {
+                temporarilyDisabled.clear();
               }
             }
           });
@@ -4090,9 +4100,15 @@ public class HomePane extends JRootPane implements HomeView {
           if (item instanceof JMenu) {
             setMenuItemsEnabled((JMenu)item, enabled);
           } else if (item != null) {
-            item.setEnabled(enabled
-                ? item.getAction().isEnabled()
-                : false);
+            Action action = item.getAction();
+            if (action != null) {
+              item.setEnabled(enabled && action.isEnabled());
+            } else if (!enabled && item.isEnabled()) {
+              this.temporarilyDisabled.add(item);
+              item.setEnabled(false);
+            } else if (enabled && this.temporarilyDisabled.contains(item)) {
+              item.setEnabled(true);
+            }
           }
         }
       }
