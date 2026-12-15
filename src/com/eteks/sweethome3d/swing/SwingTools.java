@@ -73,7 +73,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
-import java.util.concurrent.Executors;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -141,99 +140,9 @@ public class SwingTools {
    */
   public static void installFocusBorder(JComponent component) {
     if (unfocusedViewBorder == null) {
-      Border unfocusedViewInteriorBorder = new AbstractBorder() {
-          private Color  topLeftColor;
-          private Color  botomRightColor;
-          private Insets insets = new Insets(1, 1, 1, 1);
-
-          {
-            if (OperatingSystem.isMacOSX()) {
-              this.topLeftColor = Color.GRAY;
-              this.botomRightColor = Color.LIGHT_GRAY;
-            } else {
-              this.topLeftColor = UIManager.getColor("TextField.darkShadow");
-              this.botomRightColor  = UIManager.getColor("TextField.shadow");
-            }
-          }
-
-          public Insets getBorderInsets(Component c) {
-            return this.insets;
-          }
-
-          public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-            Color previousColor = g.getColor();
-            Rectangle rect = getInteriorRectangle(c, x, y, width, height);
-            g.setColor(topLeftColor);
-            g.drawLine(rect.x - 1, rect.y - 1, rect.x + rect.width, rect.y - 1);
-            g.drawLine(rect.x - 1, rect.y - 1, rect.x - 1, rect.y  + rect.height);
-            g.setColor(botomRightColor);
-            g.drawLine(rect.x, rect.y  + rect.height, rect.x + rect.width, rect.y  + rect.height);
-            g.drawLine(rect.x + rect.width, rect.y, rect.x + rect.width, rect.y  + rect.height);
-            g.setColor(previousColor);
-          }
-        };
-
-      if (OperatingSystem.isMacOSXLeopardOrSuperior()) {
-        unfocusedViewBorder = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UIManager.getColor("Panel.background"), 2),
-            unfocusedViewInteriorBorder);
-        focusedViewBorder = new AbstractBorder() {
-            private Insets insets = new Insets(3, 3, 3, 3);
-
-            public Insets getBorderInsets(Component c) {
-              return this.insets;
-            }
-
-            public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-              Color previousColor = g.getColor();
-              // Paint a gradient paint around component
-              Rectangle rect = getInteriorRectangle(c, x, y, width, height);
-              g.setColor(Color.GRAY);
-              g.drawLine(rect.x - 1, rect.y - 1, rect.x + rect.width, rect.y - 1);
-              g.drawLine(rect.x - 1, rect.y - 1, rect.x - 1, rect.y  + rect.height);
-              g.setColor(Color.LIGHT_GRAY);
-              g.drawLine(rect.x, rect.y  + rect.height, rect.x + rect.width, rect.y  + rect.height);
-              g.drawLine(rect.x + rect.width, rect.y, rect.x + rect.width, rect.y  + rect.height);
-              Color focusColor = UIManager.getColor("Focus.color");
-              int   transparencyOutline = 128;
-              int   transparencyInline  = 180;
-              if (focusColor == null) {
-                focusColor = UIManager.getColor("textHighlight");
-                transparencyOutline = 128;
-                transparencyInline = 255;
-              }
-              g.setColor(new Color(focusColor.getRed(), focusColor.getGreen(), focusColor.getBlue(), transparencyOutline));
-              g.drawRoundRect(rect.x - 3, rect.y - 3, rect.width + 5, rect.height + 5, 6, 6);
-              g.drawRect(rect.x - 1, rect.y - 1, rect.width + 1, rect.height + 1);
-              g.setColor(new Color(focusColor.getRed(), focusColor.getGreen(), focusColor.getBlue(), transparencyInline));
-              g.drawRoundRect(rect.x - 2, rect.y - 2, rect.width + 3, rect.height + 3, 4, 4);
-
-              // Draw corners
-              g.setColor(UIManager.getColor("Panel.background"));
-              g.drawLine(rect.x - 3, rect.y - 3, rect.x - 2, rect.y - 3);
-              g.drawLine(rect.x - 3, rect.y - 2, rect.x - 3, rect.y - 2);
-              g.drawLine(rect.x + rect.width + 1, rect.y - 3, rect.x + rect.width + 2, rect.y - 3);
-              g.drawLine(rect.x + rect.width + 2, rect.y - 2, rect.x + rect.width + 2, rect.y - 2);
-              g.drawLine(rect.x - 3, rect.y + rect.height + 2, rect.x - 2, rect.y + rect.height + 2);
-              g.drawLine(rect.x - 3, rect.y + rect.height + 1, rect.x - 3, rect.y + rect.height + 1);
-              g.drawLine(rect.x + rect.width + 1, rect.y + rect.height + 2, rect.x + rect.width + 2, rect.y + rect.height + 2);
-              g.drawLine(rect.x + rect.width + 2, rect.y + rect.height + 1, rect.x + rect.width + 2, rect.y + rect.height + 1);
-
-              g.setColor(previousColor);
-            }
-          };
-      } else {
-        if (OperatingSystem.isMacOSX()) {
-          unfocusedViewBorder = BorderFactory.createCompoundBorder(
-              BorderFactory.createLineBorder(UIManager.getColor("Panel.background"), 1),
-              unfocusedViewInteriorBorder);
-        } else {
-          unfocusedViewBorder = BorderFactory.createCompoundBorder(
-              BorderFactory.createEmptyBorder(1, 1, 1, 1),
-              unfocusedViewInteriorBorder);
-        }
-        focusedViewBorder = BorderFactory.createLineBorder(UIManager.getColor("textHighlight"), 2);
-      }
+      unfocusedViewBorder = BorderFactory.createCompoundBorder(
+          BorderFactory.createLineBorder(StudioTheme.LINE), BorderFactory.createEmptyBorder(1,1,1,1));
+      focusedViewBorder = BorderFactory.createLineBorder(StudioTheme.TEAL, 2);
     }
 
     final JComponent feedbackComponent;
@@ -538,6 +447,9 @@ public class SwingTools {
                                       int optionType, int messageType,
                                       Object[] options, Object initialValue,
                                       final JComponent focusedComponent) {
+   if (message instanceof JComponent component) {
+     message = StudioTheme.fit(component);
+   }
    JOptionPane optionPane = new JOptionPane(message,
        messageType, optionType, null, options, initialValue);
    parentComponent = getDialogParent(parentComponent);
@@ -694,7 +606,7 @@ public class SwingTools {
       border = UIManager.getBorder("InsetBorder.aquaVariant");
     }
     if (border == null) {
-      border = BorderFactory.createLoweredBevelBorder();
+      border = BorderFactory.createLineBorder(StudioTheme.LINE);
     }
     return border;
   }
@@ -705,6 +617,10 @@ public class SwingTools {
    * If the <code>imageUrl</code> is incorrect, nothing happens.
    */
   public static void showSplashScreenWindow(URL imageUrl) {
+    showSplashScreenWindow(imageUrl, "");
+  }
+
+  public static void showSplashScreenWindow(URL imageUrl, String version) {
     final ImageIcon image = getImageIcon(imageUrl);
     // Try to find an image scale without getResolutionScale()
     // because look and feel is probably not set yet
@@ -717,6 +633,13 @@ public class SwingTools {
         public void paint(Graphics g) {
           ((Graphics2D)g).scale(scale, scale);
           image.paintIcon(this, g, 0, 0);
+          g.setColor(new Color(0x596B79));
+          g.setFont(new Font("Dialog", Font.PLAIN, 12));
+          g.drawString(version, 36, 264);
+          int width = image.getIconWidth();
+          int x = (int)((System.nanoTime() / 3000000L) % (width + 140)) - 140;
+          g.setColor(new Color(0x14A89A));
+          g.fillRect(x, image.getIconHeight() - 3, 140, 3);
         }
       };
 
@@ -724,45 +647,18 @@ public class SwingTools {
     splashScreenWindow.setLocationRelativeTo(null);
     splashScreenWindow.setVisible(true);
 
-    Executors.newSingleThreadExecutor().execute(new Runnable() {
-        public void run() {
-          try {
-            Thread.sleep(500);
-            while (splashScreenWindow.isVisible()) {
-              EventQueue.invokeLater(new Runnable() {
-                  public void run() {
-                    // If a JFrame or JDialog is showing, dispose splash window
-                    try {
-                      for (Window window : (Window[])Window.class.getMethod("getWindows").invoke(null)) {
-                        if ((window instanceof JFrame || window instanceof JDialog)
-                            && window.isShowing()) {
-                          splashScreenWindow.dispose();
-                          break;
-                        }
-                      }
-                    } catch (Exception ex) {
-                      // Even if splash screen will disappear quicker,
-                      // use Frame#getFrames under Java 1.5 where Window#getWindows doesn't exist
-                      for (Frame frame : Frame.getFrames()) {
-                        if (frame.isShowing()) {
-                          splashScreenWindow.dispose();
-                          break;
-                        }
-                      }
-                    }
-                  }
-                });
-              Thread.sleep(200);
-            }
-          } catch (InterruptedException ex) {
-            EventQueue.invokeLater(new Runnable() {
-              public void run() {
-                splashScreenWindow.dispose();
-              }
-            });
-          };
+    new javax.swing.Timer(40, event -> {
+      for (Window window : Window.getWindows()) {
+        if ((window instanceof JFrame || window instanceof JDialog)
+            && window.isShowing() && window.getWidth() > 0 && window.getHeight() > 0) {
+          ((javax.swing.Timer)event.getSource()).stop();
+          splashScreenWindow.dispose();
+          splashScreenWindow.getOwner().dispose();
+          return;
         }
-      });
+      }
+      splashScreenWindow.repaint();
+    }).start();
   }
 
   /**
@@ -770,17 +666,7 @@ public class SwingTools {
    */
   public static JPanel createTitledPanel(String title) {
     JPanel titledPanel = new JPanel(new GridBagLayout());
-    Border panelBorder = BorderFactory.createTitledBorder(title);
-    // For systems different from Mac OS X 10.5, add an empty border
-    if (!OperatingSystem.isMacOSXLeopardOrSuperior()) {
-      panelBorder = BorderFactory.createCompoundBorder(
-          panelBorder, BorderFactory.createEmptyBorder(0, 2, 2, 2));
-    } else if (OperatingSystem.isJavaVersionGreaterOrEqual("1.7")) {
-      // Enlarge space at the top of the border
-      panelBorder = BorderFactory.createCompoundBorder(
-          panelBorder, BorderFactory.createEmptyBorder(10, 0, 0, 0));
-    }
-    titledPanel.setBorder(panelBorder);
+    titledPanel.setBorder(StudioTheme.section(title));
     return titledPanel;
   }
 

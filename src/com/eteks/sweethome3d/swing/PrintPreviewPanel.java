@@ -244,7 +244,7 @@ public class PrintPreviewPanel extends JPanel implements DialogView {
    */
   public void displayView(View parentView) {
     String dialogTitle = preferences.getLocalizedString(PrintPreviewPanel.class, "printPreview.title");
-    JOptionPane optionPane = new JOptionPane(this,
+    JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this),
         JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION);
     JDialog dialog = optionPane.createDialog(SwingUtilities.getRootPane((JComponent)parentView), dialogTitle);
     dialog.applyComponentOrientation(parentView != null

@@ -1184,33 +1184,6 @@ public class WallPanel extends JPanel implements DialogView {
    * Displays this panel in a modal dialog box.
    */
   public void displayView(View parentView) {
-    Component homeRoot = SwingUtilities.getRoot((Component)parentView);
-    if (homeRoot != null) {
-      JOptionPane optionPane = new JOptionPane(this,
-          JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
-      JComponent parentComponent = SwingUtilities.getRootPane((JComponent)parentView);
-      JDialog dialog = optionPane.createDialog(parentComponent, this.dialogTitle);
-      dialog.applyComponentOrientation(parentComponent != null
-          ? parentComponent.getComponentOrientation()
-          : ComponentOrientation.getOrientation(Locale.getDefault()));
-      Dimension screenSize = getToolkit().getScreenSize();
-      Insets screenInsets = getToolkit().getScreenInsets(getGraphicsConfiguration());
-      // Check dialog isn't too high
-      int screenHeight = screenSize.height - screenInsets.top - screenInsets.bottom;
-      if (OperatingSystem.isLinux() && screenHeight == screenSize.height) {
-        // Let's consider that under Linux at least an horizontal bar exists
-        screenHeight -= 30;
-      }
-      if (dialog.getHeight() > screenHeight) {
-        this.wallOrientationLabel.setVisible(false);
-      }
-      dialog.pack();
-      if (dialog.getHeight() > screenHeight) {
-        this.patternLabel.getParent().setVisible(false);
-      }
-      dialog.dispose();
-    }
-
     JFormattedTextField thicknessTextField =
         ((JSpinner.DefaultEditor)thicknessSpinner.getEditor()).getTextField();
     if (SwingTools.showConfirmDialog((JComponent)parentView,

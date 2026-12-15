@@ -168,7 +168,7 @@ public class ModelPreviewComponent extends JComponent {
                                boolean pitchChangeSupported,
                                boolean scaleChangeSupported,
                                boolean transformationsChangeSupported) {
-    setBorder(BorderFactory.createEtchedBorder(EtchedBorder.LOWERED));
+    setBorder(BorderFactory.createLineBorder(StudioTheme.LINE));
 
     this.sceneTree = createSceneTree(transformationsChangeSupported);
 

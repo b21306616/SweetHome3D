@@ -80,7 +80,7 @@ public class FurnitureTablePanel extends JPanel implements FurnitureView, Printa
                         FurnitureController controller) {
     super(new GridBagLayout());
     createComponents(home, preferences, controller);
-    layoutComponents();
+    layoutComponents(home, preferences);
   }
 
   /**
@@ -296,8 +296,21 @@ public class FurnitureTablePanel extends JPanel implements FurnitureView, Printa
   /**
    * Layouts the components displayed by this panel.
    */
-  private void layoutComponents() {
+  private void layoutComponents(Home home, UserPreferences preferences) {
     JScrollPane furnitureScrollPane = SwingTools.createScrollPane(this.furnitureTable);
+    furnitureScrollPane.setViewport(new JViewport() {
+      protected void paintComponent(java.awt.Graphics g) {
+        super.paintComponent(g);
+        if (home.getFurniture().isEmpty()) {
+          String hint = preferences.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"drag");
+          g.setColor(StudioTheme.MUTED);
+          g.drawString(hint, Math.max(6,(getWidth()-g.getFontMetrics().stringWidth(hint))/2),
+              Math.max(20,getHeight()/2));
+        }
+      }
+    });
+    furnitureScrollPane.setViewportView(this.furnitureTable);
+    home.addFurnitureListener(e -> furnitureScrollPane.repaint());
     furnitureScrollPane.setMinimumSize(new Dimension());
     // Add a mouse listener that gives focus to furniture view when
     // user clicks in its viewport (tables don't spread vertically if their row count is too small)

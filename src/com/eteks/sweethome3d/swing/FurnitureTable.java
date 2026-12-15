@@ -452,6 +452,12 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
       } else {
         preferredWidth = preferredColumnWidths [columnIndex];
       }
+      // A narrow pane should scroll instead of truncating every measurement.
+      if (column.getHeaderRenderer() != null) {
+        int headerWidth = column.getHeaderRenderer().getTableCellRendererComponent(
+            this, column.getHeaderValue(), false, false, -1, columnIndex).getPreferredSize().width;
+        column.setMinWidth(Math.min(128,headerWidth + 4));
+      }
       column.setPreferredWidth(preferredWidth);
       column.setWidth(preferredWidth);
     }
@@ -3095,5 +3101,13 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
       }
       return false;
     }
+  }
+
+  @Override
+  public boolean getScrollableTracksViewportWidth() {
+    if (getParent() instanceof javax.swing.JViewport viewport) {
+      return viewport.getWidth() >= getMinimumSize().width;
+    }
+    return super.getScrollableTracksViewportWidth();
   }
 }

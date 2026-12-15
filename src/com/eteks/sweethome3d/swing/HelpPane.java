@@ -226,7 +226,8 @@ public class HelpPane extends JRootPane implements HelpView {
   */
   private void createComponents(UserPreferences preferences, final HelpController controller) {
     this.searchLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences, HelpPane.class, "searchLabel.text"));
-    this.searchTextField = new JTextField(12);
+    this.searchTextField = new JTextField(18);
+    this.searchTextField.putClientProperty("JTextField.showClearButton",Boolean.TRUE);
     // Under Mac OS 10.5 use client properties to use search text field look and feel
     if (OperatingSystem.isMacOSXLeopardOrSuperior()) {
       this.searchTextField.putClientProperty("JTextField.variant", "search");
@@ -251,7 +252,7 @@ public class HelpPane extends JRootPane implements HelpView {
       });
 
     this.helpEditorPane = new JEditorPane();
-    this.helpEditorPane.setBorder(null);
+    this.helpEditorPane.setBorder(javax.swing.BorderFactory.createEmptyBorder(12,18,12,18));
     this.helpEditorPane.setEditable(false);
     this.helpEditorPane.setContentType("text/html");
     this.helpEditorPane.putClientProperty(JEditorPane.W3C_LENGTH_UNITS, Boolean.TRUE);
@@ -405,6 +406,7 @@ public class HelpPane extends JRootPane implements HelpView {
   private void layoutComponents() {
     final JToolBar toolBar = new JToolBar();
     toolBar.setFloatable(false);
+    toolBar.setBorder(javax.swing.BorderFactory.createEmptyBorder(7,10,7,10));
     // Change layout because BoxLayout glue doesn't work well under Linux
     toolBar.setLayout(new GridBagLayout());
     ActionMap actions = getActionMap();

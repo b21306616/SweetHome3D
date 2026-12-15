@@ -20,12 +20,11 @@
 package com.eteks.sweethome3d.swing;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
+import com.eteks.sweethome3d.viewcontroller.ImportedFurnitureWizardController;
+import com.eteks.sweethome3d.viewcontroller.ImportedTextureWizardController;
+import com.eteks.sweethome3d.viewcontroller.BackgroundImageWizardController;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
-import java.awt.GradientPaint;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -33,7 +32,6 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.net.URL;
 import java.util.Locale;
 
 import javax.swing.JButton;
@@ -45,7 +43,6 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.border.BevelBorder;
 
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.OperatingSystem;
@@ -97,13 +94,8 @@ public class WizardPane extends JOptionPane implements DialogView {
           }
         });
 
-    updateStepIcon(controller);
-    controller.addPropertyChangeListener(WizardController.Property.STEP_ICON,
-        new PropertyChangeListener() {
-          public void propertyChange(PropertyChangeEvent ev) {
-            updateStepIcon(controller);
-          }
-        });
+    StudioTheme.primary(this.nextFinishOptionButton);
+    showProgress(controller);
   }
 
   private void createOptionButtons(UserPreferences preferences,
@@ -125,7 +117,7 @@ public class WizardPane extends JOptionPane implements DialogView {
     }
 
     this.nextFinishOptionButton = new JButton();
-    this.nextFinishOptionButton.setFont(UIManager.getFont("OptionPane.buttonFont"));
+    this.nextFinishOptionButton.setFont(UIManager.getFont("Button.font"));
     this.nextFinishOptionButton.setEnabled(controller.isNextStepEnabled());
     controller.addPropertyChangeListener(WizardController.Property.NEXT_STEP_ENABLED,
         new PropertyChangeListener() {
@@ -195,7 +187,7 @@ public class WizardPane extends JOptionPane implements DialogView {
     // Add new step view
     View stepView = controller.getStepView();
     if (stepView  != null) {
-      messagePanel.add((JComponent)stepView, BorderLayout.CENTER);
+      messagePanel.add(StudioTheme.fit((JComponent)stepView), BorderLayout.CENTER);
     }
     if (this.dialog != null && !this.controller.isResizable()) {
       this.dialog.pack();
@@ -203,74 +195,40 @@ public class WizardPane extends JOptionPane implements DialogView {
   }
 
   /**
-   * Updates the step icon displayed by this wizard view.
+   * Display actual navigation progress, including when moving backwards.
    */
-  private void updateStepIcon(WizardController controller) {
-    JPanel messagePanel = (JPanel)getMessage();
-    Component previousStepIconLabel = ((BorderLayout)messagePanel.getLayout()).getLayoutComponent(BorderLayout.WEST);
-    if (previousStepIconLabel != null) {
-      // Clean previous icon label
-      messagePanel.remove(previousStepIconLabel);
-    }
-    // Add new icon
-    URL stepIcon = controller.getStepIcon();
-    if (stepIcon != null) {
-      Color backgroundColor1 = new Color(163, 168, 226);
-      Color backgroundColor2 = new Color(80, 86, 158);
-      try {
-        // Read gradient colors used to paint icon background
-        String [] stepIconBackgroundColors = this.preferences.getLocalizedString(
-            WizardPane.class, "stepIconBackgroundColors").trim().split(" ");
-        backgroundColor1 = new Color(Integer.decode(stepIconBackgroundColors [0]));
-        if (stepIconBackgroundColors.length == 1) {
-          backgroundColor2 = backgroundColor1;
-        } else if (stepIconBackgroundColors.length == 2) {
-          backgroundColor2 = new Color(Integer.decode(stepIconBackgroundColors [1]));;
-        }
-      } catch (IllegalArgumentException ex) {
-        // Don't change colors if stepIconBackgroundColors doesn't exist or if colors are wrongly formatted
+  private void showProgress(WizardController controller) {
+    JPanel message = (JPanel)getMessage();
+    javax.swing.JProgressBar progress = new javax.swing.JProgressBar();
+    progress.setPreferredSize(new java.awt.Dimension(80,5));
+    JLabel caption = StudioTheme.heading("",14);
+    JPanel header = new JPanel(new BorderLayout(12,0));
+    header.setBorder(javax.swing.BorderFactory.createEmptyBorder(0,0,14,0));
+    header.add(caption, BorderLayout.LINE_START);
+    JPanel track = new JPanel(new java.awt.GridBagLayout());
+    track.add(progress, new java.awt.GridBagConstraints(0,0,1,1,1,0,
+        java.awt.GridBagConstraints.CENTER,java.awt.GridBagConstraints.HORIZONTAL,new Insets(0,0,0,0),0,0));
+    header.add(track);
+    message.add(header,BorderLayout.NORTH);
+    java.util.function.Consumer<Enum<?>> update = step -> {
+      if (step != null) {
+        int total = step.getDeclaringClass().getEnumConstants().length;
+        progress.setMaximum(total);
+        progress.setValue(step.ordinal()+1);
+        caption.setText(progress.getValue() + " / " + total);
       }
-
-      final Color gradientColor1 = backgroundColor1;
-      final Color gradientColor2 = backgroundColor2;
-      JLabel iconLabel = new JLabel(SwingTools.getScaledImageIcon(stepIcon)) {
-          @Override
-          protected void paintComponent(Graphics g) {
-            Graphics2D g2D = (Graphics2D)g;
-             // Paint a blue gradient behind icon
-            g2D.setPaint(new GradientPaint(0, 0, gradientColor1,
-                                           0, getHeight(), gradientColor2));
-            g.fillRect(0, 0, getWidth() - 1, getHeight() - 1);
-            super.paintComponent(g);
-          }
-        };
-      // Use a bevel border 1 pixel wide
-      iconLabel.setBorder(new BevelBorder(BevelBorder.LOWERED) {
-          @Override
-          public Insets getBorderInsets(Component c) {
-            return new Insets(1, 1, 1, 1);
-          }
-
-          @Override
-          protected void paintLoweredBevel(Component c, Graphics g, int x, int y,
-                                           int width, int height)  {
-            Color oldColor = g.getColor();
-            g.translate(x, y);
-
-            g.setColor(getShadowInnerColor(c));
-            g.drawLine(0, 0, 0, height - 1);
-            g.drawLine(0, 0, width - 1, 0);
-
-            g.setColor(getHighlightInnerColor(c));
-            g.drawLine(0, height - 1, width - 1, height - 1);
-            g.drawLine(width - 1, 1, width - 1, height - 2);
-
-            g.translate(-x, -y);
-            g.setColor(oldColor);
-          }
-        });
-      // We don't use JOptionPane icon to let icon background spread in all height
-      messagePanel.add(iconLabel, BorderLayout.LINE_START);
+    };
+    if (controller instanceof ImportedFurnitureWizardController steps) {
+      steps.addPropertyChangeListener(ImportedFurnitureWizardController.Property.STEP,e -> update.accept(steps.getStep()));
+      update.accept(steps.getStep());
+    } else if (controller instanceof ImportedTextureWizardController steps) {
+      steps.addPropertyChangeListener(ImportedTextureWizardController.Property.STEP,e -> update.accept(steps.getStep()));
+      update.accept(steps.getStep());
+    } else if (controller instanceof BackgroundImageWizardController steps) {
+      steps.addPropertyChangeListener(BackgroundImageWizardController.Property.STEP,e -> update.accept(steps.getStep()));
+      update.accept(steps.getStep());
+    } else {
+      header.setVisible(false);
     }
   }
 

@@ -80,6 +80,8 @@ import com.eteks.sweethome3d.viewcontroller.View;
  */
 public class UserPreferencesPanel extends JPanel implements DialogView {
   private final UserPreferencesController controller;
+  private final UserPreferences preferences;
+  private final javax.swing.JCheckBox welcome = new javax.swing.JCheckBox();
   private JLabel           languageLabel;
   private JComboBox<String> languageComboBox;
   private JButton          languageLibraryImportButton;
@@ -138,10 +140,12 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
   public UserPreferencesPanel(UserPreferences preferences,
                               UserPreferencesController controller) {
     super(new GridBagLayout());
+    this.preferences = preferences;
     this.controller = controller;
     createComponents(preferences, controller);
     setMnemonics(preferences);
     layoutComponents();
+    organize(preferences);
   }
 
   /**
@@ -991,6 +995,34 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
   /**
    * Layouts panel components in panel with their labels.
    */
+  private void organize(UserPreferences prefs) {
+    javax.swing.JTabbedPane tabs = new javax.swing.JTabbedPane();
+    JPanel[] pages = {new JPanel(new GridBagLayout()),new JPanel(new GridBagLayout()),new JPanel(new GridBagLayout())};
+    String[] titles = {prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"general"),
+        prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"drawing"),
+        prefs.getLocalizedString(HomePane.class,"VIEW_3D_MENU.Name")};
+    GridBagLayout layout = (GridBagLayout)getLayout();
+    for (java.awt.Component component : getComponents()) {
+      GridBagConstraints c = layout.getConstraints(component);
+      c.insets.bottom = Math.max(8,c.insets.bottom);
+      int group = c.gridy >= 5 && c.gridy <= 8 ? 2 : c.gridy >= 9 && c.gridy < 19 ? 1 : 0;
+      pages[group].add(component,c);
+    }
+    welcome.setText(prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"startup"));
+    welcome.setSelected(prefs.isShowWelcomeOnStartup());
+    pages[0].add(welcome,new GridBagConstraints(0,21,3,1,1,0,GridBagConstraints.LINE_START,
+        GridBagConstraints.NONE,new Insets(12,0,0,0),0,0));
+    for (int i=0;i<pages.length;i++) {
+      if (pages[i].getComponentCount() == 0) continue;
+      JPanel page = new JPanel(new java.awt.BorderLayout());
+      page.setBorder(javax.swing.BorderFactory.createEmptyBorder(16,12,4,12));
+      page.add(pages[i],java.awt.BorderLayout.NORTH);
+      tabs.addTab(titles[i],page);
+    }
+    setLayout(new java.awt.BorderLayout());
+    add(tabs);
+  }
+
   private void layoutComponents() {
     boolean macOSX = OperatingSystem.isMacOSX();
     int labelAlignment = macOSX
@@ -1272,6 +1304,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
     if (SwingTools.showConfirmDialog((JComponent)parentView,
             this, this.dialogTitle, this.languageComboBox) == JOptionPane.OK_OPTION
         && this.controller != null) {
+      this.preferences.setShowWelcomeOnStartup(welcome.isSelected());
       this.controller.modifyUserPreferences();
     }
   }

@@ -11,6 +11,7 @@ $settings = Join-Path $profileDir 'preferences.xml'
 <!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
 <properties>
   <entry key="language">fr</entry>
+  <entry key="showWelcomeOnStartup">false</entry>
   <entry key="checkUpdatesEnabled">true</entry>
 </properties>
 "@ | Set-Content -LiteralPath $settings -Encoding ascii
@@ -21,17 +22,19 @@ onboardingForced=true
 toolbarButton.enabled=true
 "@ | Set-Content -LiteralPath (Join-Path $profileDir 'sourceforge.properties') -Encoding ascii
 
-function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments) {
+function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments, [string]$ExpectedTitle) {
     $start = [System.Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $Launcher
     $start.WorkingDirectory = $root
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
+    $start.RedirectStandardError = $true
     $start.Arguments = $Arguments -join ' '
     $start.EnvironmentVariables['JAVA_TOOL_OPTIONS'] = '-Dcom.eteks.sweethome3d.singleInstance=false ' +
         '"-Dcom.eteks.sweethome3d.preferencesFolder=' + $profileDir + '" ' +
         '"-Dcom.eteks.sweethome3d.applicationFolders=' + $profileDir + '"'
     $app = [System.Diagnostics.Process]::Start($start)
+    $messages = $app.StandardError.ReadToEndAsync()
     $editor = $app
     try {
         $deadline = [datetime]::UtcNow.AddSeconds(45)
@@ -46,8 +49,8 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments) {
                 if ($child) { $editor = Get-Process -Id $child.ProcessId }
             }
             $editor.Refresh()
-            if ($editor.MainWindowTitle -eq 'Sans titre - Arwana 3D Home Design') {
-                Write-Output "$Launcher opened the editor in the saved language without onboarding."
+            if ($editor.MainWindowTitle -eq $ExpectedTitle) {
+                Write-Output "$Launcher opened $ExpectedTitle without onboarding."
                 return
             }
         } while ([datetime]::UtcNow -lt $deadline)
@@ -61,7 +64,17 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments) {
             }
         }
         $app.Dispose()
+        if ($messages.Wait(3000) -and $messages.Result -match 'Exception|Error:|SEVERE:|ClassNotFound|NoClassDefFound') {
+            throw $messages.Result
+        }
     }
 }
-Test-ArwanaLauncher (Get-Command java.exe).Source @('-jar',"install\Arwana3DHomeDesign-$Version.jar")
-Test-ArwanaLauncher (Join-Path $root 'install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe') @()
+foreach ($title in 'Sans titre - Arwana 3D Home Design', 'Bienvenue - Arwana 3D Home Design') {
+    if ($title.StartsWith('Bienvenue')) {
+        $xml = Get-Content -Raw -LiteralPath $settings
+        $xml.Replace('key="showWelcomeOnStartup">false', 'key="showWelcomeOnStartup">true') |
+            Set-Content -LiteralPath $settings -Encoding utf8NoBOM
+    }
+    Test-ArwanaLauncher (Get-Command java.exe).Source @('-jar',"install\Arwana3DHomeDesign-$Version.jar") $title
+    Test-ArwanaLauncher (Join-Path $root 'install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe') @() $title
+}

@@ -69,7 +69,7 @@ public class ScaledImageComponent extends JComponent {
                               boolean imageEnlargementEnabled) {
     this.image = image;
     this.imageEnlargementEnabled = imageEnlargementEnabled;
-    setBorder(BorderFactory.createEtchedBorder(EtchedBorder.LOWERED));
+    setBorder(BorderFactory.createLineBorder(StudioTheme.LINE));
   }
 
   /**

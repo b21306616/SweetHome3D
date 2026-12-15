@@ -306,6 +306,7 @@ public class FileUserPreferences extends UserPreferences {
       }
     }
     setDefaultValueAddedTaxPercentage(valueAddedTaxPercentage);
+    setShowWelcomeOnStartup(preferences.getBoolean("showWelcomeOnStartup", true));
     setFurnitureCatalogViewedInTree(preferences.getBoolean(FURNITURE_CATALOG_VIEWED_IN_TREE,
         defaultPreferences.isFurnitureCatalogViewedInTree()));
     setNavigationPanelVisible(preferences.getBoolean(NAVIGATION_PANEL_VISIBLE,
@@ -968,6 +969,7 @@ public class FileUserPreferences extends UserPreferences {
     } else {
       preferences.put(DEFAULT_VALUE_ADDED_TAX_PERCENTAGE, valueAddedTaxPercentage.toPlainString());
     }
+    preferences.putBoolean("showWelcomeOnStartup", isShowWelcomeOnStartup());
     preferences.putBoolean(FURNITURE_CATALOG_VIEWED_IN_TREE, isFurnitureCatalogViewedInTree());
     preferences.putBoolean(NAVIGATION_PANEL_VISIBLE, isNavigationPanelVisible());
     preferences.putBoolean(EDITING_IN_3D_VIEW_ENABLED, isEditingIn3DViewEnabled());

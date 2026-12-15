@@ -115,19 +115,19 @@ class Render {
   static void splash(int scale) throws Exception {
     BufferedImage img = new BufferedImage(600*scale,300*scale,BufferedImage.TYPE_INT_RGB);
     Graphics2D g = graphics(img);
-    g.drawImage(ImageIO.read(new File("branding/house.png")),0,0,img.getWidth(),img.getHeight(),null);
+    g.drawImage(ImageIO.read(new File("branding/interior.png")),0,0,img.getWidth(),img.getHeight(),null);
     g.scale(scale,scale);
     String fonts = "src/com/sm/sweethome3d/sourceforge/resources/fonts/Inter-";
-    Font title = Font.createFont(Font.TRUETYPE_FONT,new File(fonts+"Bold-32.ttf")).deriveFont(48f);
+    Font title = Font.createFont(Font.TRUETYPE_FONT,new File(fonts+"Bold-32.ttf")).deriveFont(43f);
     Font sub = Font.createFont(Font.TRUETYPE_FONT,new File(fonts+"Regular-16.ttf")).deriveFont(20f);
-    mark(g,38,42,70);
+    mark(g,34,46,62);
     g.setColor(Color.decode("#12324B"));
     g.setFont(title);
-    g.drawString("Arwana",38,168);
+    g.drawString("Arwana",34,160);
     g.setFont(sub);
-    g.drawString("3D Home Design",40,198);
+    g.drawString("3D Home Design",36,191);
     g.setColor(Color.decode("#14A89A"));
-    g.fillRect(40,219,35,3);
+    g.fillRect(36,214,36,3);
     g.dispose();
     Path file = Path.of(BASE+"resources/splashScreen"+(scale==1?"":"@2x")+".jpg");
     ImageIO.write(img,"jpg",file.toFile());

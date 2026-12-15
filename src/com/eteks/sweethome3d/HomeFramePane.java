@@ -137,6 +137,32 @@ public class HomeFramePane extends JRootPane implements View {
       JRootPane homePane = (JRootPane)homeView;
       setJMenuBar(homePane.getJMenuBar());
       homePane.setJMenuBar(null);
+      if (this.application instanceof SweetHome3D desktop) {
+        var prefs = desktop.getUserPreferences();
+
+        var welcome = new javax.swing.JMenuItem();
+        var tour = new javax.swing.JMenuItem();
+        welcome.addActionListener(ev -> desktop.showWelcome());
+        tour.addActionListener(ev -> com.sm.sweethome3d.sourceforge.SourceForgeSupport.replayTutorial(homeFrame, prefs));
+        for (java.awt.Component entry : getJMenuBar().getComponents()) {
+          if (entry instanceof javax.swing.JMenu menu) {
+            if ("fileMenu".equals(menu.getName())) menu.insert(welcome, 0);
+            if ("helpMenu".equals(menu.getName())) menu.insert(tour, 1);
+          }
+        }
+        Runnable translate = () -> {
+          welcome.setText(prefs.getLocalizedString(WelcomePane.class, "welcome"));
+          tour.setText(prefs.getLocalizedString(WelcomePane.class, "tour"));
+        };
+        translate.run();
+        java.beans.PropertyChangeListener language = ev -> translate.run();
+        prefs.addPropertyChangeListener(com.eteks.sweethome3d.model.UserPreferences.Property.LANGUAGE, language);
+        homeFrame.addWindowListener(new java.awt.event.WindowAdapter() {
+          public void windowClosed(java.awt.event.WindowEvent e) {
+            prefs.removePropertyChangeListener(com.eteks.sweethome3d.model.UserPreferences.Property.LANGUAGE, language);
+          }
+        });
+      }
     }
 
     // Add listeners to model and frame

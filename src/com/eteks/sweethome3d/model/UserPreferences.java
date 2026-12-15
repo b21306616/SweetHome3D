@@ -54,7 +54,7 @@ public abstract class UserPreferences {
                         NEW_WALL_THICKNESS, NEW_WALL_HEIGHT, NEW_WALL_SIDEBOARD_THICKNESS, NEW_WALL_SIDEBOARD_HEIGHT, NEW_ROOM_FLOOR_COLOR, NEW_FLOOR_THICKNESS,
                         RECENT_HOMES, IGNORED_ACTION_TIP, FURNITURE_CATALOG_VIEWED_IN_TREE, NAVIGATION_PANEL_VISIBLE,
                         AERIAL_VIEW_CENTERED_ON_SELECTION_ENABLED, OBSERVER_CAMERA_SELECTED_AT_CHANGE, EDITING_IN_3D_VIEW_ENABLED, CHECK_UPDATES_ENABLED,
-                        UPDATES_MINIMUM_DATE, AUTO_SAVE_DELAY_FOR_RECOVERY, AUTO_COMPLETION_STRINGS, RECENT_COLORS, RECENT_TEXTURES, HOME_EXAMPLES, PHOTO_RENDERER}
+                        UPDATES_MINIMUM_DATE, AUTO_SAVE_DELAY_FOR_RECOVERY, AUTO_COMPLETION_STRINGS, RECENT_COLORS, RECENT_TEXTURES, HOME_EXAMPLES, PHOTO_RENDERER, SHOW_WELCOME_ON_STARTUP}
 
   public static final String FURNITURE_LIBRARY_TYPE = "Furniture library";
   public static final String TEXTURES_LIBRARY_TYPE  = "Textures library";
@@ -99,6 +99,7 @@ public abstract class UserPreferences {
   private boolean          valueAddedTaxEnabled;
   private BigDecimal       defaultValueAddedTaxPercentage;
   private LengthUnit       unit;
+  private boolean          showWelcomeOnStartup = true;
   private boolean          furnitureCatalogViewedInTree = true;
   private boolean          navigationPanelVisible = true;
   private boolean          editingIn3DViewEnabled;
@@ -598,6 +599,16 @@ public abstract class UserPreferences {
    */
   public boolean isFurnitureCatalogViewedInTree() {
     return this.furnitureCatalogViewedInTree;
+  }
+
+  public boolean isShowWelcomeOnStartup() {
+    return this.showWelcomeOnStartup;
+  }
+
+  public void setShowWelcomeOnStartup(boolean show) {
+    boolean previous = this.showWelcomeOnStartup;
+    this.showWelcomeOnStartup = show;
+    this.propertyChangeSupport.firePropertyChange(Property.SHOW_WELCOME_ON_STARTUP.name(), previous, show);
   }
 
   /**

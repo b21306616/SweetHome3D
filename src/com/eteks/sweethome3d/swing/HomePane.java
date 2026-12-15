@@ -838,6 +838,7 @@ public class HomePane extends JRootPane implements HomeView {
         switch (property) {
           case LANGUAGE :
             SwingTools.updateSwingResourceLanguage((UserPreferences)ev.getSource());
+            homePane.paneTitles.forEach((key,label) -> label.setText(homePane.title(key)));
             if (!OperatingSystem.isMacOSX()) {
               if (((String)ev.getOldValue()).startsWith("th") || ((String)ev.getNewValue()).startsWith("th")) {
                 // Update menu bar font to ensure it uses a correct font
@@ -1322,6 +1323,8 @@ public class HomePane extends JRootPane implements HomeView {
 
     // Create Help menu
     JMenu helpMenu = new JMenu(this.menuActionMap.get(MenuActionType.HELP_MENU));
+    helpMenu.setName("helpMenu");
+    fileMenu.setName("fileMenu");
     addActionToMenu(ActionType.HELP, helpMenu);
     if (!OperatingSystem.isMacOSX()
         || !Boolean.getBoolean("apple.laf.useScreenMenuBar")) {
@@ -2564,7 +2567,7 @@ public class HomePane extends JRootPane implements HomeView {
    * Returns the tool bar displayed in this pane.
    */
   private JToolBar createToolBar(Home home, UserPreferences preferences) {
-    final JToolBar toolBar = new UnfocusableToolBar();
+    final StudioToolBar toolBar = new StudioToolBar();
     addActionToToolBar(ActionType.NEW_HOME, toolBar);
     addActionToToolBar(ActionType.OPEN, toolBar);
     addActionToToolBar(ActionType.SAVE, toolBar);
@@ -2608,9 +2611,6 @@ public class HomePane extends JRootPane implements HomeView {
       toolBar.add(Box.createRigidArea(new Dimension(2, 2)));
     }
 
-    addActionToToolBar(ActionType.ZOOM_IN, toolBar);
-    addActionToToolBar(ActionType.ZOOM_OUT, toolBar);
-
     if (!OperatingSystem.isMacOSX() || getToolkit().getScreenSize().width >= 1024) {
       JComponent enableDisableMagnetismButton = createEnableDisableMagnetismButton(preferences);
       if (enableDisableMagnetismButton != null) {
@@ -2628,7 +2628,7 @@ public class HomePane extends JRootPane implements HomeView {
     boolean pluginActionsAdded = false;
     for (Action pluginAction : this.pluginActions) {
       if (Boolean.TRUE.equals(pluginAction.getValue(PluginAction.Property.TOOL_BAR.name()))) {
-        addActionToToolBar(new ResourceAction.ToolBarAction(pluginAction), toolBar);
+        addActionToToolBar(pluginAction, toolBar);
         pluginActionsAdded = true;
       }
     }
@@ -2653,6 +2653,7 @@ public class HomePane extends JRootPane implements HomeView {
       toolBar.setPreferredSize(new Dimension(0, toolBar.getPreferredSize().height - 4));
     }
 
+    toolBar.finish(preferences);
     return toolBar;
   }
 
@@ -2681,6 +2682,15 @@ public class HomePane extends JRootPane implements HomeView {
         toggleButton = new JToggleButton(toolBarAction);
       }
       toggleButton.setModel((JToggleButton.ToggleButtonModel)action.getValue(ResourceAction.TOGGLE_BUTTON_MODEL));
+      toggleButton.putClientProperty("studio.action",action);
+      if (actionType == ActionType.CREATE_WALLS || actionType == ActionType.CREATE_ROOMS
+          || actionType == ActionType.SELECT || actionType == ActionType.PAN) {
+        toggleButton.setText((String)action.getValue(Action.NAME));
+        final JToggleButton labeled = toggleButton;
+        action.addPropertyChangeListener(event -> {
+          if (Action.NAME.equals(event.getPropertyName())) labeled.setText((String)event.getNewValue());
+        });
+      }
       toolBar.add(toggleButton);
     }
   }
@@ -2713,7 +2723,9 @@ public class HomePane extends JRootPane implements HomeView {
           }
         });
     } else {
-      toolBar.add(new JButton(new ResourceAction.ToolBarAction(action)));
+      JButton button = new JButton(new ResourceAction.ToolBarAction(action));
+      button.putClientProperty("studio.action",action);
+      toolBar.add(button);
     }
   }
 
@@ -3036,9 +3048,74 @@ public class HomePane extends JRootPane implements HomeView {
       };
   }
 
-  /**
-   * Returns the main pane with catalog tree, furniture table and plan pane.
-   */
+  private final Map<String,JLabel> paneTitles = new java.util.HashMap<>();
+
+  private String title(String key) {
+    return "camera".equals(key) ? preferences.getLocalizedString(HomePane.class,"VIEW_3D_MENU.Name")
+        : preferences.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,key);
+  }
+
+  private static class StudioPane extends JPanel {
+    StudioPane() { super(new BorderLayout()); }
+  }
+
+  private JComponent studioPane(String key,JComponent content) {
+    StudioPane panel = new StudioPane();
+    panel.setMinimumSize(new Dimension());
+    JPanel header = new JPanel(new BorderLayout());
+    header.setBorder(BorderFactory.createEmptyBorder(3,12,3,8));
+    JLabel label = StudioTheme.heading(title(key),13);
+    paneTitles.put(key,label);
+    header.add(label);
+    JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING,3,0));
+    if ("plan".equals(key)) {
+      PlanController plan = controller.getPlanController();
+      JLabel scale = new JLabel();
+      Runnable update = () -> scale.setText(Math.round(plan.getScale()*200) + "%");
+      update.run();
+      plan.addPropertyChangeListener(PlanController.Property.SCALE, e -> update.run());
+      buttons.add(paneButton(ActionType.ZOOM_OUT));
+      buttons.add(scale);
+      buttons.add(paneButton(ActionType.ZOOM_IN));
+    } else if ("camera".equals(key)) {
+      buttons.add(paneButton(ActionType.VIEW_FROM_TOP));
+      buttons.add(paneButton(ActionType.VIEW_FROM_OBSERVER));
+      AbstractButton dock = paneButton(ActionType.DETACH_3D_VIEW);
+      buttons.add(dock);
+      Action detach = dock.getAction();
+      Action attach = new ResourceAction.ToolBarAction(getActionMap().get(ActionType.ATTACH_3D_VIEW));
+      content.addAncestorListener(new AncestorListener() {
+        public void ancestorAdded(AncestorEvent e) {
+          dock.setAction(SwingUtilities.getRootPane(content) == HomePane.this ? detach : attach);
+          dock.getAccessibleContext().setAccessibleName(dock.getToolTipText());
+        }
+        public void ancestorRemoved(AncestorEvent e) {}
+        public void ancestorMoved(AncestorEvent e) {}
+      });
+    }
+    header.add(buttons, BorderLayout.LINE_END);
+    header.setPreferredSize(new Dimension(130,34));
+    panel.add(header, BorderLayout.NORTH);
+    panel.add(content);
+    return panel;
+  }
+
+  private AbstractButton paneButton(ActionType type) {
+    Action action = getActionMap().get(type);
+    AbstractButton button;
+    if (action.getValue(ResourceAction.TOGGLE_BUTTON_MODEL) instanceof JToggleButton.ToggleButtonModel model) {
+      button = new JToggleButton(new ResourceAction.ToolBarAction(action));
+      button.setModel(model);
+    } else {
+      button = new JButton(new ResourceAction.ToolBarAction(action));
+    }
+    button.putClientProperty("JButton.buttonType","toolBarButton");
+    button.setFocusable(false);
+    button.setPreferredSize(new Dimension(29,27));
+    button.getAccessibleContext().setAccessibleName((String)action.getValue(Action.NAME));
+    return button;
+  }
+
   private JComponent createMainPane(Home home, UserPreferences preferences,
                                     HomeController controller) {
     final JComponent catalogFurniturePane = createCatalogFurniturePane(home, preferences, controller);
@@ -3262,7 +3339,7 @@ public class HomePane extends JRootPane implements HomeView {
     } else {
       // Create a split pane that displays both components
       JSplitPane catalogFurniturePane = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
-          catalogView, furnitureView);
+          studioPane("catalog",catalogView), studioPane("furniture",furnitureView));
       catalogFurniturePane.setBorder(null);
       catalogFurniturePane.setMinimumSize(new Dimension());
       configureSplitPane(catalogFurniturePane, home,
@@ -3306,7 +3383,7 @@ public class HomePane extends JRootPane implements HomeView {
             splitPaneTopComponent = newFurnitureCatalogView;
           }
           ((JSplitPane)SwingUtilities.getAncestorOfClass(JSplitPane.class, oldFurnitureCatalogView)).
-              setTopComponent(splitPaneTopComponent);
+              setTopComponent(homePane.studioPane("catalog", splitPaneTopComponent));
           newFurnitureCatalogView.applyComponentOrientation(ComponentOrientation.getOrientation(Locale.getDefault()));
           this.furnitureCatalogView = new WeakReference<JComponent>(newFurnitureCatalogView);
         }
@@ -3559,7 +3636,8 @@ public class HomePane extends JRootPane implements HomeView {
       boolean detachedView3D = Boolean.parseBoolean(home.getProperty(view3D.getClass().getName() + DETACHED_VIEW_VISUAL_PROPERTY));
       if (planView != null) {
         // Create a split pane that displays both components
-        final JSplitPane planView3DSplitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, planView, view3D);
+        final JSplitPane planView3DSplitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
+            studioPane("plan",planView), studioPane("camera",view3D));
         planView3DSplitPane.setMinimumSize(new Dimension());
         configureSplitPane((JSplitPane)planView3DSplitPane, home,
             PLAN_PANE_DIVIDER_LOCATION_VISUAL_PROPERTY, 0.5, false, controller);
@@ -4032,7 +4110,8 @@ public class HomePane extends JRootPane implements HomeView {
    */
   public void detachView(final View view) {
     if (!Boolean.parseBoolean(home.getProperty(view.getClass().getName() + DETACHED_VIEW_VISUAL_PROPERTY))) {
-      JComponent component = (JComponent)view;
+      JComponent component = ((JComponent)view).getParent() instanceof StudioPane studio
+          ? studio : (JComponent)view;
       Container parent = component.getParent();
       if (parent instanceof JViewport) {
         component = (JComponent)parent.getParent();
@@ -4081,7 +4160,8 @@ public class HomePane extends JRootPane implements HomeView {
    * Detaches a <code>view</code> at the given location and size.
    */
   private void detachView(final View view, int x, int y, int width, int height) {
-    JComponent component = (JComponent)view;
+    JComponent component = ((JComponent)view).getParent() instanceof StudioPane studio
+          ? studio : (JComponent)view;
     Container parent = component.getParent();
     if (parent instanceof JViewport) {
       component = (JComponent)parent.getParent();
@@ -4261,7 +4341,8 @@ public class HomePane extends JRootPane implements HomeView {
       JComponent dummyComponent = (JComponent)findChild(this, view.getClass().getName());
       if (dummyComponent != null) {
         // First dispose detached view window to avoid possible issues on multiple screens graphics environment
-        JComponent component = (JComponent)view;
+        JComponent component = ((JComponent)view).getParent() instanceof StudioPane studio
+          ? studio : (JComponent)view;
         Window window = SwingUtilities.getWindowAncestor(component);
         ((RootPaneContainer)window).getRootPane().setActionMap(null);
         window.dispose();
@@ -4345,6 +4426,7 @@ public class HomePane extends JRootPane implements HomeView {
     homeExamplesList.setSelectedIndex(0);
     homeExamplesList.setLayoutOrientation(JList.HORIZONTAL_WRAP);
     homeExamplesList.setVisibleRowCount(3);
+    homeExamplesList.setBackground(StudioTheme.CANVAS);
     final int iconWidth = (int)(192 * SwingTools.getResolutionScale());
     homeExamplesList.setFixedCellWidth(iconWidth + 8);
     homeExamplesList.setCellRenderer(new DefaultListCellRenderer() {
@@ -4354,6 +4436,8 @@ public class HomePane extends JRootPane implements HomeView {
           HomeDescriptor home = (HomeDescriptor)value;
           super.getListCellRendererComponent(list, home.getName(), index, isSelected, cellHasFocus);
           setIcon(IconManager.getInstance().getIcon(home.getIcon(), iconWidth * 3 / 4, homeExamplesList));
+          setIconTextGap(8);
+          setBackground(isSelected ? new Color(0xDDF5F1) : Color.WHITE);
           setHorizontalAlignment(CENTER);
           setHorizontalTextPosition(CENTER);
           setVerticalTextPosition(BOTTOM);
@@ -4379,7 +4463,7 @@ public class HomePane extends JRootPane implements HomeView {
         GridBagConstraints.BOTH, new Insets(0, 0, 0, 0), 0, 0));
 
     Object [] options = {useSelectedHome, cancel};
-    int option = JOptionPane.showOptionDialog(this, panel, title,
+    int option = JOptionPane.showOptionDialog(this, StudioTheme.fit(panel), title,
         JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
         null, options, useSelectedHome);
     switch (option) {
@@ -4659,6 +4743,10 @@ public class HomePane extends JRootPane implements HomeView {
   public void showAboutDialog() {
     final JTextComponent messagePane = createEditorPane(getAboutMessage());
     messagePane.setOpaque(false);
+    messagePane.setBorder(BorderFactory.createEmptyBorder(6,14,6,10));
+    messagePane.putClientProperty(javax.swing.JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+    messagePane.setFont(UIManager.getFont("Label.font").deriveFont(15f));
+    messagePane.setForeground(StudioTheme.INK);
     // Run a timer that will update About message after a garbage collection
     Timer updateTimer = new Timer(1000, new ActionListener() {
         public void actionPerformed(ActionEvent ev) {

@@ -2,6 +2,14 @@
 
 Arwana 3D Home Design 7.6.2 is a Java desktop application for drawing floor plans, arranging furniture and viewing interiors in 3D. Arwana publishes this internal build based on the Sweet Home 3D 7.6.1 source archive.
 
+## Desktop interface
+
+The Swing desktop uses the bundled FlatLaf 3.8 light theme. Edit the shared defaults in `src/com/eteks/sweethome3d/swing/studio/FlatLightLaf.properties`. The application also accepts `-Dswing.defaultlaf=<look-and-feel-class>` before `-jar`. The system appearance is the fallback if theme initialization fails. The FlatLaf dependency is packaged as a nested JAR, loaded by the existing desktop bootstrap.
+
+The first run shows a four-step offline tour. Normal launches open Welcome, where you can create a project, open an existing file, or use a bundled example. Clear **Show Welcome on startup** here or in **File > Preferences > General** to go directly to the editor. Reopen Welcome from File and the tour from Help. Opening a file, importing a library and recovering a document bypass the project picker. New profiles start with searchable furniture thumbnails. The folder tree is still available in General.
+
+The four panes remain resizable. The toolbar overflow button keeps less frequently used commands accessible in narrow windows. Zoom controls sit beside the floor plan scale, and the camera and window controls sit above the 3D view.
+
 ## Artwork
 
 The editable logo is in `branding/Arwana.svg`. Run `java branding/Render.java` from this directory to rebuild the icons and both splash sizes using the bundled Inter fonts and architectural illustration. The rendered files are versioned so ordinary builds require no artwork tools.
@@ -72,7 +80,9 @@ ant -f test\desktop\build.xml
 .\test\desktop\VerifyLaunch.ps1
 ~~~
 
-The first command requires the executable JAR. It checks archived resource paths, catalogs, editing and reopening a sample home, repeated rendering, cancellation and disposal with both Sunflow and YafaRay. The second command reads the staged MSI after windowsInstaller. It checks installation scope, version, upgrade identity, folder, shortcut and all six registrations without changing the machine. The third opens and closes both launchers in a temporary French profile and checks that the saved language is respected and the tutorial stays closed.
+The first command requires the executable JAR. It checks archived resource paths, catalogs, editing and reopening a sample home, repeated rendering, cancellation and disposal with both Sunflow and YafaRay. The second command reads the staged MSI after windowsInstaller. It checks installation scope, version, upgrade identity, folder, shortcut and all six registrations without changing the machine. The third opens and closes both launchers in a temporary French profile, checking Welcome and direct-to-editor startup.
+
+The [UI review checklist](test/desktop/Studio.md) covers interactive tests, screenshot comparison and known limits.
 
 ### Installer lifecycle test
 

@@ -622,6 +622,8 @@
       <fileset dir=".">
         <include name="LICENSE.TXT"/>
         <include name="COPYING.TXT"/>
+        <include name="THIRDPARTY-LICENSE-FLATLAF.TXT"/>
+        <include name="THIRDPARTY-LICENSE-LUCIDE.TXT"/>
         <include name="THIRDPARTY-LICENSE-JAVA3D.TXT"/>
         <include name="THIRDPARTY-LICENSE-JOGL.TXT"/>
         <include name="THIRDPARTY-LICENSE-BATIK.TXT"/>

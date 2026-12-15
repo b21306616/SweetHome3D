@@ -407,7 +407,9 @@ public class SweetHome3D extends HomeApplication {
         System.exit(0);
       } else {
         // Display splash screen
-        SwingTools.showSplashScreenWindow(SweetHome3D.class.getResource("resources/splashScreen.jpg"));
+        SwingTools.showSplashScreenWindow(SweetHome3D.class.getResource("resources/splashScreen.jpg"),
+            System.getProperty("com.eteks.sweethome3d.applicationVersion",
+                java.util.ResourceBundle.getBundle("com.eteks.sweethome3d.package").getString("SweetHome3D.applicationVersion")));
         // Create JNLP services required by Sweet Home 3D
         ServiceManager.setServiceManagerStub(new StandaloneServiceManager(getClass()));
       }
@@ -449,6 +451,10 @@ public class SweetHome3D extends HomeApplication {
             try {
               HomeFrameController controller = createHomeFrameController(home);
               controller.displayView();
+              if (welcome != null) {
+                welcome.close();
+                welcome = null;
+              }
               if (!this.firstApplicationHomeAdded) {
                 this.firstApplicationHomeAdded = true;
                 addNewHomeCloseListener(home, controller.getHomeController());
@@ -470,7 +476,7 @@ public class SweetHome3D extends HomeApplication {
             homeFrameControllers.remove(ev.getItem());
 
             // If application has no more home
-            if (getHomes().isEmpty()
+            if (getHomes().isEmpty() && (welcome == null || !welcome.isShowing())
                 && (!OperatingSystem.isMacOSX()
                     || !Boolean.getBoolean("apple.laf.useScreenMenuBar"))) {
               // If SingleInstanceService is available, remove the listener that was added on it
@@ -595,8 +601,7 @@ public class SweetHome3D extends HomeApplication {
    */
   private void initLookAndFeel() {
     try {
-      // Apply current system look and feel if swing.defaultlaf isn't defined
-      UIManager.setLookAndFeel(System.getProperty("swing.defaultlaf", UIManager.getSystemLookAndFeelClassName()));
+      com.eteks.sweethome3d.swing.StudioTheme.install();
       // Change default titled borders under Mac OS X 10.5
       if (OperatingSystem.isMacOSXLeopardOrSuperior()) {
         UIManager.put("TitledBorder.border", UIManager.getBorder("TitledBorder.aquaVariant"));
@@ -795,6 +800,22 @@ public class SweetHome3D extends HomeApplication {
     startAfterOnboarding(args);
   }
 
+  private WelcomePane welcome;
+
+  void showWelcome() {
+    if (this.welcome == null || !this.welcome.isDisplayable()) {
+      this.welcome = new WelcomePane(this);
+    }
+    this.welcome.showWindow();
+  }
+
+  void exitWelcome() {
+    this.welcome = null;
+    if (getHomes().isEmpty()) {
+      System.exit(0);
+    }
+  }
+
   private void startAfterOnboarding(String [] args) {
     if (args.length == 1 && !args [0].equals("-open")) {
       // Consider a unique argument as a file to open
@@ -871,6 +892,14 @@ public class SweetHome3D extends HomeApplication {
             }
           }
         });
+      }
+    } else if (args.length == 0 && getHomes().isEmpty()
+        && getUserPreferences().isShowWelcomeOnStartup()) {
+      if (this.autoRecoveryManager != null) {
+        this.autoRecoveryManager.openRecoveredHomes();
+      }
+      if (getHomes().isEmpty()) {
+        showWelcome();
       }
     } else {
       showDefaultHomeFrame();

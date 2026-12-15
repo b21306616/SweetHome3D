@@ -455,7 +455,7 @@ public class VideoPanel extends JPanel implements DialogView {
       };
     this.planComponent.setSelectedItemsOutlinePainted(false);
     this.planComponent.setBackgroundPainted(false);
-    this.planComponent.setBorder(BorderFactory.createEtchedBorder());
+    this.planComponent.setBorder(BorderFactory.createLineBorder(StudioTheme.LINE));
     this.controller.addPropertyChangeListener(VideoController.Property.CAMERA_PATH,
         new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent evt) {
@@ -818,6 +818,7 @@ public class VideoPanel extends JPanel implements DialogView {
       });
 
     this.createButton = new JButton(actionMap.get(ActionType.START_VIDEO_CREATION));
+    StudioTheme.primary(this.createButton);
     this.saveButton = new JButton(actionMap.get(ActionType.SAVE_VIDEO));
     this.closeButton = new JButton(actionMap.get(ActionType.CLOSE));
 
@@ -1075,7 +1076,7 @@ public class VideoPanel extends JPanel implements DialogView {
       if (currentVideoPanel != null) {
         currentVideoPanel.close();
       }
-      final JOptionPane optionPane = new JOptionPane(this,
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this),
           JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION,
           null, new Object [] {this.createButton, this.saveButton, this.closeButton}, this.createButton);
       final JDialog dialog = optionPane.createDialog(SwingUtilities.getRootPane((Component)parentView), this.dialogTitle);

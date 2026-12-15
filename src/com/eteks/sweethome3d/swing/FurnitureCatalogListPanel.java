@@ -111,7 +111,7 @@ import com.eteks.sweethome3d.viewcontroller.View;
  * @author Emmanuel Puybaret
  */
 public class FurnitureCatalogListPanel extends JPanel implements View {
-  private static final int DEFAULT_ICON_HEIGHT = 48;
+  private static final int DEFAULT_ICON_HEIGHT = 56;
 
   private ListSelectionListener listSelectionListener;
   private JLabel                categoryFilterLabel;
@@ -280,7 +280,11 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
 
     this.searchLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
         FurnitureCatalogListPanel.class, "searchLabel.text"));
+    setBorder(javax.swing.BorderFactory.createEmptyBorder(4,10,8,10));
     this.searchTextField = new JTextField(5);
+    this.searchTextField.putClientProperty("JTextField.showClearButton",Boolean.TRUE);
+    this.searchTextField.putClientProperty("JTextField.leadingIcon",
+        SwingTools.getScaledImageIcon(getClass().getResource("resources/actions/edit-find.png")));
     this.searchTextField.getDocument().addDocumentListener(new DocumentListener() {
         public void changedUpdate(DocumentEvent ev) {
           Object selectedValue = catalogFurnitureList.getSelectedValue();
@@ -757,6 +761,8 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
       // Configure name label with its icon, background and focus colors
       this.nameLabel.getListCellRendererComponent(list,
           value, index, isSelected, cellHasFocus);
+      this.nameLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(6,2,6,2));
+      this.nameLabel.setIconTextGap(6);
       this.nameLabel.setText(" " + piece.getName() + " ");
       this.nameLabel.setIcon(getLabelIcon(list, piece.getIcon()));
       this.nameLabel.setFont(piece.isModifiable()

@@ -196,7 +196,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
    * A panel that displays available textures in a list to let user make choose one.
    */
   private static class TexturePanel extends JPanel {
-    private static final int PREVIEW_ICON_SIZE = Math.round(128 * SwingTools.getResolutionScale());;
+    private static final int PREVIEW_ICON_SIZE = Math.round(164 * SwingTools.getResolutionScale());
     private static String    searchFilterText = "";
     private static Dimension dialogPreferredSize;
 
@@ -466,7 +466,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
         preferences.getTexturesCatalog().addTexturesListener(new TexturesCatalogListener(this));
       } catch (IllegalArgumentException ex) {
         // Do not support import texture if importTextureButton.text isn't defined
-        this.texturePreviewComponent.setBorder(BorderFactory.createEtchedBorder(EtchedBorder.LOWERED));
+        this.texturePreviewComponent.setBorder(BorderFactory.createLineBorder(StudioTheme.LINE));
       }
 
       this.recentTexturesPanel = SwingTools.createTitledPanel(preferences.getLocalizedString(
@@ -922,7 +922,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
 
     public void displayView(View textureChoiceComponent) {
       // Show panel in a resizable modal dialog
-      final JOptionPane optionPane = new JOptionPane(this, JOptionPane.PLAIN_MESSAGE,
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this), JOptionPane.PLAIN_MESSAGE,
           JOptionPane.OK_CANCEL_OPTION);
       JComponent parentComponent = SwingUtilities.getRootPane((JComponent)textureChoiceComponent);
       final JDialog dialog = optionPane.createDialog(parentComponent, controller.getDialogTitle());

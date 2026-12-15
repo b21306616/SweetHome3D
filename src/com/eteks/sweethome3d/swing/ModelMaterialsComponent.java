@@ -642,7 +642,7 @@ public class ModelMaterialsComponent extends JButton implements View {
 
     public void displayView(View parent) {
       // Show panel in a resizable modal dialog
-      final JOptionPane optionPane = new JOptionPane(this, JOptionPane.PLAIN_MESSAGE,
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this), JOptionPane.PLAIN_MESSAGE,
           JOptionPane.OK_CANCEL_OPTION);
       JComponent parentComponent = SwingUtilities.getRootPane((JComponent)parent);
       final JDialog dialog = optionPane.createDialog(parentComponent, controller.getDialogTitle());

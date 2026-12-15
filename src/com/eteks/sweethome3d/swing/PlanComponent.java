@@ -2827,7 +2827,7 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
   private void paintGridLines(Graphics2D g2D, float gridScale,
                               float xMin, float xMax, float yMin, float yMax,
                               float gridSize, float mainGridSize) {
-    g2D.setColor(UIManager.getColor("controlShadow"));
+    g2D.setColor(new Color(0xDCE6E6));
     g2D.setStroke(new BasicStroke(0.5f / gridScale));
     // Draw vertical lines
     for (double x = (int)(xMin / gridSize) * gridSize; x < xMax; x += gridSize) {
@@ -2839,7 +2839,8 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
     }
 
     if (mainGridSize != gridSize) {
-      g2D.setStroke(new BasicStroke(1.5f / gridScale,
+      g2D.setColor(new Color(0xC4D2D5));
+      g2D.setStroke(new BasicStroke(1.1f / gridScale,
           BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL));
       // Draw main vertical lines
       for (double x = (int)(xMin / mainGridSize) * mainGridSize; x < xMax; x += mainGridSize) {
@@ -3089,7 +3090,7 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
    * Returns the color used to draw selection outlines.
    */
   protected Color getSelectionColor() {
-    return getDefaultSelectionColor(this);
+    return StudioTheme.TEAL;
   }
 
   /**

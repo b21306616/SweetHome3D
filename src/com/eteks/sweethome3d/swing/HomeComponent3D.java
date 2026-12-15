@@ -656,11 +656,13 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
           if (nagivationPanelIcon != null) {
             nagivationPanelIcon.paintIcon(c, g, x, y);
           } else {
-            // Draw a surrounding oval if no navigation panel icon is defined
+            // Keep navigation legible against both light and dark rooms.
             Graphics2D g2D = (Graphics2D)g;
-            g2D.setColor(Color.BLACK);
+            g2D.setColor(new Color(255,255,255,225));
+            g2D.fillRoundRect(x,y,width-1,height-1,20,20);
+            g2D.setColor(StudioTheme.LINE);
             g2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2D.drawOval(x + 3, y + 3, width - 6, height - 6);
+            g2D.drawRoundRect(x,y,width-1,height-1,20,20);
           }
         }
 

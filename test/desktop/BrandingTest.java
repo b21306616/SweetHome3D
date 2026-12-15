@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 
 import com.eteks.sweethome3d.SweetHome3D;
+import com.eteks.sweethome3d.WelcomePane;
 import com.eteks.sweethome3d.io.DefaultUserPreferences;
 import com.eteks.sweethome3d.swing.HomePane;
 import com.eteks.sweethome3d.viewcontroller.HelpController;
@@ -25,6 +26,10 @@ final class BrandingTest {
       var attributes = jar.getManifest().getMainAttributes();
       require(NAME.equals(attributes.getValue("Application-Name")), "Application-Name");
       require("Arwana".equals(attributes.getValue("Implementation-Vendor")), "Publisher");
+      for (String entry : new String[]{"flatlaf-3.8.jar", "THIRDPARTY-LICENSE-FLATLAF.TXT",
+          "THIRDPARTY-LICENSE-LUCIDE.TXT", ROOT + "swing/studio/FlatLightLaf.properties"}) {
+        require(jar.getJarEntry(entry) != null,entry);
+      }
       int pages = 0;
       for (var entry : jar.stream().toList()) {
         String file = entry.getName();
@@ -62,6 +67,9 @@ final class BrandingTest {
       require(!prefs.isCheckUpdatesEnabled(), "Update default");
       for (String lang : prefs.getSupportedLanguages()) {
         prefs.setLanguage(lang);
+        for (String key : new String[]{"welcome","open","create","examples","recent","tour","startup","catalog","plan","drawing"}) {
+          require(!prefs.getLocalizedString(WelcomePane.class,key).isBlank(),lang + " " + key);
+        }
         require(NAME.equals(prefs.getLocalizedString(SweetHome3D.class, "applicationName")), lang);
         require(prefs.getLocalizedString(HomePane.class, "about.message", "1","2","3","4","5")
             .contains(NAME), lang + " About");

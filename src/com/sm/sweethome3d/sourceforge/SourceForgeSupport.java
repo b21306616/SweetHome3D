@@ -144,6 +144,10 @@ public final class SourceForgeSupport {
     }
   }
 
+  public static void replayTutorial(java.awt.Window owner, UserPreferences preferences) {
+    new OnboardingDialog(owner, preferences).setVisible(true);
+  }
+
   private static void showOnboarding(UserPreferences preferences) {
     // Record onboarding as shown before displaying it, to never show it twice
     settings.setBoolean(LocalSettings.ONBOARDING_SHOWN, true);

@@ -124,8 +124,8 @@ public class ColorButton extends JButton {
   public ColorButton(final UserPreferences preferences) {
     JLabel colorLabel = new JLabel("Color");
     Dimension iconDimension = colorLabel.getPreferredSize();
-    final int iconWidth = iconDimension.width;
-    final int iconHeight = iconDimension.height;
+    final int iconWidth = Math.max(42, iconDimension.width);
+    final int iconHeight = Math.max(19, iconDimension.height);
     setIcon(new Icon() {
       public int getIconWidth() {
         return iconWidth;
@@ -138,11 +138,10 @@ public class ColorButton extends JButton {
       public void paintIcon(Component c, Graphics g, int x, int y) {
         if (color != null) {
           g.setColor(new Color(color));
-          g.fillRect(x + 2, y + 2, iconWidth - 4,
-              iconHeight - 4);
+          g.fillRoundRect(x + 2, y + 2, iconWidth - 4, iconHeight - 4, 6, 6);
         }
-        g.setColor(getForeground());
-        g.drawRect(x + 2, y + 2, iconWidth - 5, iconHeight - 5);
+        g.setColor(StudioTheme.MUTED);
+        g.drawRoundRect(x + 2, y + 2, iconWidth - 5, iconHeight - 5, 6, 6);
       }
     });
 
@@ -364,7 +363,7 @@ public class ColorButton extends JButton {
       removeAll();
       // Create components
       this.grayColorChart = new GrayColorChart();
-      this.grayColorChart.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+      this.grayColorChart.setBorder(BorderFactory.createLineBorder(StudioTheme.LINE));
       final Cursor pipetteCursor = SwingTools.createCustomCursor(
           OperatingSystem.isMacOSX()
               ? ColorButton.class.getResource("resources/cursors/pipette16x16-macosx.png")
@@ -390,7 +389,7 @@ public class ColorButton extends JButton {
       this.grayColorChart.addMouseMotionListener(grayColorCharMouseListener);
 
       this.colorChart = new ColorChart();
-      this.colorChart.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+      this.colorChart.setBorder(BorderFactory.createLineBorder(StudioTheme.LINE));
       this.colorChart.setCursor(pipetteCursor);
       MouseInputAdapter colorChartMouseListener = new MouseInputAdapter() {
           @Override

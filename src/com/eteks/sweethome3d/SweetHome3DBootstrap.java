@@ -59,6 +59,7 @@ public class SweetHome3DBootstrap {
         "iText-2.1.7.jar",
         "freehep-vectorgraphics-svg-2.1.1c.jar",
         "sunflow-0.07.3i.jar",
+        "flatlaf-3.8.jar",
         "jmf.jar",
         "jnlp.jar"}));
     String yafarayPluginsFolder = null;
@@ -231,6 +232,7 @@ public class SweetHome3DBootstrap {
     String [] applicationPackages = {
         "com.eteks.sweethome3d",
         "com.sm.sweethome3d.",
+        "com.formdev.flatlaf.",
         "javax.media",
         "javax.vecmath",
         "com.sun.j3d",

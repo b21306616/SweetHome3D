@@ -1990,7 +1990,11 @@ public class HomeController implements Controller {
    * Creates a new home from an example chosen by the user.
    */
   public void newHomeFromExample() {
-    final String exampleName = getView().showNewHomeFromExampleDialog();
+    newHomeFromExample(getView().showNewHomeFromExampleDialog());
+  }
+
+  /** Opens a selected bundled example without changing the source project. */
+  public void newHomeFromExample(final String exampleName) {
     if (exampleName != null) {
       // Read home in a threaded task
       Callable<Void> openTask = new Callable<Void>() {

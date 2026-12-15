@@ -68,6 +68,8 @@ public class ThreadedTaskPanel extends JPanel implements ThreadedTaskView {
     this.taskLabel = new JLabel(taskMessage);
     this.taskProgressBar = new JProgressBar();
     this.taskProgressBar.setIndeterminate(true);
+    this.taskProgressBar.setPreferredSize(new java.awt.Dimension(300, 7));
+    this.taskLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0,0,12,0));
   }
 
   /**

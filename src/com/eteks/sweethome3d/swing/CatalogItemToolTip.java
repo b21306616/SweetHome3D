@@ -94,6 +94,11 @@ public class CatalogItemToolTip extends JToolTip {
    */
   public CatalogItemToolTip(DisplayedInformation displayedInformation,
                             UserPreferences preferences) {
+    setBackground(java.awt.Color.WHITE);
+    setForeground(StudioTheme.INK);
+    setBorder(javax.swing.BorderFactory.createCompoundBorder(
+        javax.swing.BorderFactory.createLineBorder(StudioTheme.LINE),
+        javax.swing.BorderFactory.createEmptyBorder(6,8,6,8)));
     this.displayedInformation = displayedInformation;
     this.preferences = preferences;
     this.itemIconLabel = new JLabel();
