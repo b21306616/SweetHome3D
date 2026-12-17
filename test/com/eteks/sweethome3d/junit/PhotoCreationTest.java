@@ -132,6 +132,26 @@ public class PhotoCreationTest extends ComponentTestFixture {
     this.homeController = new HomeController(homes.get(0), application, viewFactory, contentManager);
   }
   
+  @Override
+  protected void fixtureTearDown() throws Throwable {
+    super.fixtureTearDown();
+    // Let Java 2D release native file chooser references while the Windows
+    // shell executor is still alive, before JUnitCore terminates this JVM.
+    System.gc();
+    Thread disposer = Thread.getAllStackTraces().keySet().stream()
+        .filter(t -> "Java2D Disposer".equals(t.getName())).findFirst().orElse(null);
+    if (disposer != null) {
+      int idle = 0;
+      for (int i = 0; i < 100 && idle < 3; i++) {
+        Thread.sleep(25);
+        // A wait for the shell executor is different from an empty queue.
+        boolean waitingForWork = java.util.Arrays.stream(disposer.getStackTrace())
+            .anyMatch(f -> java.lang.ref.ReferenceQueue.class.getName().equals(f.getClassName()));
+        idle = waitingForWork ? idle + 1 : 0;
+      }
+    }
+  }
+
   public void testSunLocation() {
     // Tests azimuth and elevation values computed in Compass to avoid any regression
     Compass compass = new Compass(0, 0, 2);
@@ -185,6 +205,14 @@ public class PhotoCreationTest extends ComponentTestFixture {
       });
     assertEquals("Height spinner has wrong value", 200, ((Number)heightSpinner.getValue()).intValue());
     JSliderTester sliderTester = new JSliderTester();
+    // Stop immediately, then verify a fresh render can start on the same panel.
+    tester.invokeAndWait(() -> {
+      createButton.doClick(0);
+      createButton.doClick(0);
+    });
+    for (int i = 0; i < 100 && !createButton.isEnabled(); i++) Thread.sleep(100);
+    assertTrue("Cannot restart after cancelling photo", createButton.isEnabled());
+    assertFalse("Cancelled photo can be saved", saveButton.isEnabled());
     createButton.addActionListener(new ActionListener() {
         public void actionPerformed(ActionEvent ev) {
           assertFalse("Rendering didn't start", saveButton.isEnabled());
@@ -204,7 +232,7 @@ public class PhotoCreationTest extends ComponentTestFixture {
           photoCreationDialog, tester);
     }
     tester.actionClick(closeButton);
-    tester.close(frame);
+    disposeWindow(frame);
   }
 
   public void testVideoCreation() throws InterruptedException, ComponentSearchException, NoSuchFieldException, IllegalAccessException, IOException {
@@ -228,12 +256,24 @@ public class PhotoCreationTest extends ComponentTestFixture {
     JButton saveButton = (JButton)TestUtilities.getField(panel, "saveButton");
     JButton closeButton = (JButton)TestUtilities.getField(panel, "closeButton");
     JSliderTester sliderTester = new JSliderTester();
+    // Stop immediately and wait for disposal before attempting another render.
+    tester.invokeAndWait(() -> {
+      createButton.doClick(0);
+      createButton.doClick(0);
+    });
+    for (int i = 0; i < 100 && progressBar.isShowing(); i++) Thread.sleep(100);
+    assertFalse("Cancellation left the encoder running", progressBar.isShowing());
+    assertFalse("Cancelled video can be saved", saveButton.isEnabled());
+    assertTrue("Cannot restart after cancelling video", createButton.isEnabled());
     for (int i = qualitySlider.getMinimum(); i < qualitySlider.getMaximum(); i += 2) {
       sliderTester.actionSlide(qualitySlider, i);
       // Test image creation at quality 1 and 3 
       assertFalse("Progress bar is showing", progressBar.isShowing());
-      tester.actionClick(createButton);
-      assertTrue("Progress bar isn't showing", progressBar.isShowing());
+      assertTrue("Video path is not playable", createButton.isEnabled());
+      tester.invokeAndWait(() -> {
+        createButton.doClick(0);
+        assertTrue("Progress bar isn't showing", progressBar.isShowing());
+      });
       // Wait image is generated
       for (int j = 0; j < 1000 && !saveButton.isEnabled(); j++) {
         Thread.sleep(100);
@@ -244,7 +284,7 @@ public class PhotoCreationTest extends ComponentTestFixture {
           videoCreationDialog, tester);
     }
     tester.actionClick(closeButton);
-    tester.close(frame);
+    disposeWindow(frame);
   }
   
   /**
@@ -297,12 +337,17 @@ public class PhotoCreationTest extends ComponentTestFixture {
                                   final String fileDialogTitle, 
                                   JDialog parent, 
                                   JComponentTester tester) throws ComponentNotFoundException, MultipleComponentsFoundException, InterruptedException, IOException {
-    File tmpDirectory = File.createTempFile("media", "dir");
+    File tmpDirectory = File.createTempFile("media room # ", "dir");
     tmpDirectory.delete();    
     assertTrue("Couldn't create tmp directory", tmpDirectory.mkdir());
     String mediaBaseName = "test";
-    // Show save dialog box
-    tester.actionClick(saveButton);
+    // Open the modal chooser on the event thread. A robot click can be
+    // lost when Windows is returning focus after the previous save.
+    tester.invokeAndWait(() -> {
+      assertTrue("Save button hidden", saveButton.isShowing());
+      assertTrue("Save button disabled", saveButton.isEnabled());
+    });
+    tester.invokeLater(() -> saveButton.doClick(0));
     // Wait for file chooser to be shown
     tester.waitForFrameShowing(new AWTHierarchy(), fileDialogTitle);
     // Check dialog box is displayed
@@ -329,11 +374,18 @@ public class PhotoCreationTest extends ComponentTestFixture {
     assertFalse("Save dialog still showing", saveDialog.isShowing());
     // Wait saving
     File mediaFile = new File(tmpDirectory, mediaBaseName + "." + contentType.toString().toLowerCase());
-    for (int i = 0; i < 100 && !mediaFile.exists(); i++) {
+    for (int i = 0; i < 100 && (mediaFile.length() == 0 || !saveButton.isEnabled()); i++) {
       Thread.sleep(100);
     }
     assertTrue("Media file " + mediaFile + " doesn't exist", mediaFile.exists());
     assertTrue("Media file is empty", mediaFile.length() > 0);
+    if (contentType == ContentManager.ContentType.MOV) {
+      String data = new String(java.nio.file.Files.readAllBytes(mediaFile.toPath()),
+          java.nio.charset.StandardCharsets.ISO_8859_1);
+      assertTrue("Missing QuickTime video data", data.contains("moov") && data.contains("mdat"));
+    } else {
+      assertNotNull("Unreadable photo", javax.imageio.ImageIO.read(mediaFile));
+    }
     mediaFile.delete();
     tmpDirectory.delete();
   }

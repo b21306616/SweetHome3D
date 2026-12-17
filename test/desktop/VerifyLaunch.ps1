@@ -1,10 +1,14 @@
 # Run in an interactive Windows session. No installed profile or project is opened.
 [CmdletBinding()]
-param([string]$Version = '7.6.2')
+param([string]$Version = '7.6.2', [switch]$ForwardOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $profileDir = Join-Path $root ('out\launch-' + [guid]::NewGuid())
 [void](New-Item -ItemType Directory -Path $profileDir)
+# Load only the test preferences provider from a separate directory.
+$provider = (New-Item -ItemType Directory -Path "$profileDir/provider").FullName
+javac -d $provider "$PSScriptRoot/LaunchPreferences.java"
+if ($LASTEXITCODE) { throw 'Could not build the isolated preferences provider' }
 $settings = Join-Path $profileDir 'preferences.xml'
 @"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -30,7 +34,10 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments, [string]$E
     $start.CreateNoWindow = $true
     $start.RedirectStandardError = $true
     $start.Arguments = $Arguments -join ' '
-    $start.EnvironmentVariables['JAVA_TOOL_OPTIONS'] = '-Dcom.eteks.sweethome3d.singleInstance=false ' +
+    $forward = $Launcher.EndsWith('Design.exe') -and $ExpectedTitle.StartsWith('Sans titre')
+    $start.EnvironmentVariables['JAVA_TOOL_OPTIONS'] = '"-Xbootclasspath/a:' + $provider + '" ' +
+        '-Djava.util.prefs.PreferencesFactory=LaunchPreferences ' +
+        '-Dcom.eteks.sweethome3d.singleInstance=' + $forward + ' ' +
         '"-Dcom.eteks.sweethome3d.preferencesFolder=' + $profileDir + '" ' +
         '"-Dcom.eteks.sweethome3d.applicationFolders=' + $profileDir + '"'
     $app = [System.Diagnostics.Process]::Start($start)
@@ -51,7 +58,25 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments, [string]$E
             $editor.Refresh()
             if ($editor.MainWindowTitle -eq $ExpectedTitle) {
                 Write-Output "$Launcher opened $ExpectedTitle without onboarding."
-                return
+                if (!$forward) { return }
+                if (!(Test-Path -LiteralPath "$profileDir/port")) { throw 'Missing isolated activation port' }
+                $name = 'Sample room # 1.sh3d'
+                $sample = Join-Path $profileDir $name
+                Copy-Item -LiteralPath "$root/test/com/eteks/sweethome3d/junit/resources/home1.sh3d" -Destination $sample
+                # Simulate the Explorer command line in a second launcher process.
+                $start.Arguments = '-open "' + $sample + '"'
+                $second = [Diagnostics.Process]::Start($start)
+                try {
+                    $output = $second.StandardError.ReadToEndAsync()
+                    if (!$second.WaitForExit(20000)) {
+                        $second.Kill($true)
+                        throw 'Second EXE did not forward the open request'
+                    }
+                    if ($second.ExitCode -or $output.Result -match 'Exception|Error:|SEVERE:') { throw $output.Result }
+                } finally { $second.Dispose() }
+                $forward = $false
+                $ExpectedTitle = "$name - Arwana 3D Home Design"
+                $deadline = [datetime]::UtcNow.AddSeconds(45)
             }
         } while ([datetime]::UtcNow -lt $deadline)
         throw "Unexpected title from $Launcher - $($editor.MainWindowTitle)"
@@ -61,6 +86,7 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments, [string]$E
             if (!$app.WaitForExit(10000)) {
                 if (!$editor.HasExited) { $editor.Kill() }
                 if (!$app.WaitForExit(3000)) { $app.Kill() }
+                throw "Launcher did not exit after window close: $Launcher"
             }
         }
         $app.Dispose()
@@ -75,6 +101,9 @@ foreach ($title in 'Sans titre - Arwana 3D Home Design', 'Bienvenue - Arwana 3D 
         $xml.Replace('key="showWelcomeOnStartup">false', 'key="showWelcomeOnStartup">true') |
             Set-Content -LiteralPath $settings -Encoding utf8NoBOM
     }
-    Test-ArwanaLauncher (Get-Command java.exe).Source @('-jar',"install\Arwana3DHomeDesign-$Version.jar") $title
+    if (!$ForwardOnly) {
+        Test-ArwanaLauncher (Get-Command java.exe).Source @('-jar',"install\Arwana3DHomeDesign-$Version.jar") $title
+    }
     Test-ArwanaLauncher (Join-Path $root 'install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe') @() $title
+    if ($ForwardOnly) { break }
 }

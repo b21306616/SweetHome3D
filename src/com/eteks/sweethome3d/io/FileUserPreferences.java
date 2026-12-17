@@ -23,7 +23,6 @@ import com.eteks.sweethome3d.tools.URLTools;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.FileInputStream;
@@ -456,8 +455,10 @@ public class FileUserPreferences extends UserPreferences {
               Set<String> languages = getLanguages(pluginLanguageLibraryFile);
               if (!languages.isEmpty()) {
                 supportedLanguages.addAll(languages);
-                URL pluginFurnitureCatalogUrl = pluginLanguageLibraryFile.toURI().toURL();
-                URLClassLoader classLoader = new URLClassLoader(new URL [] {pluginFurnitureCatalogUrl});
+                // Do not lock the installed language file while a bundle is in use on Windows.
+                URL languageUrl = TemporaryURLContent.copyToTemporaryURLContent(
+                    new URLContent(pluginLanguageLibraryFile.toURI().toURL())).getURL();
+                URLClassLoader classLoader = new URLClassLoader(new URL [] {languageUrl});
                 resourceClassLoaders.add(classLoader);
 
                 DefaultLibrary languageLibrary;
@@ -481,9 +482,8 @@ public class FileUserPreferences extends UserPreferences {
     // Give less priority to default class loader
     resourceClassLoaders.addAll(super.getResourceClassLoaders());
     this.resourceClassLoaders = Collections.unmodifiableList(resourceClassLoaders);
-    if (defaultSupportedLanguages.length < supportedLanguages.size()) {
-      setSupportedLanguages(supportedLanguages.toArray(new String [supportedLanguages.size()]));
-    }
+    setSupportedLanguages(defaultSupportedLanguages.length == supportedLanguages.size()
+        ? defaultSupportedLanguages : supportedLanguages.toArray(new String [supportedLanguages.size()]));
   }
 
   /**
@@ -1559,7 +1559,7 @@ public class FileUserPreferences extends UserPreferences {
           || languageLibrariesPluginFolders.length == 0) {
         throw new RecorderException("Can't access to language libraries plugin folder");
       }
-      copyToLibraryFolder(new File(languageLibraryPath), languageLibrariesPluginFolders [0]);
+      OperatingSystem.installLibrary(new File(languageLibraryPath), languageLibrariesPluginFolders [0]);
       updateSupportedLanguages();
     } catch (IOException ex) {
       throw new RecorderException(
@@ -1596,7 +1596,7 @@ public class FileUserPreferences extends UserPreferences {
           || furnitureLibrariesPluginFolders.length == 0) {
         throw new RecorderException("Can't access to furniture libraries plugin folder");
       }
-      copyToLibraryFolder(new File(furnitureLibraryPath), furnitureLibrariesPluginFolders [0]);
+      OperatingSystem.installLibrary(new File(furnitureLibraryPath), furnitureLibrariesPluginFolders [0]);
       updateFurnitureDefaultCatalog(this.catalogsLoader, this.updater);
     } catch (IOException ex) {
       throw new RecorderException(
@@ -1633,43 +1633,11 @@ public class FileUserPreferences extends UserPreferences {
           || texturesLibrariesPluginFolders.length == 0) {
         throw new RecorderException("Can't access to textures libraries plugin folder");
       }
-      copyToLibraryFolder(new File(texturesLibraryPath), texturesLibrariesPluginFolders [0]);
+      OperatingSystem.installLibrary(new File(texturesLibraryPath), texturesLibrariesPluginFolders [0]);
       updateTexturesDefaultCatalog(this.catalogsLoader, this.updater);
     } catch (IOException ex) {
       throw new RecorderException(
           "Can't write " + texturesLibraryPath +  " in textures libraries plugin folder", ex);
-    }
-  }
-
-  /**
-   * Copies a library file to a folder.
-   */
-  private void copyToLibraryFolder(File libraryFile, File folder) throws IOException {
-    String libraryFileName = libraryFile.getName();
-    File destinationFile = new File(folder, libraryFileName);
-    if (destinationFile.exists()) {
-      // Delete file to reinitialize handlers
-      destinationFile.delete();
-    }
-    InputStream tempIn = null;
-    OutputStream tempOut = null;
-    try {
-      tempIn = new BufferedInputStream(new FileInputStream(libraryFile));
-      // Create folder if it doesn't exist
-      folder.mkdirs();
-      tempOut = new FileOutputStream(destinationFile);
-      byte [] buffer = new byte [8192];
-      int size;
-      while ((size = tempIn.read(buffer)) != -1) {
-        tempOut.write(buffer, 0, size);
-      }
-    } finally {
-      if (tempIn != null) {
-        tempIn.close();
-      }
-      if (tempOut != null) {
-        tempOut.close();
-      }
     }
   }
 

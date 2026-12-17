@@ -77,9 +77,6 @@ import java.util.ResourceBundle;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
-import javax.jnlp.BasicService;
-import javax.jnlp.ServiceManager;
-import javax.jnlp.UnavailableServiceException;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -860,29 +857,19 @@ public class SwingTools {
    * if it was done successfully.
    */
   public static boolean showDocumentInBrowser(URL url) {
-    return BrowserSupport.showDocumentInBrowser(url);
-  }
-
-  /**
-   * Separate static class to be able to exclude JNLP library from classpath.
-   */
-  private static class BrowserSupport {
-    public static boolean showDocumentInBrowser(URL url) {
-      try {
-        // Lookup the javax.jnlp.BasicService object
-        BasicService basicService = (BasicService)ServiceManager.lookup("javax.jnlp.BasicService");
-        // Ignore the basic service, if it doesn't support web browser
-        if (basicService.isWebBrowserSupported()) {
-          return basicService.showDocument(url);
+    try {
+      if (java.awt.Desktop.isDesktopSupported()) {
+        java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
+        if (desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
+          desktop.browse(url.toURI());
+          return true;
         }
-      } catch (UnavailableServiceException ex) {
-        // Too bad : service is unavailable
-      } catch (LinkageError ex) {
-        // JNLP classes not available in classpath
-        System.err.println("Can't show document in browser. JNLP classes not available in classpath.");
       }
-      return false;
+    } catch (java.io.IOException | java.net.URISyntaxException | UnsupportedOperationException
+             | IllegalArgumentException | SecurityException ex) {
+      // The caller can offer a fallback if the shell cannot open this URL.
     }
+    return false;
   }
 
   /**

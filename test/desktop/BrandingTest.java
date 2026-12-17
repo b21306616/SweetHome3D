@@ -20,6 +20,28 @@ final class BrandingTest {
   private static final Pattern OBSOLETE = Pattern.compile(
       "sweet\\s+home|sweethome3d\\.com|sweethome3d\\.sourceforge\\.net|full version", Pattern.CASE_INSENSITIVE);
 
+  private static void checkDependencies(String name, java.io.InputStream input) throws IOException {
+    if (name.endsWith(".jar")) {
+      try (var nested = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(input.readAllBytes()))) {
+        for (var entry = nested.getNextEntry(); entry != null; entry = nested.getNextEntry()) {
+          checkDependencies(name + "!/" + entry.getName(), nested);
+        }
+      }
+    } else if (name.endsWith(".class")) {
+      // Constant pool entries can use internal names or reflective class names.
+      String contents = new String(input.readAllBytes(), StandardCharsets.ISO_8859_1).replace('.', '/');
+      require(!contents.contains("javax/jnlp/") && !contents.contains("com/apple/eawt/")
+          && !contents.contains("com/apple/eio/"), "Obsolete Java API in " + name);
+    } else if (name.endsWith(".dll")) {
+      var dll = java.nio.ByteBuffer.wrap(input.readAllBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+      int header = dll.getInt(0x3c);
+      require(dll.getInt(header) == 0x4550 && dll.getShort(header + 4) == (short)0x8664,
+          "Expected Windows x64 DLL " + name);
+    } else {
+      require(!name.matches("(?i).*[.](so([.][0-9]+)*|jnilib|dylib|jnlp)"), "Unexpected resource " + name);
+    }
+  }
+
   static void checkPackage() throws Exception {
     Path path = Path.of(SweetHome3D.class.getProtectionDomain().getCodeSource().getLocation().toURI());
     try (JarFile jar = new JarFile(path.toFile())) {
@@ -33,6 +55,14 @@ final class BrandingTest {
       int pages = 0;
       for (var entry : jar.stream().toList()) {
         String file = entry.getName();
+        require(!file.matches("(?i).*(?:^|/)(?:applet|macosx|linux|i386|i586|x86|jnlp[.]jar|AppleJavaExtensions[.]jar)(?:/.*)?")
+            && !file.endsWith(".jnlp") && !file.endsWith(".so") && !file.endsWith(".dylib")
+            && !file.contains("/MacOSXConfiguration"), "Unexpected platform resource " + file);
+        if (file.endsWith(".dll") || file.endsWith(".jar") || file.endsWith(".class")) {
+          try (var stream = jar.getInputStream(entry)) {
+            checkDependencies(file, stream);
+          }
+        }
         if (file.contains("/help/") && file.endsWith(".html")) {
           try (var in = jar.getInputStream(entry)) {
             String html = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
@@ -45,7 +75,10 @@ final class BrandingTest {
         } else if (file.startsWith("com/") && file.endsWith(".properties")) {
           Properties props = new Properties();
           try (var in = jar.getInputStream(entry)) {
-            props.load(in);
+            byte[] bytes = in.readAllBytes();
+            String source = new String(bytes, StandardCharsets.ISO_8859_1);
+            require(!source.contains("\\x"), "Non-Java character escape in " + file);
+            props.load(new java.io.ByteArrayInputStream(bytes));
           }
           for (String key : props.stringPropertyNames()) {
             // The existing user profile must still be found after an upgrade.
@@ -67,8 +100,15 @@ final class BrandingTest {
       require(!prefs.isCheckUpdatesEnabled(), "Update default");
       for (String lang : prefs.getSupportedLanguages()) {
         prefs.setLanguage(lang);
-        for (String key : new String[]{"welcome","open","create","examples","recent","tour","startup","catalog","plan","drawing"}) {
-          require(!prefs.getLocalizedString(WelcomePane.class,key).isBlank(),lang + " " + key);
+        String suffix = lang.equals("en") ? "" : "_" + lang;
+        Properties translated = new Properties();
+        try (var in = jar.getInputStream(jar.getJarEntry(ROOT + "WelcomePane" + suffix + ".properties"))) {
+          translated.load(in);
+        }
+        for (String key : new String[]{"welcome","open","create","examples","recent","tour","startup","catalog",
+            "plan","drawing","furniture","general","empty","more","back","next","start","skip","drag"}) {
+          String value = prefs.getLocalizedString(WelcomePane.class, key);
+          require(!value.isBlank() && value.equals(translated.getProperty(key)), lang + " " + key);
         }
         require(NAME.equals(prefs.getLocalizedString(SweetHome3D.class, "applicationName")), lang);
         require(prefs.getLocalizedString(HomePane.class, "about.message", "1","2","3","4","5")

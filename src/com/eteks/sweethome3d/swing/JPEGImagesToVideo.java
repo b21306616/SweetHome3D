@@ -148,9 +148,9 @@ public class JPEGImagesToVideo {
       }
 
       // Now, we'll need to create a DataSink.
-      // Caution: do not use file.toURI().toURL() with JMF
-      dataSink = Manager.createDataSink(processor.getDataOutput(), 
-          new MediaLocator(file.toURI().toURL()));
+      // JMF passes the locator remainder directly to File without decoding URL escapes.
+      dataSink = Manager.createDataSink(processor.getDataOutput(),
+          new MediaLocator("file:" + file.getAbsolutePath()));
       dataSink.open();
       dataSink.addDataSinkListener(dataSinkListener);
       this.fileDone = false;

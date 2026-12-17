@@ -1,5 +1,13 @@
 import java.awt.image.BufferedImage;
 import java.net.URL;
+import com.eteks.sweethome3d.model.CatalogLight;
+import com.eteks.sweethome3d.model.LightSource;
+import com.eteks.sweethome3d.model.Transformation;
+import com.eteks.sweethome3d.viewcontroller.AbstractPhotoController;
+import com.eteks.sweethome3d.viewcontroller.PhotoController;
+import com.eteks.sweethome3d.viewcontroller.VideoController;
+import java.util.List;
+import com.eteks.sweethome3d.model.ObjectProperty;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.FutureTask;
@@ -20,6 +28,11 @@ public class DesktopTest {
   public static void main(String[] args) {
     try {
       BrandingTest.checkPackage();
+      checkProperties();
+      com.eteks.sweethome3d.ActivationTest.check();
+      checkNotifications();
+      com.eteks.sweethome3d.swing.MediaOutputTest.check();
+      LibraryTest.check();
       checkHome();
       checkRenderer(false);
       checkRenderer(true);
@@ -29,6 +42,80 @@ public class DesktopTest {
       ex.printStackTrace();
       System.exit(1);
     }
+  }
+
+  private static void checkProperties() {
+    for (int mask = 0; mask < 8; mask++) {
+      boolean show = (mask & 1) != 0;
+      boolean edit = (mask & 2) != 0;
+      boolean export = (mask & 4) != 0;
+      for (var property : List.of(
+          new ObjectProperty("stock", ObjectProperty.Type.STRING, show, edit, export),
+          ObjectProperty.fromDescription("stock:STRING displayable=" + show + " modifiable=" + edit
+              + " exportable=" + export + " displayedName=Stock code"))) {
+        check(property.isDisplayable() == show && property.isModifiable() == edit
+            && property.isExportable() == export, "Property flags " + mask);
+      }
+    }
+    for (String malformed : List.of(" ", ":STRING", " :STRING")) {
+      try {
+        ObjectProperty.fromDescription(malformed);
+        throw new AssertionError("Accepted unnamed property");
+      } catch (IllegalArgumentException expected) {
+        // The application reports malformed custom column settings and continues.
+      }
+    }
+    var home = new Home();
+    var stock = new ObjectProperty("stock");
+    var notes = new ObjectProperty("notes");
+    home.setFurnitureSortedPropertyName("NAME");
+    home.setFurnitureAdditionalProperties(List.of(stock));
+    check("NAME".equals(home.getFurnitureSortedPropertyName()), "Lost standard sort");
+    home.setFurnitureSortedPropertyName("stock");
+    home.setFurnitureVisiblePropertyNames(List.of("NAME", "stock"));
+    home.setFurnitureAdditionalProperties(List.of(stock, notes));
+    check("stock".equals(home.getFurnitureSortedPropertyName()), "Lost custom sort");
+    home.setFurnitureAdditionalProperties(List.of(notes));
+    check(home.getFurnitureSortedPropertyName() == null
+        && home.getFurnitureVisiblePropertyNames().equals(List.of("NAME")), "Removed custom column");
+    System.out.println("Property flags and sort preservation passed.");
+  }
+
+  private static void checkNotifications() {
+    var home = new Home();
+    var events = new java.util.ArrayList<String>();
+    var light = new CatalogLight("lamp", "Lamp", null, null, null, null, 15, 20, 30, 0, true,
+        new LightSource[0], null, null, true, false, false, null, null);
+    check(!light.isDeformable() && !light.isTexturable(), "Light editing restrictions");
+    var piece = new HomePieceOfFurniture(light);
+    piece.addPropertyChangeListener(event -> events.add(event.getPropertyName()));
+    piece.setModelTransformations(new Transformation[] {new Transformation("hinge", new float[3][4])});
+    piece.setModelTransformations(new Transformation[0]);
+    piece.setModelTransformations(new Transformation[0]);
+    check(events.equals(List.of("MODEL_TRANSFORMATIONS", "MODEL_TRANSFORMATIONS")), "Transform events " + events);
+    events.clear();
+    var prefs = new DefaultUserPreferences();
+    var video = new VideoController(home, prefs, null, null);
+    var photo = new PhotoController(home, prefs, null, null, null);
+    java.beans.PropertyChangeListener listener = e -> events.add(e.getPropertyName() + "=" + e.getNewValue());
+    video.addPropertyChangeListener(VideoController.Property.FRAME_RATE, listener);
+    video.addPropertyChangeListener(VideoController.Property.QUALITY, listener);
+    photo.addPropertyChangeListener(AbstractPhotoController.Property.QUALITY, listener);
+    int rate = video.getFrameRate() == 25 ? 30 : 25;
+    video.setFrameRate(rate);
+    check(events.equals(List.of("FRAME_RATE=" + rate)) && home.getEnvironment().getVideoFrameRate() == rate,
+        "Frame-rate event " + events);
+    video.setSpeed(0);
+    video.setFrameRate(0);
+    check(video.getSpeed() > 0 && video.getFrameRate() > 0, "Invalid video timing");
+    video.setQuality(1);
+    photo.setQuality(1);
+    events.clear();
+    video.setQuality(20);
+    video.setQuality(30);
+    photo.setQuality(-2);
+    check(events.equals(List.of("QUALITY=3", "QUALITY=0")), "Clamped quality events " + events);
+    System.out.println("Light flags, model transformations, frame rate and render quality passed.");
   }
 
   private static void checkHome() throws Exception {

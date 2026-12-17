@@ -1620,7 +1620,7 @@ public class Home implements Serializable, Cloneable {
   /**
    * Returns an unmodifiable list of the furniture properties that are visible.
    * @deprecated {@link #getFurnitureVisibleProperties()} and {@link #setFurnitureVisibleProperties(List<HomePieceOfFurniture.SortableProperty>)}
-   *     should be replaced by calls to {@link #getFurnitureVisiblePropertyNames()} and {@link #setFurnitureSortedPropertyName(List<String>)}
+   *     should be replaced by calls to {@link #getFurnitureVisiblePropertyNames()} and {@link #setFurnitureVisiblePropertyNames(List)}
    *     to allow displaying additional properties.
    */
   @Deprecated
@@ -1637,7 +1637,7 @@ public class Home implements Serializable, Cloneable {
    * then fires a <code>PropertyChangeEvent</code>.
    * @param furnitureVisibleProperties  the properties to display
    * @deprecated {@link #getFurnitureVisibleProperties()} and {@link #setFurnitureVisibleProperties(List<HomePieceOfFurniture.SortableProperty>)}
-   *     should be replaced by calls to {@link #getFurnitureVisiblePropertyNames()} and {@link #setFurnitureSortedPropertyName(List<String>)}
+   *     should be replaced by calls to {@link #getFurnitureVisiblePropertyNames()} and {@link #setFurnitureVisiblePropertyNames(List)}
    *     to allow displaying additional properties.
    */
   @Deprecated
@@ -1687,8 +1687,9 @@ public class Home implements Serializable, Cloneable {
         }
       }
       setFurnitureVisiblePropertyNames(furnitureVisiblePropertyNames);
-      // Reset sorted property if not in additional properties
+      // Built-in columns remain sortable independently of the custom columns.
       if (getFurnitureSortedPropertyName() != null
+          && this.furnitureSortedProperty == null
           && !furnitureAdditionalProperties.contains(new ObjectProperty(getFurnitureSortedPropertyName()))) {
         setFurnitureSortedPropertyName(null);
       }
@@ -1959,7 +1960,7 @@ public class Home implements Serializable, Cloneable {
 
   /**
    * Sets the version of this home.
-   * @return version  the new version
+   * @param version the new version
    * @since 5.2
    */
   public void setVersion(long version) {

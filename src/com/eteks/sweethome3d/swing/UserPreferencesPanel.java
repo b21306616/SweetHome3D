@@ -1011,7 +1011,7 @@ public class UserPreferencesPanel extends JPanel implements DialogView {
     welcome.setText(prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"startup"));
     welcome.setSelected(prefs.isShowWelcomeOnStartup());
     pages[0].add(welcome,new GridBagConstraints(0,21,3,1,1,0,GridBagConstraints.LINE_START,
-        GridBagConstraints.NONE,new Insets(12,0,0,0),0,0));
+        GridBagConstraints.HORIZONTAL,new Insets(12,0,0,0),0,0));
     for (int i=0;i<pages.length;i++) {
       if (pages[i].getComponentCount() == 0) continue;
       JPanel page = new JPanel(new java.awt.BorderLayout());

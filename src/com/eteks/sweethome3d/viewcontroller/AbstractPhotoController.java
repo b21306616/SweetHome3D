@@ -232,9 +232,10 @@ public abstract class AbstractPhotoController implements Controller {
    * Sets the rendering quality of the photo.
    */
   public void setQuality(int quality) {
+    quality = Math.clamp(quality, 0, getQualityLevelCount() - 1);
     if (this.quality != quality) {
       int oldQuality = this.quality;
-      this.quality = Math.min(quality, getQualityLevelCount() - 1);
+      this.quality = quality;
       this.propertyChangeSupport.firePropertyChange(Property.QUALITY.name(), oldQuality, quality);
       this.home.getEnvironment().setPhotoQuality(this.quality);
     }

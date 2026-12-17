@@ -98,7 +98,7 @@ public class HomeCameraTest extends ComponentTestFixture {
     JComponentTester tester = new JComponentTester();
     tester.waitForIdle();
     // Transfer focus to plan view 
-    planComponent.requestFocusInWindow();
+    tester.invokeAndWait(planComponent::requestFocusInWindow);
     tester.waitForIdle();
     
     // Check plan view has focus
@@ -174,9 +174,11 @@ public class HomeCameraTest extends ComponentTestFixture {
     assertCoordinatesAndAnglesEqualCameraLocationAndAngles(50, 50, 170, 
         7 * (float)Math.PI / 4, (float)Math.PI / 16, home.getCamera());
     // Change camera location and angles
-    observerCamera.setX(100);
-    observerCamera.setY(100);
-    observerCamera.setYaw(3 * (float)Math.PI / 4);
+    tester.invokeAndWait(() -> {
+      observerCamera.setX(100);
+      observerCamera.setY(100);
+      observerCamera.setYaw(3 * (float)Math.PI / 4);
+    });
     assertCoordinatesAndAnglesEqualCameraLocationAndAngles(100, 100, 170, 
         3 * (float)Math.PI / 4, (float)Math.PI / 16, home.getCamera());
     // Check observer camera is selected
@@ -297,10 +299,12 @@ public class HomeCameraTest extends ComponentTestFixture {
         wallsTransparencySlider.getValue());
     
     // 12. Change dialog box values
-    groundColorButton.setColor(0xFFFFFF);
-    skyColorButton.setColor(0x000000);
-    brightnessSlider.setValue(128);
-    wallsTransparencySlider.setValue(128);
+    tester.invokeAndWait(() -> {
+      groundColorButton.setColor(0xFFFFFF);
+      skyColorButton.setColor(0x000000);
+      brightnessSlider.setValue(128);
+      wallsTransparencySlider.setValue(128);
+    });
     // Click on Ok in dialog box
     doClickOnOkInDialog(attributesDialog, tester);
     // Check home attributes are modified accordingly
@@ -353,7 +357,7 @@ public class HomeCameraTest extends ComponentTestFixture {
     
     JList availableTexturesList = (JList)new BasicFinder().find(textureDialog, 
         new ClassMatcher(JList.class, true));
-    availableTexturesList.setSelectedIndex(0);
+    tester.invokeAndWait(() -> availableTexturesList.setSelectedIndex(0));
     CatalogTexture firstTexture = preferences.getTexturesCatalog().getCategories().get(0).getTexture(0);
     assertEquals("Wrong first texture in list", firstTexture, 
         availableTexturesList.getSelectedValue());
@@ -393,8 +397,10 @@ public class HomeCameraTest extends ComponentTestFixture {
         fieldOfViewSpinner.getValue());
     assertEquals("Wrong elevation", (float)Math.round(observerCamera.getZ() * 100) / 100, 
         elevationSpinner.getValue());
-    fieldOfViewSpinner.setValue(90);
-    elevationSpinner.setValue(300f);
+    tester.invokeAndWait(() -> {
+      fieldOfViewSpinner.setValue(90);
+      elevationSpinner.setValue(300f);
+    });
 
     // Click on OK in observer camera dialog box
     doClickOnOkInDialog(observerCameraDialog, tester);

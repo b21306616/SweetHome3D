@@ -78,6 +78,61 @@ public class ScreenReview {
     throw new AssertionError("Unexpected step " + name);
   }
 
+  static void checkVideoPresets() {
+    var video = new VideoController(home, prefs, new SwingViewFactory(), new FileContentManager(prefs));
+    var panel = (VideoPanel)video.getView();
+    try {
+      var field = VideoPanel.class.getDeclaredField("videoFormatComboBox");
+      field.setAccessible(true);
+      var formats = (JComboBox<?>)field.get(panel);
+      int quality = video.getQuality();
+      for (int i = formats.getItemCount() - 1; i >= 0; i--) {
+        formats.setSelectedIndex(i);
+        var preset = (javax.media.format.VideoFormat)formats.getItemAt(i);
+        if (formats.getSelectedIndex() != i || video.getFrameRate() != preset.getFrameRate()
+            || video.getWidth() != preset.getSize().width || video.getHeight() != preset.getSize().height
+            || video.getQuality() != quality) throw new AssertionError("Invalid video format " + preset);
+      }
+      var start = home.getCamera().clone();
+      var end = start.clone();
+      end.setX(start.getX() + 0.125f);
+      video.setCameraPath(List.of(start, end));
+      var method = VideoPanel.class.getDeclaredMethod("getVideoFramesPath", float.class, int.class);
+      method.setAccessible(true);
+      var frames = (Camera[])method.invoke(panel, 1f, 25);
+      if (frames.length != 2 || frames[1].getX() != end.getX()) throw new AssertionError("Lost final camera");
+      System.out.println("Video presets passed: " + formats.getItemCount());
+    } catch (ReflectiveOperationException ex) {
+      throw new AssertionError(ex);
+    }
+  }
+
+  static void checkOverflow() {
+    var bar = WelcomeTest.find(frame, JToolBar.class, null);
+    var more = (JButton)bar.getComponent(bar.getComponentCount() - 1);
+    if (more.getWidth() <= 0) throw new AssertionError("Missing overflow button");
+    more.doClick(0);
+    var menus = MenuSelectionManager.defaultManager();
+    try {
+      for (var element : menus.getSelectedPath()) {
+        if (element instanceof JPopupMenu menu) {
+          int index = 0;
+          for (Component component : bar.getComponents()) {
+            if (component instanceof AbstractButton button && button != more && button.getWidth() == 0) {
+              var item = (JMenuItem)menu.getComponent(index++);
+              if (item.getText() == null || item.getText().isBlank() || item.isEnabled() != button.isEnabled()
+                  || item.isSelected() != button.isSelected()) throw new AssertionError("Invalid overflow entry");
+            }
+          }
+          if (index > 0 && index == menu.getComponentCount()) return;
+        }
+      }
+      throw new AssertionError("Incomplete toolbar overflow");
+    } finally {
+      menus.clearSelectedPath();
+    }
+  }
+
   static void exerciseEditing() {
     var plan = ctrl.getPlanController();
     int walls = home.getWalls().size();
@@ -109,6 +164,105 @@ public class ScreenReview {
     ctrl.redo();
     if (home.getFurniture().size()!=count+1) throw new AssertionError("Redo drop");
     System.out.println("Wall drawing, furniture drop, move, undo and redo passed.");
+  }
+
+  static void exerciseSession() throws Exception {
+    SwingUtilities.invokeAndWait(() -> frame.setExtendedState(JFrame.MAXIMIZED_BOTH));
+    Thread.sleep(1000);
+    if ((frame.getExtendedState() & JFrame.MAXIMIZED_BOTH) != JFrame.MAXIMIZED_BOTH)
+      throw new AssertionError("Maximize failed");
+    shot(frame, "maximized");
+    SwingUtilities.invokeAndWait(() -> frame.setExtendedState(JFrame.NORMAL));
+    Thread.sleep(1000);
+    if (frame.getExtendedState() != JFrame.NORMAL) throw new AssertionError("Restore failed");
+    shot(frame, "restored");
+    int initial = home.getFurniture().size();
+    var catalog = prefs.getFurnitureCatalog().getCategories().getFirst().getFurniture().getFirst();
+    var plan = ctrl.getPlanController();
+    var furniture = ctrl.getFurnitureController();
+    for (int cycle = 0; cycle < 100; cycle++) {
+      SwingUtilities.invokeAndWait(() -> {
+        var a = new HomePieceOfFurniture(catalog);
+        var b = new HomePieceOfFurniture(catalog);
+        b.move(150, 0);
+        ctrl.drop(List.of(a, b), plan.getView(), -300, -300);
+        home.setSelectedItems(List.of(a, b));
+        furniture.groupSelectedFurniture();
+        if (home.getFurniture().size() != initial + 1
+            || !(home.getSelectedItems().getFirst() instanceof HomeFurnitureGroup group)
+            || group.getFurniture().size() != 2) throw new AssertionError("Grouping");
+        float x = group.getX();
+        plan.moveSelection(15, 0);
+        ctrl.undo();
+        if (group.getX() != x) throw new AssertionError("Undo group movement");
+        ctrl.redo();
+        if (group.getX() != x + 15) throw new AssertionError("Redo group movement");
+        furniture.ungroupSelectedFurniture();
+        if (home.getFurniture().size() != initial + 2 || !home.getFurniture().containsAll(List.of(a, b)))
+          throw new AssertionError("Ungrouping");
+        ctrl.undo(); // ungroup
+        ctrl.undo(); // movement
+        ctrl.undo(); // group
+        ctrl.undo(); // drop
+        if (home.getFurniture().size() != initial || home.getFurniture().contains(a) || home.getFurniture().contains(b))
+          throw new AssertionError("Undo drop");
+      });
+    }
+    System.out.println("Maximize, restore and 100 furniture editing cycles passed.");
+  }
+
+  static void checkBatchPhotos() throws Exception {
+    var folder = java.nio.file.Files.createTempDirectory(dir.toPath(), "photos # ");
+    var output = new FileContentManager(prefs) {
+      @Override public String showSaveDialog(View parent, String title, ContentType type, String name) {
+        if (type != ContentType.PHOTOS_DIRECTORY) throw new AssertionError(type);
+        return folder.toString();
+      }
+    };
+    var sample = new Home();
+    sample.setName("Room.sh3d");
+    var first = sample.getCamera().clone();
+    var second = sample.getCamera().clone();
+    first.setName("A/B");
+    second.setName("A:B");
+    sample.setStoredCameras(List.of(first, second));
+    var photos = new PhotosController(sample, prefs, ctrl.getHomeController3D().getView(),
+        new SwingViewFactory(), output);
+    photos.setQuality(0);
+    photos.setAspectRatio(AspectRatio.SQUARE_RATIO);
+    photos.setWidth(160);
+    SwingUtilities.invokeAndWait(() -> photos.displayView(pane));
+    var panel = (PhotosPanel)photos.getView();
+    var buttonField = PhotosPanel.class.getDeclaredField("startStopButton");
+    buttonField.setAccessible(true);
+    var button = (JButton)buttonField.get(panel);
+    var start = button.getAction();
+    for (boolean stop : new boolean[] {true, false}) {
+      var ready = new java.util.concurrent.CountDownLatch(1);
+      java.beans.PropertyChangeListener completed = event -> {
+        if (event.getNewValue() == start) ready.countDown();
+      };
+      SwingUtilities.invokeAndWait(() -> {
+        button.addPropertyChangeListener("action", completed);
+        button.doClick(0);
+        if (button.getAction() == start) throw new AssertionError("Batch did not start");
+        if (stop) button.doClick(0);
+      });
+      if (!ready.await(40,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Batch hung");
+      SwingUtilities.invokeAndWait(() -> {
+        button.removePropertyChangeListener("action", completed);
+        if (!button.isEnabled()) throw new AssertionError("Cannot restart batch");
+      });
+      try (var files = java.nio.file.Files.list(folder)) {
+        if (files.count() != (stop ? 0 : 2)) throw new AssertionError("Incorrect batch output count");
+      }
+    }
+    for (String name : List.of("Room - A-B.png","Room - A-B (2).png")) {
+      var photo = ImageIO.read(folder.resolve(name).toFile());
+      if (photo.getWidth() != 160 || photo.getHeight() != 160) throw new AssertionError(name);
+    }
+    SwingUtilities.invokeAndWait(() -> SwingUtilities.getWindowAncestor(panel).dispose());
+    System.out.println("Batch photo cancellation, restart and distinct outputs passed.");
   }
 
   static void exerciseFiles() throws Exception {
@@ -145,7 +299,45 @@ public class ScreenReview {
     System.out.println("Imports, dialogs and PDF, OBJ and SVG exports passed.");
   }
 
+  // Let AWT remove canvases before the JVM releases its native graphics contexts.
+  static void finish() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      for (Window window : Window.getWindows()) {
+        if (window.isDisplayable()) window.dispose();
+      }
+    });
+    var idle = new java.util.concurrent.CountDownLatch(1);
+    SwingUtilities.invokeAndWait(() -> {
+      com.eteks.sweethome3d.j3d.ModelManager.getInstance().clear();
+      PlanComponent.releaseFurnitureIconRenderer(idle::countDown);
+    });
+    if (!idle.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("3D shutdown hung");
+    System.exit(0);
+  }
+
+  static void watchForFailures() {
+    Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+      System.err.println("Uncaught exception on " + thread.getName());
+      error.printStackTrace();
+      System.exit(1);
+    });
+    Thread.ofPlatform().daemon().name("UI watchdog").start(() -> {
+      try {
+        Thread.sleep(180000);
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+          System.err.println(thread);
+          for (var element : stack) System.err.println("  at " + element);
+        });
+        System.err.println("UI scenario timed out");
+        Runtime.getRuntime().halt(2);
+      } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+      }
+    });
+  }
+
   public static void main(String[] args) throws Exception {
+    watchForFailures();
     try {
       Locale.setDefault(Locale.ENGLISH);
       dir = new File(args[0]);
@@ -180,13 +372,43 @@ public class ScreenReview {
       shot(frame,"editor");
       shot((Component)plan.getView(),"plan");
       shot((Component)ctrl.getFurnitureCatalogController().getView(),"catalog");
+      if (args[1].equals("batch")) {
+        checkBatchPhotos();
+        finish();
+      }
+      if (args[1].equals("session")) {
+        exerciseSession();
+        Thread.sleep(1000);
+        finish();
+      }
       if (args[1].equals("files")) {
         exerciseFiles();
         SwingUtilities.invokeAndWait(ScreenReview::exerciseEditing);
         Thread.sleep(1000);
-        System.exit(0);
+        finish();
       }
       if (args[1].equals("capture")) {
+        var manager = com.eteks.sweethome3d.j3d.Component3DManager.getInstance();
+        var oldObserver = manager.getRenderingErrorObserver();
+        try {
+          var calls = new java.util.concurrent.atomic.AtomicInteger();
+          manager.setRenderingErrorObserver((code, message) -> calls.incrementAndGet());
+          var field = manager.getClass().getDeclaredField("renderingErrorListener");
+          field.setAccessible(true);
+          var listener = (javax.media.j3d.RenderingErrorListener)field.get(manager);
+          var error = new javax.media.j3d.RenderingError(javax.media.j3d.RenderingError.OFF_SCREEN_BUFFER_ERROR, "test");
+          var thumbnail = manager.getOffScreenCanvas3D(16,16);
+          error.setCanvas3D(thumbnail);
+          listener.errorOccurred(error);
+          thumbnail.setOffScreenBuffer(null);
+          if (calls.get() != 0) throw new AssertionError("Thumbnail error closed the editor");
+          listener.errorOccurred(new javax.media.j3d.RenderingError(javax.media.j3d.RenderingError.GRAPHICS_CONFIG_ERROR, "test"));
+          if (calls.get() != 1) throw new AssertionError("Lost graphics error");
+          manager.setRenderingErrorObserver(null);
+          if (field.get(manager) != null) throw new AssertionError("Stale 3D error listener");
+        } finally {
+          manager.setRenderingErrorObserver(oldObserver);
+        }
         SwingUtilities.invokeAndWait(() -> {
           plan.setScale(.46f);
           frame.setAlwaysOnTop(true);
@@ -211,9 +433,11 @@ public class ScreenReview {
         });
         Thread.sleep(700);
         shot(frame,"compact");
+        SwingUtilities.invokeAndWait(ScreenReview::checkOverflow);
         SwingUtilities.invokeAndWait(() -> prefs.setFurnitureCatalogViewedInTree(false));
+        SwingUtilities.invokeAndWait(ScreenReview::checkVideoPresets);
         System.out.println("3D detach/attach and catalog switching passed");
-        System.exit(0);
+        finish();
       }
       if (args[1].equals("details")) {
         SwingUtilities.invokeLater(() -> select(home.getFurniture().getFirst(),ctrl.getFurnitureController()::modifySelectedFurniture));
@@ -235,14 +459,31 @@ public class ScreenReview {
           SwingUtilities.invokeAndWait(child::dispose);
           Thread.sleep(300);
         }
-        System.exit(0);
+        finish();
       }
-      if (args[1].equals("locales")) {
+      if (args[1].equals("locales") || args[1].equals("toolbar")) {
+        JToolTip tip = new JToolTip();
+        SwingUtilities.invokeAndWait(() -> {
+          prefs.setLanguage("fr");
+          var bar = WelcomeTest.find(frame, JToolBar.class, null);
+          var more = (JButton)bar.getComponent(bar.getComponentCount() - 1);
+          tip.setComponent(more);
+          tip.setTipText(more.getToolTipText());
+          tip.setSize(tip.getPreferredSize());
+        });
+        shot(tip, "toolbar-fr");
+        if (!"Autres outils".equals(tip.getTipText())
+            || !tip.getTipText().equals(tip.getComponent().getAccessibleContext().getAccessibleName())) {
+          throw new AssertionError("Stale French toolbar tooltip " + tip.getTipText());
+        }
+        if (args[1].equals("toolbar")) {
+          finish();
+        }
         for (String language : prefs.getSupportedLanguages()) {
           SwingUtilities.invokeAndWait(() -> prefs.setLanguage(language));
           check(language,ctrl::editPreferences);
         }
-        System.exit(0);
+        finish();
       }
       check("editingPreferences",ctrl::editPreferences);
       check("editingFurniture",()->select(home.getFurniture().getFirst(),ctrl.getFurnitureController()::modifySelectedFurniture));
@@ -267,7 +508,7 @@ public class ScreenReview {
       check("editingLevels",()->{plan.addLevel();plan.modifySelectedLevel();});
       check("open",pane::showOpenDialog);
       check("help",ctrl::help);
-      System.exit(0);
+      finish();
     } catch (Throwable error) {
       error.printStackTrace();
       System.exit(1);

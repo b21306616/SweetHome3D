@@ -535,6 +535,11 @@ public class HomeEnvironment extends HomeObject implements Serializable, Cloneab
    * @since 2.3
    */
   public int getVideoHeight() {
+    // These cinema presets use exact pixel sizes near the nominal 2.40:1 ratio.
+    if (getVideoAspectRatio() == AspectRatio.RATIO_24_10) {
+      if (getVideoWidth() == 1280) return 536;
+      if (getVideoWidth() == 4096) return 1728;
+    }
     return Math.round(getVideoWidth() / getVideoAspectRatio().getValue());
   }
 

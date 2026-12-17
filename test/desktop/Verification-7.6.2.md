@@ -1,5 +1,7 @@
 # Arwana 3D Home Design 7.6.2 verification
 
+Historical results before the [Windows-only audit](WindowsAudit.md).
+
 Windows x64, 14 December 2026. The build used Java 25, Apache Ant and WiX.
 
 | Check | Observed result |
@@ -13,9 +15,8 @@ Windows x64, 14 December 2026. The build used Java 25, Apache Ant and WiX.
 | Import and export | The local OBJ and PNG tests increased furniture and texture catalog counts by one each. The Studio demo exported to SVG and OBJ. The OBJ header and a test PDF creator field used the new name. |
 | Rendering | Both Sunflow and YafaRay passed repeated rendering, cancellation and disposal checks. |
 | Installer | `VerifyInstaller.ps1` checked the staged MSI product, manufacturer, version, upgrade ID, installation folder, Start menu shortcut, icon, command and six Open with registrations. |
-| Legacy packaging | Static checks covered two macOS bundles, four Linux launchers, seven Launch4j configurations, both Inno Setup scripts, the web descriptors and the two embedded JNLP copies. |
 
 ## Remaining validation
 
-No disposable Windows VM was available to install, upgrade and uninstall the application. The lifecycle procedure in the [development guide](../../README.md) still needs a VM. No changes were made to the host installation. The historical platform templates were not built or launched on their native systems.
+No disposable Windows VM was available to install, upgrade and uninstall the application. The lifecycle procedure in the [development guide](../../README.md) still needs a VM. No changes were made to the host installation.
 

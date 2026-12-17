@@ -59,12 +59,7 @@ import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.FileImageOutputStream;
 import javax.swing.ActionMap;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
@@ -141,7 +136,8 @@ public class PhotoPanel extends JPanel implements DialogView {
   private String                   dialogTitle;
   private JPanel                   photoPanel;
   private CardLayout               photoCardLayout;
-  private ExecutorService          photoCreationExecutor;
+  private boolean                  photoRunning;
+  private volatile boolean         photoCancelled;
   private long                     photoCreationStartTime;
   private JButton                  createButton;
   private JButton                  saveButton;
@@ -456,8 +452,13 @@ public class PhotoPanel extends JPanel implements DialogView {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
                                                       boolean cellHasFocus) {
-          String photoRenderer = AbstractPhotoRenderer.createInstance((String)value, home, object3dFactory, AbstractPhotoRenderer.Quality.LOW).getName();
-          return super.getListCellRendererComponent(list, photoRenderer, index, isSelected, cellHasFocus);
+          AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
+              (String)value, home, object3dFactory, AbstractPhotoRenderer.Quality.LOW);
+          try {
+            return super.getListCellRendererComponent(list, renderer.getName(), index, isSelected, cellHasFocus);
+          } finally {
+            renderer.dispose();
+          }
         }
       });
     this.rendererComboBox.setSelectedItem(controller.getRenderer());
@@ -794,30 +795,23 @@ public class PhotoPanel extends JPanel implements DialogView {
     this.createButton.setAction(getActionMap().get(ActionType.STOP_PHOTO_CREATION));
     this.photoCardLayout.show(this.photoPanel, WAIT_CARD);
 
-    // Compute photo in an other executor thread
     // Use a clone of home because the user can modify home during photo computation
     final Home home = this.home.clone();
     List<Selectable> emptySelection = Collections.emptyList();
     home.setSelectedItems(emptySelection);
-    this.photoCreationExecutor = Executors.newSingleThreadExecutor();
-    this.photoCreationExecutor.execute(new Runnable() {
-        public void run() {
-          computePhoto(home);
-        }
-      });
+    this.photoCreationStartTime = System.currentTimeMillis();
+    this.photoCancelled = false;
+    this.photoRunning = true;
+    Thread.ofPlatform().name("Render photo").start(() -> computePhoto(home));
   }
 
-  /**
-   * Computes the photo of the given home.
-   * Caution : this method must be thread safe because it's called from an executor.
-   */
   private void computePhoto(Home home) {
-    this.photoCreationStartTime = System.currentTimeMillis();
     BufferedImage image = null;
     int quality = this.controller.getQuality();
     int imageWidth = this.controller.getWidth();
     int imageHeight = this.controller.getHeight();
     try {
+      if (this.photoCancelled) return;
       if (quality >= 2) {
         AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
             this.controller.getRenderer(), home, this.object3dFactory,
@@ -836,11 +830,12 @@ public class PhotoPanel extends JPanel implements DialogView {
           } else {
             bestImageHeight = imageHeight;
           }
-          if (photoCreationExecutor != null) {
+          if (!this.photoCancelled) {
             image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-            this.photoComponent.setImage(image);
-            EventQueue.invokeLater(new Runnable() {
-              public void run() {
+            BufferedImage preview = image;
+            EventQueue.invokeLater(() -> {
+              if (!photoCancelled && isDisplayable()) {
+                photoComponent.setImage(preview);
                 photoCardLayout.show(photoPanel, PHOTO_CARD);
               }
             });
@@ -860,27 +855,22 @@ public class PhotoPanel extends JPanel implements DialogView {
             null);
         image = homeComponent3D.getOffScreenImage(imageWidth, imageHeight);
       }
-    } catch (OutOfMemoryError ex) {
-      image = getErrorImage();
-      throw ex;
-    } catch (IllegalStateException ex) {
-      image = getErrorImage();
-      throw ex;
-    } catch (IOException ex) {
-      image = getErrorImage();
+    } catch (OutOfMemoryError | IllegalStateException | IOException ex) {
+      image = null;
+      if (!this.photoCancelled) ex.printStackTrace();
     } finally {
-      final BufferedImage photoImage = this.photoCreationExecutor != null
-          ? image
-          : null;
+      final BufferedImage photoImage = image;
       EventQueue.invokeLater(new Runnable() {
           public void run() {
-            getActionMap().get(ActionType.SAVE_PHOTO).setEnabled(photoImage != null);
-            if (photoImage != null) {
+            boolean completed = !photoCancelled && isDisplayable() && photoImage != null;
+            getActionMap().get(ActionType.SAVE_PHOTO).setEnabled(completed);
+            if (completed && getRootPane() != null) {
               getRootPane().setDefaultButton(saveButton);
             }
             createButton.setAction(getActionMap().get(ActionType.START_PHOTO_CREATION));
             createButton.setEnabled(true);
-            photoComponent.setImage(photoImage);
+            photoComponent.setImage(completed ? photoImage
+                : !photoCancelled && isDisplayable() ? getErrorImage() : null);
             sizeAndQualityPanel.setEnabled(true);
             updateRatioComponents();
             dateSpinner.setEnabled(true);
@@ -889,7 +879,7 @@ public class PhotoPanel extends JPanel implements DialogView {
             rendererComboBox.setEnabled(true);
             ceilingLightEnabledCheckBox.setEnabled(true);
             photoCardLayout.show(photoPanel, PHOTO_CARD);
-            photoCreationExecutor = null;
+            photoRunning = false;
           }
         });
     }
@@ -912,7 +902,7 @@ public class PhotoPanel extends JPanel implements DialogView {
    * Stops photo creation.
    */
   private void stopPhotoCreation(boolean confirmStop) {
-    if (this.photoCreationExecutor != null
+    if (this.photoRunning
         // Confirm the stop if a rendering has been running for more than 30 s
         && (!confirmStop
             || System.currentTimeMillis() - this.photoCreationStartTime < MINIMUM_DELAY_BEFORE_DISCARDING_WITHOUT_WARNING
@@ -920,10 +910,9 @@ public class PhotoPanel extends JPanel implements DialogView {
                   this.preferences.getLocalizedString(PhotoPanel.class, "confirmStopCreation.message"),
                   this.preferences.getLocalizedString(PhotoPanel.class, "confirmStopCreation.title"),
                   JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION)) {
-      if (this.photoCreationExecutor != null) { // Check a second time in case rendering stopped meanwhile
-        // Will interrupt executor thread
-        this.photoCreationExecutor.shutdownNow();
-        this.photoCreationExecutor = null;
+      if (this.photoRunning) { // Check a second time in case rendering stopped meanwhile
+        this.photoCancelled = true;
+        // Let Java 3D finish an offscreen draw. Interrupting it can invalidate the shared context.
         AbstractPhotoRenderer renderer = this.photoRenderer;
         if (renderer != null) {
           renderer.stop();
@@ -944,13 +933,7 @@ public class PhotoPanel extends JPanel implements DialogView {
         ContentManager.ContentType.PNG, this.home.getName());
     if (pngFile != null) {
       try {
-        // Avoid ImageIO.write(RenderedImage, String, File) which may throw NullPointerException if file can't be written
-        FileImageOutputStream output = new FileImageOutputStream(new File(pngFile));
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("PNG").next();
-        writer.setOutput(output);
-        writer.write(this.photoComponent.getImage());
-        writer.dispose();
-        output.close();
+        MediaOutput.savePhoto(this.photoComponent.getImage(), new File(pngFile).toPath(), "PNG", null);
       } catch (IOException ex) {
         String messageFormat = this.preferences.getLocalizedString(PhotoPanel.class, "savePhotoError.message");
         SwingTools.showMessageDialog(this, String.format(messageFormat, ex.getMessage()),

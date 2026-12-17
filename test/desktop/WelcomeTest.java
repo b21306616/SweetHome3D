@@ -131,6 +131,8 @@ public class WelcomeTest {
         if ("welcome".equals(w.getName()) && w.isShowing()) throw new AssertionError("Unexpected welcome");
       }
       if ("direct".equals(scenario)) checkEditorCommands(editor);
+      // Allow the first frame and queued furniture thumbnails to finish.
+      Thread.sleep(2500);
     } else {
       var welcome=waitFor("Welcome");
       if ("example".equals(scenario)) {
@@ -161,7 +163,32 @@ public class WelcomeTest {
     System.out.println(scenario + " passed");
   }
 
+  private static void checkLanguages() throws Exception {
+    com.eteks.sweethome3d.swing.StudioTheme.install();
+    var matrix = new com.eteks.sweethome3d.WelcomeMatrix();
+    for (String lang : matrix.languages()) {
+      var window = new java.util.concurrent.atomic.AtomicReference<JFrame>();
+      SwingUtilities.invokeAndWait(() -> window.set(matrix.open(lang)));
+      JFrame frame = window.get();
+      try {
+        Thread.sleep(280);
+        ScreenReview.shot(frame, lang);
+        SwingUtilities.invokeAndWait(() -> {
+          matrix.check();
+          frame.setSize(frame.getMinimumSize());
+        });
+        Thread.sleep(200);
+        ScreenReview.shot(frame, lang + "-compact");
+        SwingUtilities.invokeAndWait(matrix::check);
+      } finally {
+        SwingUtilities.invokeAndWait(frame::dispose);
+      }
+    }
+    System.out.println("Welcome passed for " + matrix.languages().length + " languages.");
+  }
+
   public static void main(String[] args) throws Exception {
+    ScreenReview.watchForFailures();
     try {
       Locale.setDefault(Locale.ENGLISH);
       File folder = Files.createTempDirectory(new File("out").toPath(),"welcome-").toFile();
@@ -171,9 +198,13 @@ public class WelcomeTest {
       System.setProperty(prefix+"singleInstance","false");
       System.setProperty(prefix+"preferencesFolder",folder.getAbsolutePath());
       System.setProperty(prefix+"applicationFolders",folder.getAbsolutePath());
+      if (args.length > 1 && "welcomeLanguages".equals(args[1])) {
+        checkLanguages();
+        System.exit(0);
+      }
       if (args.length > 1 && !"tour".equals(args[1])) {
         testRoute(folder,args[1]);
-        System.exit(0);
+        ScreenReview.finish();
       }
       SweetHome3D.main(new String[0]);
       var tour=waitFor("View tutorial");
@@ -185,6 +216,12 @@ public class WelcomeTest {
       }
       var welcome=waitFor("Welcome");
       ScreenReview.shot(welcome,"welcome");
+      SwingUtilities.invokeAndWait(() -> {
+        var example = find(welcome, JButton.class, "Studio");
+        if (example == null || example.getVisibleRect().height < example.getHeight()) {
+          throw new AssertionError("First example is clipped at " + welcome.getSize());
+        }
+      });
       click(welcome,"View tutorial");
       click(waitFor("View tutorial"),"Skip");
       click(welcome,"Show Welcome on startup");
@@ -201,7 +238,7 @@ public class WelcomeTest {
       Thread.sleep(500);
       if (!editor.isShowing()) throw new AssertionError("Lost editor");
       System.out.println("Tutorial, welcome, replay, preference, new project and menu passed.");
-      System.exit(0);
+      ScreenReview.finish();
     } catch (Throwable error) {
       error.printStackTrace();
       System.exit(1);

@@ -49,7 +49,6 @@ import com.eteks.sweethome3d.model.Wall;
 import com.eteks.sweethome3d.swing.HomePane;
 import com.eteks.sweethome3d.swing.PlanComponent;
 import com.eteks.sweethome3d.swing.SwingViewFactory;
-import com.eteks.sweethome3d.tools.OperatingSystem;
 import com.eteks.sweethome3d.viewcontroller.HomeController;
 import com.eteks.sweethome3d.viewcontroller.PlanController;
 import com.eteks.sweethome3d.viewcontroller.PlanView;
@@ -398,7 +397,7 @@ public class PlanComponentWithFurnitureTest extends ComponentTestFixture {
     pieceX = selectedPiece.getX();
     pieceY = selectedPiece.getY();
     // Start items duplication
-    tester.actionKeyPress(OperatingSystem.isMacOSX() ? KeyEvent.VK_ALT : KeyEvent.VK_CONTROL);
+    tester.actionKeyPress(KeyEvent.VK_CONTROL);
     tester.actionMousePress(planComponent, new ComponentLocation(new Point(50, 170)));
     tester.actionMouseMove(planComponent, new ComponentLocation(new Point(51, 170)));
     // Check selection changed
@@ -417,22 +416,27 @@ public class PlanComponentWithFurnitureTest extends ComponentTestFixture {
         pieceY + 30 / planComponent.getScale(), selectedPiece.getAngle(), movedPiece);
     assertLocationAndOrientationEqualPiece(pieceX, pieceY, selectedPiece.getAngle(), selectedPiece);
 
-    // 21. Release Alt key
-    tester.actionKeyRelease(OperatingSystem.isMacOSX() ? KeyEvent.VK_ALT : KeyEvent.VK_CONTROL);
+    // 21. Release Ctrl key
+    tester.actionKeyRelease(KeyEvent.VK_CONTROL);
     // Check original items replaced duplicated items
     assertTrue("Original items not selected", selectedItems.equals(frame.home.getSelectedItems()));
     assertLocationAndOrientationEqualPiece(pieceX + 20 / planComponent.getScale(),
         pieceY + 30 / planComponent.getScale(), selectedPiece.getAngle(), selectedPiece);
     assertFalse("Duplicated piece still in home", frame.home.getFurniture().contains(movedPiece));
-    // Press Alt key again
-    tester.actionKeyPress(OperatingSystem.isMacOSX() ? KeyEvent.VK_ALT : KeyEvent.VK_CONTROL);
+    // Press Ctrl key again
+    tester.actionKeyPress(KeyEvent.VK_CONTROL);
     // Check the duplicated piece moved and the original piece moved back to its original location
     movedPiece = Home.getFurnitureSubList(frame.home.getSelectedItems()).get(0);
     assertLocationAndOrientationEqualPiece(pieceX + 20 / planComponent.getScale(),
         pieceY + 30 / planComponent.getScale(), selectedPiece.getAngle(), movedPiece);
     assertLocationAndOrientationEqualPiece(pieceX, pieceY, selectedPiece.getAngle(), selectedPiece);
-    // Press Escape key
-    tester.actionKeyStroke(KeyEvent.VK_ESCAPE);
+    // Ctrl+Escape opens the Windows Start menu. Exercise the plan's binding
+    // without transferring focus away from the active drag.
+    tester.invokeAndWait(() -> {
+      var key = planComponent.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("control ESCAPE"));
+      planComponent.getActionMap().get(key).actionPerformed(
+          new java.awt.event.ActionEvent(planComponent, java.awt.event.ActionEvent.ACTION_PERFORMED, "cancel"));
+    });
     // Check no items where duplicated
     assertTrue("Original items not selected", selectedItems.equals(frame.home.getSelectedItems()));
     assertLocationAndOrientationEqualPiece(pieceX, pieceY, selectedPiece.getAngle(), selectedPiece);
@@ -441,11 +445,15 @@ public class PlanComponentWithFurnitureTest extends ComponentTestFixture {
     assertEquals("New dimension lines created", dimensionLinesCount, frame.home.getDimensionLines().size());
     tester.actionMouseRelease();
 
-    // 22. Duplicate items
+    tester.actionKeyRelease(KeyEvent.VK_CONTROL);
+    // 22. Start a distinct drag after Escape. Windows may count the second
+    // press at the same location as a double click.
+    Thread.sleep((Integer)planComponent.getToolkit().getDesktopProperty("awt.multiClickInterval") + 50L);
+    tester.actionKeyPress(KeyEvent.VK_CONTROL);
     tester.actionMousePress(planComponent, new ComponentLocation(new Point(50, 170)));
     tester.actionMouseMove(planComponent, new ComponentLocation(new Point(50, 190)));
     tester.actionMouseRelease();
-    tester.actionKeyRelease(OperatingSystem.isMacOSX() ? KeyEvent.VK_ALT : KeyEvent.VK_CONTROL);
+    tester.actionKeyRelease(KeyEvent.VK_CONTROL);
     // Check the duplicated piece moved and the original piece didn't move
     List<Selectable> movedItems = frame.home.getSelectedItems();
     assertEquals("Selection doesn't contain 4 items", 4, movedItems.size());
@@ -532,8 +540,8 @@ public class PlanComponentWithFurnitureTest extends ComponentTestFixture {
    */
   private void assertLocationAndOrientationEqualPiece(float x, float y,
                               float angle, HomePieceOfFurniture piece) {
-    assertTrue("Incorrect X", Math.abs(x - piece.getX()) < 1E-10);
-    assertTrue("Incorrect Y", Math.abs(y - piece.getY()) < 1E-10);
+    assertEquals("Incorrect X", x, piece.getX(), 0f);
+    assertEquals("Incorrect Y", y, piece.getY(), 0f);
     assertTrue("Incorrect angle", Math.abs(angle - piece.getAngle()) < 1E-10);
   }
 
@@ -575,6 +583,7 @@ public class PlanComponentWithFurnitureTest extends ComponentTestFixture {
       this.home.getCompass().setVisible(false);
       Locale.setDefault(Locale.FRANCE);
       UserPreferences preferences = new DefaultUserPreferences();
+      preferences.setFurnitureCatalogViewedInTree(true);
       ViewFactory viewFactory = new SwingViewFactory() {
           @Override
           public PlanView createPlanView(Home home, UserPreferences preferences, PlanController controller) {

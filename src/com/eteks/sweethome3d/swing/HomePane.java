@@ -839,6 +839,7 @@ public class HomePane extends JRootPane implements HomeView {
         switch (property) {
           case LANGUAGE :
             SwingTools.updateSwingResourceLanguage((UserPreferences)ev.getSource());
+            homePane.studioToolBar.translate(preferences);
             homePane.paneTitles.forEach((key,label) -> label.setText(homePane.title(key)));
             if (!OperatingSystem.isMacOSX()) {
               if (((String)ev.getOldValue()).startsWith("th") || ((String)ev.getNewValue()).startsWith("th")) {
@@ -2567,8 +2568,10 @@ public class HomePane extends JRootPane implements HomeView {
   /**
    * Returns the tool bar displayed in this pane.
    */
+  private final StudioToolBar studioToolBar = new StudioToolBar();
+
   private JToolBar createToolBar(Home home, UserPreferences preferences) {
-    final StudioToolBar toolBar = new StudioToolBar();
+    final StudioToolBar toolBar = this.studioToolBar;
     addActionToToolBar(ActionType.NEW_HOME, toolBar);
     addActionToToolBar(ActionType.OPEN, toolBar);
     addActionToToolBar(ActionType.SAVE, toolBar);
@@ -3114,6 +3117,8 @@ public class HomePane extends JRootPane implements HomeView {
     button.setFocusable(false);
     button.setPreferredSize(new Dimension(29,27));
     button.getAccessibleContext().setAccessibleName((String)action.getValue(Action.NAME));
+    button.addPropertyChangeListener("ToolTipText", event ->
+        button.getAccessibleContext().setAccessibleName((String)event.getNewValue()));
     return button;
   }
 

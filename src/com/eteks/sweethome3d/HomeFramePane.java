@@ -23,13 +23,10 @@ import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.EventQueue;
-import java.awt.Frame;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Rectangle;
-import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
@@ -37,7 +34,6 @@ import java.awt.event.WindowEvent;
 import java.awt.event.WindowStateListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +45,6 @@ import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JRootPane;
-import javax.swing.Timer;
 
 import com.eteks.sweethome3d.model.CollectionEvent;
 import com.eteks.sweethome3d.model.CollectionListener;
@@ -57,7 +52,6 @@ import com.eteks.sweethome3d.model.Home;
 import com.eteks.sweethome3d.model.HomeApplication;
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.swing.SwingTools;
-import com.eteks.sweethome3d.tools.OperatingSystem;
 import com.eteks.sweethome3d.viewcontroller.ContentManager;
 import com.eteks.sweethome3d.viewcontroller.HomeController;
 import com.eteks.sweethome3d.viewcontroller.HomeView;
@@ -110,23 +104,12 @@ public class HomeFramePane extends JRootPane implements View {
     List<Image> frameImages = new ArrayList<Image>(3);
     frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon.png")).getImage());
     frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon32x32.png")).getImage());
-    if (OperatingSystem.isMacOSXLeopardOrSuperior()) {
-      frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon128x128.png")).getImage());
-    }
-    try {
-      // Call Java 1.6 setIconImages by reflection
-      homeFrame.getClass().getMethod("setIconImages", List.class).invoke(homeFrame, frameImages);
-    } catch (Exception ex) {
-      // Call setIconImage available in previous versions
-      homeFrame.setIconImage(frameImages.get(0));
-    }
+    frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon128x128.png")).getImage());
+    homeFrame.setIconImages(frameImages);
     updateFrameTitle(homeFrame, this.home, this.application);
     // Change component orientation
     applyComponentOrientation(ComponentOrientation.getOrientation(Locale.getDefault()));
 
-    if (OperatingSystem.isMacOSXLionOrSuperior()) {
-      MacOSXConfiguration.installToolBar(this);
-    }
     // Compute frame size and location
     computeFrameBounds(this.home, homeFrame);
     // Enable windows to update their content while window resizing
@@ -379,51 +362,16 @@ public class HomeFramePane extends JRootPane implements View {
         && screenHeight.intValue() <= screenSize.height) {
       final Rectangle frameBounds = new Rectangle(x.intValue(), y.intValue(), width.intValue(), height.intValue());
       if (maximized) {
-        if (OperatingSystem.isMacOSX()
-            && OperatingSystem.isJavaVersionGreaterOrEqual("1.7")) {
-          // Display the frame at its max size because calling setExtendedState will create
-          // an animation starting at its minimum size with dividers wrongly placed at the end
-          Insets insets = frame.getInsets();
-          frame.setSize(screenSize.width + insets.left + insets.right,
-              screenSize.height + insets.bottom);
-          // Set maximized flag to ensure future resizing will remove it
-          frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
-        } else if (OperatingSystem.isLinux()) {
-          EventQueue.invokeLater(new Runnable() {
-              public void run() {
-                // Under Linux, maximize frame once it's displayed
-                frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
-              }
-            });
-        } else {
-          frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
-        }
+        frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
         // Add a listener that will set the normal size when the frame leaves the maximized state
         WindowAdapter windowStateListener = new WindowAdapter() {
             @Override
             public void windowStateChanged(WindowEvent ev) {
-              if ((ev.getOldState() == JFrame.MAXIMIZED_BOTH
-                    || (OperatingSystem.isMacOSX()
-                        && OperatingSystem.isJavaVersionGreaterOrEqual("1.7")
-                        && ev.getOldState() == JFrame.NORMAL))
-                  && ev.getNewState() == JFrame.NORMAL) {
+              if (ev.getOldState() == JFrame.MAXIMIZED_BOTH && ev.getNewState() == JFrame.NORMAL) {
                 if (!SwingTools.isRectangleVisibleAtScreen(frameBounds)) {
                   frameBounds.setBounds(0, 0, screenSize.width * 4 / 5, screenSize.height * 4 / 5);
-                } else {
-                  if (OperatingSystem.isMacOSXLionOrSuperior()) {
-                    // Set back frame size later once frame reduce animation is finished
-                    new Timer(20, new ActionListener() {
-                        public void actionPerformed(ActionEvent ev) {
-                          if (frame.getHeight() < 40) {
-                            ((Timer)ev.getSource()).stop();
-                            frame.setBounds(frameBounds);
-                          }
-                        }
-                      }).start();
-                  } else {
-                    frame.setBounds(frameBounds);
-                  }
                 }
+                frame.setBounds(frameBounds);
                 frame.removeWindowStateListener(this);
               }
             }
@@ -446,35 +394,6 @@ public class HomeFramePane extends JRootPane implements View {
       frame.pack();
       frame.setSize(Math.min(screenSize.width * 4 / 5, frame.getWidth()),
               Math.min(screenSize.height * 4 / 5, frame.getHeight()));
-      if (OperatingSystem.isMacOSX()
-          && OperatingSystem.isJavaVersionBetween("1.7", "1.9")) {
-        // JFrame#setLocationByPlatform does nothing under Java 7/8
-        int minX = Integer.MAX_VALUE;
-        int minY = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE;
-        int maxY = Integer.MIN_VALUE;
-        for (Frame applicationFrame : Frame.getFrames()) {
-          if (applicationFrame.isShowing()
-              && applicationFrame.getBackground().getAlpha() != 0) {
-            minX = Math.min(minX, applicationFrame.getX());
-            minY = Math.min(minY, applicationFrame.getY());
-            maxX = Math.max(maxX, applicationFrame.getX());
-            maxY = Math.max(maxY, applicationFrame.getY());
-          }
-        }
-
-        if (minX == Integer.MAX_VALUE || minX >= 23) {
-          x = 0;
-        } else {
-          x = maxX + 23;
-        }
-        if (minY == Integer.MAX_VALUE || minY >= 23) {
-          y = 0;
-        } else {
-          y = maxY + 23;
-        }
-        frame.setLocation(x.intValue(), y.intValue());
-      }
     }
   }
 
@@ -514,41 +433,9 @@ public class HomeFramePane extends JRootPane implements View {
       homeDisplayedName += " " + application.getUserPreferences().getLocalizedString(HomeFramePane.class, "repaired");
     }
 
-    String title = homeDisplayedName;
-    if (OperatingSystem.isMacOSX()) {
-      // Use black indicator in close icon for a modified home
-      Boolean homeModified = Boolean.valueOf(home.isModified() || home.isRecovered());
-      // Set Mac OS X 10.4 property for backward compatibility
-      putClientProperty("windowModified", homeModified);
-
-      if (OperatingSystem.isMacOSXLeopardOrSuperior()) {
-        putClientProperty("Window.documentModified", homeModified);
-
-        if (homeName != null) {
-          File homeFile = new File(homeName);
-          if (homeFile.exists()) {
-            // Update the home icon in window title bar for home files
-            putClientProperty("Window.documentFile", homeFile);
-          }
-        }
-      }
-
-      if (!frame.isVisible()
-          && OperatingSystem.isMacOSXLionOrSuperior()) {
-        try {
-          // Call Mac OS X specific FullScreenUtilities.setWindowCanFullScreen(homeFrame, true) by reflection
-          Class.forName("com.apple.eawt.FullScreenUtilities").
-              getMethod("setWindowCanFullScreen", new Class<?> [] {Window.class, boolean.class}).
-              invoke(null, frame, true);
-        } catch (Exception ex) {
-          // Full screen mode is not supported
-        }
-      }
-    } else {
-      title += " - " + application.getName();
-      if (home.isModified() || home.isRecovered()) {
-        title = "* " + title;
-      }
+    String title = homeDisplayedName + " - " + application.getName();
+    if (home.isModified() || home.isRecovered()) {
+      title = "* " + title;
     }
     frame.setTitle(title);
   }

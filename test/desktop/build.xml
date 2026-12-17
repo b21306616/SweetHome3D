@@ -23,6 +23,10 @@
       <jvmarg value="--add-opens=java.desktop/java.awt=ALL-UNNAMED"/>
       <jvmarg value="--add-opens=java.desktop/sun.awt=ALL-UNNAMED"/>
       <sysproperty key="jogamp.gluegen.UseTempJarCache" value="false"/>
+      <sysproperty key="com.eteks.sweethome3d.tools.temporarySubFolder" value="${dest}/temporary"/>
+      <sysproperty key="user.home" value="${dest}"/>
+      <sysproperty key="com.eteks.sweethome3d.preferencesFolder" value="${dest}"/>
+      <sysproperty key="java.util.prefs.PreferencesFactory" value="LaunchPreferences"/>
       <sysproperty key="java.library.path" value="${dest}/java3d-1.6/windows/amd64;${dest}/yafaray/windows/x64"/>
     </java>
   </target>

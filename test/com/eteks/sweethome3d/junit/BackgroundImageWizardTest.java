@@ -134,8 +134,11 @@ public class BackgroundImageWizardTest extends ComponentTestFixture {
     // 3. Choose tested image
     String imageChoiceOrChangeButtonText = imageChoiceOrChangeButton.getText();
     tester.actionClick(imageChoiceOrChangeButton);
-    // Wait 100 ms to let time to Java to load the image
-    Thread.sleep(100);
+    // Loading finishes on a worker and updates the wizard on the event queue.
+    for (int i = 0; i < 100 && imageChoiceOrChangeButtonText.equals(imageChoiceOrChangeButton.getText()); i++) {
+      Thread.sleep(50);
+      tester.waitForIdle();
+    }
     // Check choice button text changed
     assertFalse("Choice button text didn't change", 
         imageChoiceOrChangeButtonText.equals(imageChoiceOrChangeButton.getText()));

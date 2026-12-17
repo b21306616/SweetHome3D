@@ -88,6 +88,7 @@ public abstract class AbstractPhotoRenderer {
         if (renderer.isAvailable()) {
           return renderer;
         }
+        renderer.dispose();
       } catch (Exception ex) {
         // Don't use the required renderer
       }
@@ -105,9 +106,17 @@ public abstract class AbstractPhotoRenderer {
     List<String> renderers = new ArrayList<String>();
     for (String rendererClassName : rendererClassNames.split(",")) {
       rendererClassName = rendererClassName.trim();
-      if (PhotoRenderer.class.getName().equals(rendererClassName)
-          || !PhotoRenderer.class.getName().equals(createInstance(rendererClassName, new Home(), null, Quality.LOW).getClass().getName())) {
+      if (PhotoRenderer.class.getName().equals(rendererClassName)) {
         renderers.add(rendererClassName);
+      } else {
+        AbstractPhotoRenderer probe = createInstance(rendererClassName, new Home(), null, Quality.LOW);
+        try {
+          if (probe.getClass() != PhotoRenderer.class) {
+            renderers.add(rendererClassName);
+          }
+        } finally {
+          probe.dispose();
+        }
       }
     }
     return renderers;

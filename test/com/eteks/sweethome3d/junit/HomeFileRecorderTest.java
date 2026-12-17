@@ -26,6 +26,11 @@ import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.Arrays;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
+import java.nio.file.Files;
 import java.util.List;
 
 import com.eteks.sweethome3d.io.DefaultFurnitureCatalog;
@@ -164,14 +169,17 @@ public class HomeFileRecorderTest extends TestCase {
    */
   public void testRepairedFile() throws URISyntaxException, RecorderException, IOException {
     // Test repair on corrupted file
-    checkDamagedFileIsRepaired(new File(
-        HomeControllerTest.class.getResource("resources/damagedHomeWithContentDigests.sh3d").toURI()).getAbsolutePath(), 5);
+    checkHistoricalDamage(new File(
+        HomeControllerTest.class.getResource("resources/damagedHomeWithContentDigests.sh3d").toURI()).getAbsolutePath(), 5, Set.of("3/texturableCylinder0.obj"));
     // Test repair on valid zip file but with missing entries
-    checkDamagedFileIsRepaired(new File(
-        HomeControllerTest.class.getResource("resources/damagedHomeInValidZipWithContentDigestsAndNoContent.sh3d").toURI()).getAbsolutePath(), 9);
+    checkHistoricalDamage(new File(
+        HomeControllerTest.class.getResource("resources/damagedHomeInValidZipWithContentDigestsAndNoContent.sh3d").toURI()).getAbsolutePath(),
+        9, Set.of("1", "3/texturableBox.obj", "6/texturableCylinder0.obj"));
+    checkCurrentCatalogRepair(false);
+    checkCurrentCatalogRepair(true);
   }
 
-  private void checkDamagedFileIsRepaired(String testFile, int damagedContentCount) throws RecorderException, IOException {
+  private void checkHistoricalDamage(String testFile, int damagedContentCount, Set<String> outdatedModels) throws RecorderException, IOException {
     try {
       // Check if opened home isn't repaired if preferences content isn't provided
       HomeRecorder recorder = new HomeFileRecorder(0, false, null, false);
@@ -180,17 +188,59 @@ public class HomeFileRecorderTest extends TestCase {
     } catch (DamagedHomeRecorderException ex) {
       assertEquals("Missing damaged content", damagedContentCount, ex.getInvalidContent().size());
     }
+    // These old fixtures predate the current OBJ revisions. Never replace a model
+    // with a different digest. Every matching icon and texture must still recover.
+    HomeRecorder recorder = new HomeFileRecorder(0, false, new DefaultUserPreferences(), false);
     try {
-      // Check if opened home will be fully repaired with preferences content
-      HomeRecorder recorder = new HomeFileRecorder(0, false, new DefaultUserPreferences(), false);
-      Home home = recorder.readHome(testFile);
-      assertTrue("Home is not flagged as repaired", home.isRepaired());
-      // Check repaired home can be saved
-      File savedFile = File.createTempFile("repaired", ".sh3d");
-      recorder.writeHome(home, savedFile.getAbsolutePath());
-      savedFile.delete();
+      recorder.readHome(testFile);
+      fail("Unexpected substitution of an outdated model");
     } catch (DamagedHomeRecorderException ex) {
-      fail("Home should be repaired with default catalogs");
+      var unmatched = ex.getInvalidContent().stream()
+          .map(content -> ((URLContent)content).getJAREntryName()).collect(java.util.stream.Collectors.toSet());
+      assertEquals(outdatedModels, unmatched);
+    }
+  }
+
+  private void checkCurrentCatalogRepair(boolean truncate) throws IOException, RecorderException {
+    var prefs = new DefaultUserPreferences();
+    var sample = new Home();
+    for (var category : prefs.getFurnitureCatalog().getCategories()) {
+      for (var piece : category.getFurniture()) {
+        if (piece.getId() != null && Set.of("eTeks#texturableBox", "eTeks#texturableCylinder0", "eTeks#doorFrame").contains(piece.getId())) {
+          sample.addPieceOfFurniture(new HomePieceOfFurniture(piece));
+        }
+      }
+    }
+    assertEquals(3, sample.getFurniture().size());
+    var source = Files.createTempFile("complete", ".sh3d");
+    var broken = Files.createTempFile("damaged", ".sh3d");
+    try {
+      HomeRecorder recorder = new HomeFileRecorder(0, false, prefs, false);
+      recorder.writeHome(sample, source.toString());
+      try (var zip = new ZipFile(source.toFile());
+           var out = new ZipOutputStream(Files.newOutputStream(broken))) {
+        for (String name : List.of("Home", "ContentDigests")) {
+          out.putNextEntry(new ZipEntry(name));
+          try (var stream = zip.getInputStream(zip.getEntry(name))) {
+            stream.transferTo(out);
+          }
+          out.closeEntry();
+        }
+      }
+      if (truncate) {
+        try (var file = new java.io.RandomAccessFile(broken.toFile(), "rw")) {
+          file.setLength(file.length() - 22);
+        }
+      }
+      Home recovered = recorder.readHome(broken.toString());
+      assertTrue("Home is not flagged as repaired", recovered.isRepaired());
+      recorder.writeHome(recovered, source.toString());
+      Home saved = new HomeFileRecorder().readHome(source.toString());
+      assertFalse(saved.isRepaired());
+      assertEquals(sample.getFurniture().size(), saved.getFurniture().size());
+    } finally {
+      Files.deleteIfExists(source);
+      Files.deleteIfExists(broken);
     }
   }
 

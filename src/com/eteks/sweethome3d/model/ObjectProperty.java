@@ -71,7 +71,7 @@ public class ObjectProperty implements Serializable {
                         boolean displayable,
                         boolean modifiable,
                         boolean exportable) {
-    this(name, null, type, true, true, true);
+    this(name, null, type, displayable, modifiable, exportable);
   }
 
   public ObjectProperty(String name,
@@ -112,11 +112,14 @@ public class ObjectProperty implements Serializable {
    *   name:(ANY|STRING|DATE|BOOLEAN|INTEGER|NUMBER|PRICE|LENGTH|PERCENTAGE|CONTENT) displayable=(true|false) modifiable=(true|false) exportable=(true|false) displayedName=text
    */
   public static ObjectProperty fromDescription(String description) {
-    if (description.length() == 0) {
+    if (description.isBlank()) {
       throw new IllegalArgumentException("Description empty");
     }
     int colonIndex = description.indexOf(':');
     String propertyName = description.substring(0, colonIndex > 0 ? colonIndex : description.length()).trim();
+    if (colonIndex == 0 || propertyName.isEmpty()) {
+      throw new IllegalArgumentException("Missing property name");
+    }
     ObjectProperty.Type type = null;
     boolean displayable = true;
     boolean modifiable = true;
@@ -125,16 +128,16 @@ public class ObjectProperty implements Serializable {
     if (colonIndex > 0) {
       // Colon may be followed by property type then displayable modifiable exportable displayedName attributes
       // :(ANY|STRING|DATE|BOOLEAN|INTEGER|NUMBER|PRICE|LENGTH|PERCENTAGE|CONTENT) displayable=(true|false) modifiable=(true|false) exportable=(true|false) displayedName=text
-      String [] attributes = description.substring(colonIndex + 1).trim().split(" ");
+      String [] attributes = description.substring(colonIndex + 1).trim().split("\\s+");
       if (attributes.length > 0) {
         type = ObjectProperty.Type.valueOf(attributes [0]);
         for (int i = 1; i < attributes.length; i++) {
           if (attributes [i].startsWith("displayable=")) {
-            displayable = "true".equalsIgnoreCase(attributes [i].substring("displayable=".length() + 1));
+            displayable = "true".equalsIgnoreCase(attributes [i].substring("displayable=".length()));
           } else if (attributes [i].startsWith("modifiable=")) {
-            modifiable = "true".equalsIgnoreCase(attributes [i].substring("modifiable=".length() + 1));
+            modifiable = "true".equalsIgnoreCase(attributes [i].substring("modifiable=".length()));
           } else if (attributes [i].startsWith("exportable=")) {
-            exportable = "true".equalsIgnoreCase(attributes [i].substring("exportable=".length() + 1));
+            exportable = "true".equalsIgnoreCase(attributes [i].substring("exportable=".length()));
           } else if (attributes [i].startsWith("displayedName=")) {
             displayedName = description.substring(description.indexOf("displayedName=") + "displayedName=".length());
           }

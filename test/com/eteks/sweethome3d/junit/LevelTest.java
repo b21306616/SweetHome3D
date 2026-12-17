@@ -103,7 +103,8 @@ public class LevelTest extends ComponentTestFixture {
     // Enlarge plan view size
     PlanView planView = homeController.getPlanController().getView();
     JComponent planViewComponent = (JComponent)planView;
-    new JSplitPaneTester().actionMoveDivider(planViewComponent.getParent(), 0.75f);
+    new JSplitPaneTester().actionMoveDivider(
+        SwingUtilities.getAncestorOfClass(javax.swing.JSplitPane.class, planViewComponent), 0.75f);
 
     // Give focus to plan view
     tester.actionClick(planViewComponent, 50, 50);

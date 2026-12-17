@@ -7,25 +7,23 @@ import javax.swing.*;
 final class StudioToolBar extends UnfocusableToolBar {
   private final JButton more = new JButton("\u2022\u2022\u2022");
 
+  void translate(com.eteks.sweethome3d.model.UserPreferences prefs) {
+    String label = prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"more");
+    more.getAccessibleContext().setAccessibleName(label);
+    more.setToolTipText(label);
+  }
+
   void finish(com.eteks.sweethome3d.model.UserPreferences prefs) {
     setFloatable(false);
-    Runnable translate = () -> {
-      String label = prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"more");
-      more.getAccessibleContext().setAccessibleName(label);
-      more.setToolTipText(label);
-    };
-    translate.run();
-    addHierarchyListener(event -> {
-      if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
-        translate.run();
-      }
-    });
+    translate(prefs);
     setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1,0,1,0,StudioTheme.LINE),
         BorderFactory.createEmptyBorder(6,8,6,8)));
     for (Component child : getComponents()) {
       if (child instanceof AbstractButton button) {
         button.setMargin(new Insets(5,5,5,5));
         button.getAccessibleContext().setAccessibleName(button.getToolTipText());
+        button.addPropertyChangeListener("ToolTipText", event ->
+            button.getAccessibleContext().setAccessibleName((String)event.getNewValue()));
       }
     }
     more.addActionListener(e -> {

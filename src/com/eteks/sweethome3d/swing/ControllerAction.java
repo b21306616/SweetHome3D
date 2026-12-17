@@ -122,9 +122,7 @@ public class ControllerAction extends ResourceAction {
   @Override
   public void actionPerformed(ActionEvent ev) {
     try {
-      if (isActionValid(this)) {
-        this.controllerMethod.invoke(controller, parameters);
-      }
+      this.controllerMethod.invoke(controller, parameters);
     } catch (IllegalAccessException ex) {
       throw new RuntimeException (ex);
     } catch (InvocationTargetException ex) {

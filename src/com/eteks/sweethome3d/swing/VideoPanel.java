@@ -60,12 +60,8 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InterruptedIOException;
-import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.text.DateFormat;
@@ -83,8 +79,6 @@ import java.util.ListIterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import javax.imageio.ImageIO;
 import javax.media.Buffer;
@@ -193,6 +187,7 @@ public class VideoPanel extends JPanel implements DialogView {
   private JProgressBar          progressBar;
   private JLabel                videoFormatLabel;
   private JComboBox<VideoFormat> videoFormatComboBox;
+  private boolean updatingVideoFormat;
   private String                videoFormatComboBoxFormat;
   private JLabel                qualityLabel;
   private JSlider               qualitySlider;
@@ -206,7 +201,9 @@ public class VideoPanel extends JPanel implements DialogView {
   private JComboBox<String> rendererComboBox;
   private JCheckBox             ceilingLightEnabledCheckBox;
   private String                dialogTitle;
-  private ExecutorService       videoCreationExecutor;
+  private Thread                videoCreationThread;
+  private volatile boolean      videoCancelled;
+  private volatile FrameGenerator activeGenerator;
   private long                  videoCreationStartTime;
   private File                  videoFile;
   private JButton               createButton;
@@ -521,7 +518,7 @@ public class VideoPanel extends JPanel implements DialogView {
             String progressLabelFormat = preferences.getLocalizedString(VideoPanel.class, "progressLabel.format");
             long estimatedRemainingTime = (System.currentTimeMillis() - this.timeAfterFirstImage)
                 / (progressValue - 1 - progressBar.getMinimum())
-                * (progressBar.getMaximum() - progressValue - 1);
+                * (progressBar.getMaximum() - progressValue);
             String estimatedRemainingTimeText = formatDuration(estimatedRemainingTime);
             progressLabel.setText(String.format(progressLabelFormat,
                 progressValue, progressBar.getMaximum(), estimatedRemainingTimeText));
@@ -588,18 +585,31 @@ public class VideoPanel extends JPanel implements DialogView {
       });
     this.videoFormatComboBox.addItemListener(new ItemListener() {
         public void itemStateChanged(ItemEvent ev) {
-          VideoFormat videoFormat = (VideoFormat)videoFormatComboBox.getSelectedItem();
-          Dimension size = videoFormat.getSize();
-          controller.setWidth(videoFormat.getSize().width);
-          controller.setAspectRatio(getAspectRatio(size.width, size.height));
-          controller.setFrameRate((int)videoFormat.getFrameRate());
+          if (updatingVideoFormat || ev.getStateChange() != ItemEvent.SELECTED) return;
+          VideoFormat format = (VideoFormat)ev.getItem();
+          Dimension size = format.getSize();
+          // Publish the three parts of a preset without selecting an intermediate format.
+          updatingVideoFormat = true;
+          try {
+            controller.setWidth(size.width);
+            controller.setAspectRatio(getAspectRatio(size.width, size.height));
+            controller.setFrameRate((int)format.getFrameRate());
+          } finally {
+            updatingVideoFormat = false;
+          }
         }
       });
-    PropertyChangeListener propertyChangeListener = new PropertyChangeListener() {
-        public void propertyChange(PropertyChangeEvent ev) {
-          videoFormatComboBox.setSelectedItem(getVideoFormat(controller.getWidth(), controller.getAspectRatio(), controller.getFrameRate()));
+    PropertyChangeListener propertyChangeListener = ev -> {
+      if (!updatingVideoFormat) {
+        updatingVideoFormat = true;
+        try {
+          videoFormatComboBox.setSelectedItem(getVideoFormat(
+              controller.getWidth(), controller.getAspectRatio(), controller.getFrameRate()));
+        } finally {
+          updatingVideoFormat = false;
         }
-      };
+      }
+    };
     controller.addPropertyChangeListener(VideoController.Property.WIDTH, propertyChangeListener);
     controller.addPropertyChangeListener(VideoController.Property.HEIGHT, propertyChangeListener);
     controller.addPropertyChangeListener(VideoController.Property.ASPECT_RATIO, propertyChangeListener);
@@ -785,8 +795,13 @@ public class VideoPanel extends JPanel implements DialogView {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
                                                       boolean cellHasFocus) {
-          String photoRenderer = AbstractPhotoRenderer.createInstance((String)value, home, object3dFactory, AbstractPhotoRenderer.Quality.LOW).getName();
-          return super.getListCellRendererComponent(list, photoRenderer, index, isSelected, cellHasFocus);
+          AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
+              (String)value, home, object3dFactory, AbstractPhotoRenderer.Quality.LOW);
+          try {
+            return super.getListCellRendererComponent(list, renderer.getName(), index, isSelected, cellHasFocus);
+          } finally {
+            renderer.dispose();
+          }
         }
       });
     this.rendererComboBox.setSelectedItem(controller.getRenderer());
@@ -1256,7 +1271,7 @@ public class VideoPanel extends JPanel implements DialogView {
                 pausePlayback();
               }
             }
-            boolean pathEditable = videoCreationExecutor == null && !((Timer)ev.getSource()).isRunning();
+            boolean pathEditable = videoCreationThread == null && !((Timer)ev.getSource()).isRunning();
             actionMap.get(ActionType.RECORD).setEnabled(pathEditable);
             actionMap.get(ActionType.DELETE_CAMERA_PATH).setEnabled(pathEditable && cameraPath.size() > 0);
             actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(pathEditable && cameraPath.size() > 0);
@@ -1274,10 +1289,10 @@ public class VideoPanel extends JPanel implements DialogView {
       this.playbackTimer.setCoalesce(false);
     }
     actionMap.get(ActionType.PLAYBACK).setEnabled(playable);
-    actionMap.get(ActionType.RECORD).setEnabled(this.videoCreationExecutor == null);
+    actionMap.get(ActionType.RECORD).setEnabled(this.videoCreationThread == null);
     boolean emptyCameraPath = cameraPath.isEmpty();
-    actionMap.get(ActionType.DELETE_CAMERA_PATH).setEnabled(this.videoCreationExecutor == null && !emptyCameraPath);
-    actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(this.videoCreationExecutor == null && !emptyCameraPath);
+    actionMap.get(ActionType.DELETE_CAMERA_PATH).setEnabled(this.videoCreationThread == null && !emptyCameraPath);
+    actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(this.videoCreationThread == null && !emptyCameraPath);
     actionMap.get(ActionType.SEEK_BACKWARD).setEnabled(playable && this.cameraPathIterator.hasPrevious());
     actionMap.get(ActionType.SKIP_BACKWARD).setEnabled(playable && this.cameraPathIterator.hasPrevious());
     actionMap.get(ActionType.SEEK_FORWARD).setEnabled(playable && this.cameraPathIterator.hasNext());
@@ -1319,10 +1334,10 @@ public class VideoPanel extends JPanel implements DialogView {
   private void pausePlayback() {
     this.playbackTimer.stop();
     this.playbackPauseButton.setAction(getActionMap().get(ActionType.PLAYBACK));
-    getActionMap().get(ActionType.RECORD).setEnabled(this.videoCreationExecutor == null);
+    getActionMap().get(ActionType.RECORD).setEnabled(this.videoCreationThread == null);
     boolean emptyCameraPath = this.controller.getCameraPath().isEmpty();
-    getActionMap().get(ActionType.DELETE_CAMERA_PATH).setEnabled(this.videoCreationExecutor == null && !emptyCameraPath);
-    getActionMap().get(ActionType.DELETE_LAST_RECORD).setEnabled(this.videoCreationExecutor == null && !emptyCameraPath);
+    getActionMap().get(ActionType.DELETE_CAMERA_PATH).setEnabled(this.videoCreationThread == null && !emptyCameraPath);
+    getActionMap().get(ActionType.DELETE_LAST_RECORD).setEnabled(this.videoCreationThread == null && !emptyCameraPath);
   }
 
   /**
@@ -1403,6 +1418,8 @@ public class VideoPanel extends JPanel implements DialogView {
       int frameCount = (int)Math.max(moveCount, Math.max(yawAngleCount,
           Math.max(pitchAngleCount, Math.max(fieldOfViewAngleCount, timeCount))));
 
+      // Even a move shorter than one frame must reach its last camera.
+      frameCount = Math.max(1, frameCount);
       float deltaX = (newX - x) / frameCount;
       float deltaY = (newY - y) / frameCount;
       float deltaZ = (newZ - z) / frameCount;
@@ -1457,49 +1474,43 @@ public class VideoPanel extends JPanel implements DialogView {
     this.progressBar.setIndeterminate(true);
     this.progressLabel.setText("");
 
-    // Compute video in an other executor thread
     // Use a clone of home because the user can modify home during video computation
     final Home home = this.home.clone();
     List<Selectable> emptySelection = Collections.emptyList();
     home.setSelectedItems(emptySelection);
-    this.videoCreationExecutor = Executors.newSingleThreadExecutor();
-    this.videoCreationExecutor.execute(new Runnable() {
-        public void run() {
-          computeVideo(home);
-        }
-      });
-  }
-
-  /**
-   * Computes the video of the given home.
-   * Caution : this method must be thread safe because it's called from an executor.
-   */
-  private void computeVideo(Home home) {
-    this.videoCreationStartTime = System.currentTimeMillis();
-    int frameRate = this.controller.getFrameRate();
-    int quality = this.controller.getQuality();
-    int width = this.controller.getWidth();
-    int height = this.controller.getHeight();
-    float speed = this.controller.getSpeed();
-    final Camera [] videoFramesPath = getVideoFramesPath(speed, frameRate);
-    // Set initial camera location because its type may change rendering setting
-    home.setCamera(videoFramesPath [0]);
-    final BoundedRangeModel progressModel = this.progressBar.getModel();
-    EventQueue.invokeLater(new Runnable() {
-        public void run() {
-          progressModel.setMinimum(0);
-          progressModel.setMaximum(videoFramesPath.length);
-          progressModel.setValue(0);
-        }
-      });
-    FrameGenerator frameGenerator = null;
-    // Delete previous file if it exists
     if (this.videoFile != null) {
       this.videoFile.delete();
       this.videoFile = null;
     }
+    VideoFormat format = (VideoFormat)this.videoFormatComboBox.getSelectedItem();
+    BoundedRangeModel progress = this.progressBar.getModel();
+    this.videoCancelled = false;
+    this.videoCreationStartTime = System.currentTimeMillis();
+    this.videoCreationThread = Thread.ofPlatform().name("Render video")
+        .start(() -> computeVideo(home, format, progress));
+  }
+
+  private void computeVideo(Home home, VideoFormat format, BoundedRangeModel progressModel) {
+    FrameGenerator frameGenerator = null;
+    boolean complete = false;
     File file = null;
     try {
+      if (this.videoCancelled) return;
+      int frameRate = this.controller.getFrameRate();
+      int quality = this.controller.getQuality();
+      int width = this.controller.getWidth();
+      int height = this.controller.getHeight();
+      float speed = this.controller.getSpeed();
+      final Camera [] videoFramesPath = getVideoFramesPath(speed, frameRate);
+      // Set initial camera location because its type may change rendering setting
+      home.setCamera(videoFramesPath [0]);
+      EventQueue.invokeLater(new Runnable() {
+          public void run() {
+            progressModel.setMinimum(0);
+            progressModel.setMaximum(videoFramesPath.length);
+            progressModel.setValue(0);
+          }
+        });
       file = OperatingSystem.createTemporaryFile("video", ".mov");
       if (quality >= 2) {
         frameGenerator = new PhotoImageGenerator(home, width, height,
@@ -1513,59 +1524,59 @@ public class VideoPanel extends JPanel implements DialogView {
             && (!this.preferences.isDrawingModeEnabled()
                 || home.getEnvironment().getDrawingMode() != HomeEnvironment.DrawingMode.OUTLINE));
       }
-      if (!Thread.currentThread().isInterrupted()) {
-        ImageDataSource sourceStream = new ImageDataSource((VideoFormat)this.videoFormatComboBox.getSelectedItem(),
+      this.activeGenerator = frameGenerator;
+      if (!this.videoCancelled) {
+        ImageDataSource sourceStream = new ImageDataSource(format,
             frameGenerator, videoFramesPath, progressModel);
         new JPEGImagesToVideo().createVideoFile(width, height, frameRate, sourceStream, file);
+        if (file.length() == 0) throw new IOException("The video encoder produced an empty file.");
+        complete = true;
       }
     } catch (InterruptedIOException ex) {
-      if (file != null) {
-        file.delete();
-        file = null;
-      }
+      // The user stopped the render.
     } catch (IOException ex) {
-      showError("createVideoError.message", ex.getMessage());
-      file = null;
+      if (!this.videoCancelled) showError("createVideoError.message", ex.getMessage());
     } catch (OutOfMemoryError ex) {
       showError("createVideoError.message",
           this.preferences.getLocalizedString(VideoPanel.class, "outOfMemory.message"));
-      file = null;
     } finally {
+      this.activeGenerator = null;
       if (frameGenerator != null) {
         frameGenerator.dispose();
       }
-      this.videoFile = file;
-      EventQueue.invokeLater(new Runnable() {
-          public void run() {
-            ActionMap actionMap = getActionMap();
-            actionMap.get(ActionType.SAVE_VIDEO).setEnabled(videoFile != null);
-            createButton.setAction(actionMap.get(ActionType.START_VIDEO_CREATION));
-            actionMap.get(ActionType.RECORD).setEnabled(true);
-            actionMap.get(ActionType.DELETE_CAMERA_PATH).setEnabled(true);
-            actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(true);
-            if (videoFile != null) {
-              getRootPane().setDefaultButton(saveButton);
-            }
-            videoFormatComboBox.setEnabled(true);
-            qualitySlider.setEnabled(true);
-            dateSpinner.setEnabled(true);
-            timeSpinner.setEnabled(true);
-            rendererComboBox.setEnabled(true);
-            ceilingLightEnabledCheckBox.setEnabled(true);
-            statusLayout.show(statusPanel, TIP_CARD);
-            videoCreationExecutor = null;
-          }
-        });
+      if (!complete && file != null) file.delete();
+      File result = complete ? file : null;
+      EventQueue.invokeLater(() -> finishVideoCreation(result));
     }
   }
 
-  /**
-   * Shows a message error dialog.
-   */
-  private void showError(final String messageKey,
-                         final String messageDetail) {
+  private void finishVideoCreation(File result) {
+    this.videoCreationThread = null;
+    if (this.videoCancelled || !isDisplayable()) {
+      if (result != null) result.delete();
+      result = null;
+    }
+    this.videoFile = result;
+    ActionMap actionMap = getActionMap();
+    actionMap.get(ActionType.SAVE_VIDEO).setEnabled(result != null);
+    this.createButton.setAction(actionMap.get(ActionType.START_VIDEO_CREATION));
+    actionMap.get(ActionType.RECORD).setEnabled(true);
+    actionMap.get(ActionType.DELETE_CAMERA_PATH).setEnabled(true);
+    actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(true);
+    if (result != null && getRootPane() != null) getRootPane().setDefaultButton(this.saveButton);
+    this.videoFormatComboBox.setEnabled(true);
+    this.qualitySlider.setEnabled(true);
+    this.dateSpinner.setEnabled(true);
+    this.timeSpinner.setEnabled(true);
+    this.rendererComboBox.setEnabled(true);
+    this.ceilingLightEnabledCheckBox.setEnabled(true);
+    this.statusLayout.show(this.statusPanel, TIP_CARD);
+  }
+
+  private void showError(final String messageKey, final String messageDetail) {
     EventQueue.invokeLater(new Runnable() {
         public void run() {
+          if (!isDisplayable()) return;
           String messageFormat = preferences.getLocalizedString(VideoPanel.class, messageKey);
           SwingTools.showMessageDialog(VideoPanel.this, String.format(messageFormat, messageDetail),
               preferences.getLocalizedString(VideoPanel.class, "videoError.title"), JOptionPane.ERROR_MESSAGE);
@@ -1577,7 +1588,7 @@ public class VideoPanel extends JPanel implements DialogView {
    * Stops video creation.
    */
   private void stopVideoCreation(boolean confirmStop) {
-    if (this.videoCreationExecutor != null
+    if (this.videoCreationThread != null
         // Confirm the stop if a rendering has been running for more than 30 s
         && (!confirmStop
             || System.currentTimeMillis() - this.videoCreationStartTime < MINIMUM_DELAY_BEFORE_DISCARDING_WITHOUT_WARNING
@@ -1585,11 +1596,16 @@ public class VideoPanel extends JPanel implements DialogView {
                   this.preferences.getLocalizedString(VideoPanel.class, "confirmStopCreation.message"),
                   this.preferences.getLocalizedString(VideoPanel.class, "confirmStopCreation.title"),
                   JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION)) {
-      if (this.videoCreationExecutor != null) { // Check a second time in case rendering stopped meanwhile
-        // Interrupt executor thread
-        this.videoCreationExecutor.shutdownNow();
-        this.videoCreationExecutor = null;
-        this.createButton.setAction(getActionMap().get(ActionType.START_VIDEO_CREATION));
+      if (this.videoCreationThread != null) { // Check a second time in case rendering stopped meanwhile
+        // Keep Start disabled until the old encoder and renderer have been released.
+        this.videoCancelled = true;
+        this.createButton.setEnabled(false);
+        FrameGenerator generator = this.activeGenerator;
+        if (generator != null) {
+          // Interrupt the encoder wait only after its renderer is initialized.
+          generator.stop();
+          this.videoCreationThread.interrupt();
+        }
       }
     }
   }
@@ -1613,66 +1629,26 @@ public class VideoPanel extends JPanel implements DialogView {
         actionEnabledStates [action.ordinal()] = actionMap.get(action).isEnabled();
         actionMap.get(action).setEnabled(false);
       }
-      Executors.newSingleThreadExecutor().execute(new Runnable() {
-          public void run() {
-            OutputStream out = null;
-            InputStream in = null;
-            IOException exception = null;
-            try {
-              // Copy temporary file to home file
-              // Overwriting home file will ensure that its rights are kept
-              out = new FileOutputStream(movFileName);
-              byte [] buffer = new byte [8192];
-              in = new FileInputStream(videoFile);
-              int size;
-              while ((size = in.read(buffer)) != -1 && isDisplayable()) {
-                out.write(buffer, 0, size);
-              }
-            } catch (IOException ex) {
-              exception = ex;
-            } finally {
-              try {
-                if (out != null) {
-                  out.close();
-                }
-              } catch (IOException ex) {
-                if (exception == null) {
-                  exception = ex;
-                }
-              }
-              try {
-                if (in != null) {
-                  in.close();
-                }
-              } catch (IOException ex) {
-                // Ignore close exception
-              }
-              // Delete saved file in case of error or if panel was closed meanwhile
-              if (exception != null || !isDisplayable()) {
-                new File(movFileName).delete();
-                if (!isDisplayable()) {
-                  exception = null;
-                }
-              }
-
-              final IOException caughtException = exception;
-              EventQueue.invokeLater(new Runnable() {
-                  public void run() {
-                    // Restore action state
-                    ActionMap actionMap = getActionMap();
-                    for (ActionType action : ActionType.values()) {
-                      actionMap.get(action).setEnabled(actionEnabledStates [action.ordinal()]);
-                    }
-
-                    rootPane.setCursor(defaultCursor);
-                    if (caughtException != null) {
-                      showError("saveVideoError.message", caughtException.getMessage());
-                    }
-                  }
-                });
-            }
+      File source = this.videoFile;
+      Thread.ofPlatform().name("Save video").start(() -> {
+        IOException exception = null;
+        try {
+          MediaOutput.saveMovie(source.toPath(), new File(movFileName).toPath().toAbsolutePath());
+        } catch (IOException ex) {
+          exception = ex;
+        }
+        final IOException caughtException = exception;
+        EventQueue.invokeLater(() -> {
+          if (!isDisplayable()) return;
+          for (ActionType action : ActionType.values()) {
+            actionMap.get(action).setEnabled(actionEnabledStates[action.ordinal()]);
+          }
+          rootPane.setCursor(defaultCursor);
+          if (caughtException != null) {
+            showError("saveVideoError.message", caughtException.getMessage());
           }
         });
+      });
     }
   }
 
@@ -1817,7 +1793,7 @@ public class VideoPanel extends JPanel implements DialogView {
         buffer.setFormat(this.format);
         buffer.setFlags(buffer.getFlags() | Buffer.FLAG_KEY_FRAME);
 
-        final int progressionValue = this.imageIndex++;
+        final int progressionValue = ++this.imageIndex;
         EventQueue.invokeLater(new Runnable() {
             public void run() {
               progressModel.setValue(progressionValue);
@@ -1859,7 +1835,8 @@ public class VideoPanel extends JPanel implements DialogView {
    * An object able to generate a frame of a video at a camera location.
    */
   private static abstract class FrameGenerator {
-    private Thread launchingThread;
+    private final Thread launchingThread;
+    private volatile boolean stopped;
 
     protected FrameGenerator() {
       this.launchingThread = Thread.currentThread();
@@ -1870,9 +1847,13 @@ public class VideoPanel extends JPanel implements DialogView {
     void dispose() {
     }
 
+    void stop() {
+      this.stopped = true;
+    }
+
     protected void checkLaunchingThreadIsntInterrupted() throws InterruptedIOException {
-      if (this.launchingThread.isInterrupted()) {
-        throw new InterruptedIOException("Lauching thread interrupted");
+      if (this.stopped || this.launchingThread.isInterrupted()) {
+        throw new InterruptedIOException("Video creation stopped");
       }
     }
   }
@@ -1881,7 +1862,7 @@ public class VideoPanel extends JPanel implements DialogView {
    * A frame generator using photo renderer.
    */
   private static class PhotoImageGenerator extends FrameGenerator {
-    private AbstractPhotoRenderer renderer;
+    private volatile AbstractPhotoRenderer renderer;
     private BufferedImage         image;
 
     public PhotoImageGenerator(Home home, int width, int height, String photoRendererClass,
@@ -1898,6 +1879,13 @@ public class VideoPanel extends JPanel implements DialogView {
       this.renderer.render(this.image, frameCamera, null);
       checkLaunchingThreadIsntInterrupted();
       return this.image;
+    }
+
+    @Override
+    void stop() {
+      super.stop();
+      AbstractPhotoRenderer renderer = this.renderer;
+      if (renderer != null) renderer.stop();
     }
 
     @Override
@@ -1926,7 +1914,12 @@ public class VideoPanel extends JPanel implements DialogView {
       this.image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
     }
 
-    public BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException {
+    @Override
+    synchronized void dispose() {
+      this.homeComponent3D.endOffscreenImagesCreation();
+    }
+
+    public synchronized BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException {
       try {
         checkLaunchingThreadIsntInterrupted();
         // Replace home camera with frameCamera to avoid animation interpolator in 3D component

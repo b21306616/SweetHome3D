@@ -3,6 +3,31 @@
 param([string]$Version = '7.6.2')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$image = Join-Path $root "install\windows\build\Arwana 3D Home Design"
+$jar = "Arwana3DHomeDesign-$Version.jar"
+$standalone = Get-FileHash -LiteralPath (Join-Path $root "install\$jar")
+$packaged = Get-FileHash -LiteralPath (Join-Path $image "app\$jar")
+if ($standalone.Hash -ne $packaged.Hash) { throw 'Launcher and standalone JAR differ' }
+$runtime = Get-Content -Raw -LiteralPath (Join-Path $image 'runtime\release')
+function Assert-X64Image([string]$File) {
+    $stream = [IO.BinaryReader]::new([IO.File]::OpenRead($File))
+    try {
+        $stream.BaseStream.Position = 0x3c
+        $stream.BaseStream.Position = $stream.ReadInt32()
+        if ($stream.ReadUInt32() -ne 0x4550 -or $stream.ReadUInt16() -ne 0x8664) {
+            throw "Expected x64 image in $File"
+        }
+    } finally { $stream.Dispose() }
+}
+Assert-X64Image (Join-Path $image 'runtime\bin\server\jvm.dll')
+Assert-X64Image (Join-Path $image 'Arwana 3D Home Design.exe')
+Get-ChildItem -LiteralPath (Join-Path $image 'runtime') -File -Recurse |
+    Where-Object { $_.Extension -in '.dll','.exe' } |
+    ForEach-Object { Assert-X64Image $_.FullName }
+if ($runtime -notmatch 'JAVA_VERSION="25[."]') {
+    throw 'Unexpected bundled Java runtime'
+}
+Write-Output "Java 25 x64 and matching SHA256 $($standalone.Hash)"
 $msi = Join-Path $root "install\windows\build\temp\msi\Arwana 3D Home Design-$Version.msi"
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase($msi, 0)

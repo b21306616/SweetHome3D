@@ -64,7 +64,7 @@ public interface DoorOrWindow extends PieceOfFurniture {
    * Returns <code>false</code> if the width and depth of the new door or window may 
    * not be changed independently from each other. When <code>false</code>, this door or window
    * will also make a hole in the wall when it's placed whatever its depth if its 
-   * {@link #isBoundToWall() bouldToWall} flag is <code>true</code>.
+   * {@link HomeDoorOrWindow#isBoundToWall() boundToWall} flag is <code>true</code>.
    * @since 5.5
    */
   public abstract boolean isWidthDepthDeformable();

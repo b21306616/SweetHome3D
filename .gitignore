@@ -1,20 +1,11 @@
 # Ant build output
 /build/
-/deploy/lib/
 
 # Generated installers and archives
 /install/*.jar
 /install/*.exe
 /install/*.zip
-/install/*.tgz
-/install/*.dmg
 /install/windows/build/
-/install/windows/SweetHome3D-*.exe
-/install/linux/x86/
-/install/linux/x64/
-/install/macosx/SweetHome3D-*/
-/install/macosx/10.4/SweetHome3D-*/
-/install/portable/SweetHome3D-*-portable/
 /install/source/
 /install/javadoc/
 
@@ -57,9 +48,3 @@ Desktop.ini
 
 # Bundled JARs, native libraries, ZIP patches, and model assets are build inputs.
 # Keep exclusions for generated packages scoped to their output directories.
-
-# Branded release output
-/install/windows/Arwana3DHomeDesign-*.exe
-/install/macosx/Arwana3DHomeDesign-*/
-/install/macosx/10.4/Arwana3DHomeDesign-*/
-/install/portable/Arwana3DHomeDesign-*-portable/

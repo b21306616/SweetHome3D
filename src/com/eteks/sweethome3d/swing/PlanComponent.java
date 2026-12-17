@@ -4492,7 +4492,11 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
     }
 
     if (icon.isWaitIcon() || icon.isErrorIcon()) {
-      paintPieceOfFurnitureIcon(g2D, piece, icon, pieceShape2D, planScale, backgroundColor);
+      if (icon.isErrorIcon()) {
+        paintPieceOfFurnitureIcon(g2D, piece, pieceShape2D, planScale, backgroundColor, paintMode);
+      } else {
+        paintPieceOfFurnitureIcon(g2D, piece, icon, pieceShape2D, planScale, backgroundColor);
+      }
       g2D.setPaint(foregroundColor);
       g2D.setStroke(pieceBorderStroke);
       g2D.draw(pieceShape2D);
@@ -6610,7 +6614,7 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
    * A proxy for the furniture icon seen from top.
    */
   private abstract static class PieceOfFurnitureTopViewIcon implements Icon {
-    private Icon icon;
+    private volatile Icon icon;
 
     public PieceOfFurnitureTopViewIcon(Icon icon) {
       this.icon = icon;
@@ -6756,11 +6760,47 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
   }
 
   /**
+   * Releases the shared thumbnail renderer after the last plan closes.
+   * Call on the event dispatch thread. The callback runs on the same thread
+   * when any active offscreen draw has finished and its universe is disposed.
+   */
+  public static void releaseFurnitureIconRenderer(Runnable afterRelease) {
+    PieceOfFurnitureModelIcon.releaseRenderer(afterRelease);
+  }
+
+  /**
    * A proxy for the furniture top view icon generated from its 3D model.
    */
   private static class PieceOfFurnitureModelIcon extends PieceOfFurnitureTopViewIcon {
     private static BranchGroup     sceneRoot;
     private static ExecutorService iconsCreationExecutor;
+
+    private static void releaseRenderer(Runnable afterRelease) {
+      ExecutorService worker = iconsCreationExecutor;
+      iconsCreationExecutor = null;
+      Runnable release = () -> {
+        try {
+          clearScene();
+        } finally {
+          EventQueue.invokeLater(afterRelease);
+        }
+      };
+      if (worker == null) {
+        release.run();
+      } else {
+        // Interrupting a draw may leave JOGL holding the Windows device context.
+        worker.execute(release);
+        worker.shutdown();
+      }
+    }
+
+    private static synchronized void clearScene() {
+      BranchGroup root = sceneRoot;
+      sceneRoot = null;
+      if (root != null && root.getUserData() instanceof SimpleUniverse universe) {
+        universe.cleanup();
+      }
+    }
 
     /**
      * Creates a top view icon proxy for a <code>piece</code> of furniture.
@@ -6798,8 +6838,10 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
                 if (iconsCreationExecutor == null) {
                   iconsCreationExecutor = Executors.newSingleThreadExecutor();
                 }
-                iconsCreationExecutor.execute(new Runnable() {
+                ExecutorService worker = iconsCreationExecutor;
+                worker.execute(new Runnable() {
                     public void run() {
+                      if (worker.isShutdown()) return;
                       setIcon(createIcon((Object3DBranch)object3dFactory.createObject3D(null, normalizedPiece, true),
                           pieceWidth, pieceDepth, pieceHeight, iconSize));
                       waitingComponent.repaint();
@@ -6865,8 +6907,7 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
         SimpleUniverse universe = (SimpleUniverse)sceneRoot.getUserData();
         Canvas3D canvas3D = universe.getCanvas();
         if (canvas3D.getWidth() != iconSize) {
-          universe.cleanup();
-          sceneRoot = null;
+          clearScene();
           return getSceneRoot(iconSize);
         }
       }
@@ -6892,13 +6933,30 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
       BranchGroup model = new BranchGroup();
       model.setCapability(BranchGroup.ALLOW_DETACH);
       model.addChild(modelTransformGroup);
-      BranchGroup sceneRoot = getSceneRoot(iconSize);
-      sceneRoot.addChild(model);
+      // Printing and the icon worker share one offscreen canvas and scene graph.
+      synchronized (PieceOfFurnitureModelIcon.class) {
+        try {
+          BranchGroup root = getSceneRoot(iconSize);
+          root.addChild(model);
+          try {
+            return renderIcon(root);
+          } finally {
+            root.removeChild(model);
+          }
+        } catch (javax.media.j3d.IllegalRenderingStateException ex) {
+          // A failed canvas cannot be reused. Fall back to the catalog icon for this piece.
+          clearScene();
+          return IconManager.getInstance().getErrorIcon();
+        }
+      }
+    }
+
+    private Icon renderIcon(BranchGroup root) {
 
       // Render scene with a white background
-      Background background = (Background)sceneRoot.getChild(0);
+      Background background = (Background)root.getChild(0);
       background.setColor(1, 1, 1);
-      Canvas3D canvas3D = ((SimpleUniverse)sceneRoot.getUserData()).getCanvas();
+      Canvas3D canvas3D = ((SimpleUniverse)root.getUserData()).getCanvas();
       canvas3D.renderOffScreenBuffer();
       canvas3D.waitForOffScreenRendering();
       BufferedImage imageWithWhiteBackgound = canvas3D.getOffScreenBuffer().getImage();
@@ -6920,7 +6978,6 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
         }
       }
 
-      sceneRoot.removeChild(model);
       return new ImageIcon(Toolkit.getDefaultToolkit().createImage(new MemoryImageSource(
           imageWithWhiteBackgound.getWidth(), imageWithWhiteBackgound.getHeight(),
           imageWithWhiteBackgoundPixels, 0, imageWithWhiteBackgound.getWidth())));

@@ -128,7 +128,8 @@ public class CatalogLight extends CatalogPieceOfFurniture implements Light {
                       boolean resizable, boolean deformable, boolean texturable,
                       BigDecimal price, BigDecimal valueAddedTaxPercentage) {
     this(id, name, description, icon, planIcon, model, width, depth, height, elevation, movable,
-        lightSources, null, modelRotation, creator, resizable, true, true, price, valueAddedTaxPercentage, null);
+        lightSources, null, modelRotation, creator, resizable, deformable, texturable,
+        price, valueAddedTaxPercentage, null);
   }
 
   /**

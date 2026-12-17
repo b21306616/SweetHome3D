@@ -23,6 +23,10 @@ import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -32,7 +36,6 @@ import java.util.Timer;
 import java.util.TimerTask;
 import java.util.UUID;
 
-import com.apple.eio.FileManager;
 import com.eteks.sweethome3d.model.Home;
 
 /**
@@ -189,28 +192,28 @@ public class OperatingSystem {
    * or when a character of a different type is encountered (letter vs digit). Then each numeric
    * or string subparts are compared to each other, strings being considered greater than null numbers
    * and pre release strings (i.e. alpha, beta, rc). Examples:<pre>
-   * "" < "1"
-   * "0" < "1.0"
-   * "1.2beta" < "1.2"
-   * "1.2beta" < "1.2beta2"
-   * "1.2beta" < "1.2.0"
-   * "1.2beta4" < "1.2beta10"
-   * "1.2beta4" < "1.2"
-   * "1.2beta4" < "1.2rc"
-   * "1.2alpha" < "1.2beta"
-   * "1.2beta" < "1.2rc"
-   * "1.2rc" < "1.2"
-   * "1.2rc" < "1.2a"
-   * "1.2" < "1.2a"
-   * "1.2.0" < "1.2a"
-   * "1.2a" < "1.2b"
-   * "1.2a" < "1.2.1"
-   * "1.7.0_11" < "1.7.0_12"
-   * "1.7.0_11rc1" < "1.7.0_11rc2"
-   * "1.7.0_11rc" < "1.7.0_11"
-   * "1.7.0_9" < "1.7.0_11rc"
-   * "1.2" < "1.2.1"
-   * "1.2" < "1.2.0.1"
+   * "" &lt; "1"
+   * "0" &lt; "1.0"
+   * "1.2beta" &lt; "1.2"
+   * "1.2beta" &lt; "1.2beta2"
+   * "1.2beta" &lt; "1.2.0"
+   * "1.2beta4" &lt; "1.2beta10"
+   * "1.2beta4" &lt; "1.2"
+   * "1.2beta4" &lt; "1.2rc"
+   * "1.2alpha" &lt; "1.2beta"
+   * "1.2beta" &lt; "1.2rc"
+   * "1.2rc" &lt; "1.2"
+   * "1.2rc" &lt; "1.2a"
+   * "1.2" &lt; "1.2a"
+   * "1.2.0" &lt; "1.2a"
+   * "1.2a" &lt; "1.2b"
+   * "1.2a" &lt; "1.2.1"
+   * "1.7.0_11" &lt; "1.7.0_12"
+   * "1.7.0_11rc1" &lt; "1.7.0_11rc2"
+   * "1.7.0_11rc" &lt; "1.7.0_11"
+   * "1.7.0_9" &lt; "1.7.0_11rc"
+   * "1.2" &lt; "1.2.1"
+   * "1.2" &lt; "1.2.0.1"
    *
    * "1.2" = "1.2.0.0" (missing information is considered as 0)
    * "1.2beta4" = "1.2 beta-4" (punctuation, space or missing punctuation doesn't influence result)
@@ -306,6 +309,38 @@ public class OperatingSystem {
     File temporaryFile = File.createTempFile(prefix, suffix, temporaryFolder);
     temporaryFile.deleteOnExit();
     return temporaryFile;
+  }
+
+  /**
+   * Installs a library without deleting the current version before the new
+   * file has been copied. Reopening the installed file is a no-op.
+   */
+  public static void installLibrary(File library, File folder) throws IOException {
+    Path source = library.toPath();
+    Path target = folder.toPath().resolve(library.getName());
+    if (!Files.isRegularFile(source) || Files.size(source) == 0) {
+      throw new IOException("Missing or empty library " + source);
+    }
+    if (Files.exists(target) && Files.isSameFile(source, target)) {
+      return;
+    }
+    Files.createDirectories(folder.toPath());
+    Path copy = Files.createTempFile(folder.toPath(), "install-", ".tmp");
+    try {
+      try (var out = Files.newOutputStream(copy)) {
+        long length = Files.copy(source, out);
+        if (length == 0 || length != Files.size(source)) {
+          throw new IOException("Incomplete library copy " + source);
+        }
+      }
+      try {
+        Files.move(copy, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      } catch (AtomicMoveNotSupportedException ex) {
+        Files.move(copy, target, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } finally {
+      Files.deleteIfExists(copy);
+    }
   }
 
   /**
@@ -456,9 +491,7 @@ public class OperatingSystem {
    */
   public static File getDefaultApplicationFolder() throws IOException {
     File userApplicationFolder;
-    if (isMacOSX()) {
-      userApplicationFolder = new File(MacOSXFileManager.getApplicationSupportFolder());
-    } else if (isWindows()) {
+    if (isWindows()) {
       String appData = System.getenv("APPDATA");
       userApplicationFolder = appData != null
           ? new File(appData)
@@ -473,19 +506,5 @@ public class OperatingSystem {
     }
     return new File(userApplicationFolder,
         EDITOR_SUB_FOLDER + File.separator + APPLICATION_SUB_FOLDER);
-  }
-
-  /**
-   * File manager class that accesses to Mac OS X specifics.
-   * Do not invoke methods of this class without checking first if
-   * <code>os.name</code> System property is <code>Mac OS X</code>.
-   * This class requires some classes of <code>com.apple.eio</code> package
-   * to compile.
-   */
-  private static class MacOSXFileManager {
-    public static String getApplicationSupportFolder() throws IOException {
-      // Find application support folder (0x61737570) for user domain (-32763)
-      return FileManager.findFolder((short)-32763, 0x61737570);
-    }
   }
 }

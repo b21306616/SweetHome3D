@@ -1492,7 +1492,7 @@ public class HomePieceOfFurniture extends HomeObject implements PieceOfFurniture
   /**
    * Returns <code>true</code> if model center should be always centered at the origin
    * when model rotation isn't <code>null</code>.
-   * @return <code>false</code> by default if version < 5.5
+   * @return <code>false</code> by default if version &lt; 5.5
    * @since 5.5
    */
   public boolean isModelCenteredAtOrigin() {
@@ -1503,7 +1503,7 @@ public class HomePieceOfFurniture extends HomeObject implements PieceOfFurniture
    * Sets whether model center should be always centered at the origin
    * when model rotation isn't <code>null</code>.
    * This method should be called only to keep unchanged the (wrong) location
-   * of a rotated model created with version < 5.5.
+   * of a rotated model created with version &lt; 5.5.
    * @since 5.5
    */
   public void setModelCenteredAtOrigin(boolean modelCenteredAtOrigin) {
@@ -1573,13 +1573,16 @@ public class HomePieceOfFurniture extends HomeObject implements PieceOfFurniture
    * @since 6.0
    */
   public void setModelTransformations(Transformation [] modelTransformations) {
+    if (modelTransformations != null && modelTransformations.length == 0) {
+      modelTransformations = null;
+    }
     if (!Arrays.equals(modelTransformations, this.modelTransformations)) {
       Transformation [] oldModelTransformations = this.modelTransformations;
-      this.modelTransformations = modelTransformations != null && modelTransformations.length > 0
+      this.modelTransformations = modelTransformations != null
           ? modelTransformations.clone()
           : null;
-      firePropertyChange(Property.MODEL_MATERIALS.name(), oldModelTransformations, modelTransformations);
-     }
+      firePropertyChange(Property.MODEL_TRANSFORMATIONS.name(), oldModelTransformations, modelTransformations);
+    }
   }
 
   /**

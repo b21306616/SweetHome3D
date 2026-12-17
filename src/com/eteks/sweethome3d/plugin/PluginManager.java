@@ -19,17 +19,11 @@
  */
 package com.eteks.sweethome3d.plugin;
 
-import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
-import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.net.URLEncoder;
@@ -57,6 +51,8 @@ import com.eteks.sweethome3d.model.Library;
 import com.eteks.sweethome3d.model.RecorderException;
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.OperatingSystem;
+import com.eteks.sweethome3d.tools.TemporaryURLContent;
+import com.eteks.sweethome3d.tools.URLContent;
 import com.eteks.sweethome3d.viewcontroller.HomeController;
 
 /**
@@ -113,9 +109,13 @@ public class PluginManager {
           Arrays.sort(pluginFiles, Collections.reverseOrder(OperatingSystem.getFileVersionComparator()));
           for (File pluginFile : pluginFiles) {
             try {
-              loadPlugins(pluginFile.toURI().toURL(), pluginFile.getAbsolutePath());
-            } catch (MalformedURLException ex) {
-              // Files are supposed to exist !
+              // A URLClassLoader keeps the archive open. Let the current session
+              // finish using its copy when the installed plug-in is removed or updated.
+              URL url = TemporaryURLContent.copyToTemporaryURLContent(
+                  new URLContent(pluginFile.toURI().toURL())).getURL();
+              loadPlugins(url, pluginFile.getAbsolutePath());
+            } catch (IOException ex) {
+              // Ignore inaccessible plug-ins.
             }
           }
         }
@@ -417,29 +417,7 @@ public class PluginManager {
           || this.pluginFolders.length == 0) {
         throw new RecorderException("Can't access to plugins folder");
       }
-      String pluginFileName = new File(pluginPath).getName();
-      File destinationFile = new File(this.pluginFolders [0], pluginFileName);
-
-      // Copy furnitureCatalogFile to furniture plugin folder
-      InputStream tempIn = null;
-      OutputStream tempOut = null;
-      try {
-        tempIn = new BufferedInputStream(new FileInputStream(pluginPath));
-        this.pluginFolders [0].mkdirs();
-        tempOut = new FileOutputStream(destinationFile);
-        byte [] buffer = new byte [8192];
-        int size;
-        while ((size = tempIn.read(buffer)) != -1) {
-          tempOut.write(buffer, 0, size);
-        }
-      } finally {
-        if (tempIn != null) {
-          tempIn.close();
-        }
-        if (tempOut != null) {
-          tempOut.close();
-        }
-      }
+      OperatingSystem.installLibrary(new File(pluginPath), this.pluginFolders [0]);
     } catch (IOException ex) {
       throw new RecorderException(
           "Can't write " + pluginPath +  " in plugins folder", ex);

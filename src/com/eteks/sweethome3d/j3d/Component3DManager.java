@@ -24,14 +24,6 @@ import java.awt.GraphicsConfigTemplate;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
-import java.awt.Window;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.awt.event.HierarchyEvent;
-import java.awt.event.HierarchyListener;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -40,22 +32,18 @@ import javax.media.j3d.Canvas3D;
 import javax.media.j3d.GraphicsConfigTemplate3D;
 import javax.media.j3d.IllegalRenderingStateException;
 import javax.media.j3d.ImageComponent2D;
-import javax.media.j3d.RenderingError;
 import javax.media.j3d.RenderingErrorListener;
 import javax.media.j3d.Screen3D;
 import javax.media.j3d.View;
 import javax.media.j3d.VirtualUniverse;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
-import com.eteks.sweethome3d.tools.OperatingSystem;
 import com.sun.j3d.utils.universe.SimpleUniverse;
 import com.sun.j3d.utils.universe.Viewer;
 import com.sun.j3d.utils.universe.ViewingPlatform;
 
 /**
  * Manager of <code>Canvas3D</code> instantiations and Java 3D error listeners.
- * Note: this class is compatible with Java 3D 1.3 at runtime but requires Java 3D 1.5 to compile.
  * @author Emmanuel Puybaret
  */
 public class Component3DManager {
@@ -64,9 +52,7 @@ public class Component3DManager {
   private static Component3DManager instance;
 
   private RenderingErrorObserver renderingErrorObserver;
-  // The Java 3D listener matching renderingErrorObserver
-  // (use Object class to ensure Component3DManager class can run with Java 3D 1.3.1)
-  private Object                 renderingErrorListener;
+  private RenderingErrorListener renderingErrorListener;
   private Boolean                offScreenImageSupported;
   private GraphicsConfiguration  defaultScreenConfiguration;
   private int                    depthSize;
@@ -82,14 +68,11 @@ public class Component3DManager {
       }
       GraphicsConfigTemplate3D template = createGraphicsConfigurationTemplate3D(preferredDepthSize);
       this.defaultScreenConfiguration = createScreenConfiguration(template);
-      if (OperatingSystem.isWindows()) {
-        if (!isOffScreenImageSupported()) {
-          // Try again with default depth size
-          template = createGraphicsConfigurationTemplate3D(new GraphicsConfigTemplate3D().getDepthSize());
-          this.defaultScreenConfiguration = createScreenConfiguration(template);
-          // Reset offscreen support flag
-          this.offScreenImageSupported = null;
-        }
+      if (!isOffScreenImageSupported()) {
+        // Try again with default depth size
+        template = createGraphicsConfigurationTemplate3D(new GraphicsConfigTemplate3D().getDepthSize());
+        this.defaultScreenConfiguration = createScreenConfiguration(template);
+        this.offScreenImageSupported = null;
       }
       this.depthSize = template.getDepthSize();
     } else {
@@ -155,7 +138,7 @@ public class Component3DManager {
   /**
    * Returns an instance of this singleton.
    */
-  public static Component3DManager getInstance() {
+  public static synchronized Component3DManager getInstance() {
     if (instance == null) {
       instance = new Component3DManager();
     }
@@ -165,22 +148,29 @@ public class Component3DManager {
   /**
    * Sets the current rendering error listener bound to <code>VirtualUniverse</code>.
    */
-  public void setRenderingErrorObserver(RenderingErrorObserver observer) {
-    try {
-      Class.forName("javax.media.j3d.RenderingErrorListener");
-      this.renderingErrorListener = RenderingErrorListenerManager.setRenderingErrorObserver(
-          observer, this.renderingErrorListener);
-      this.renderingErrorObserver = observer;
-    } catch (ClassNotFoundException ex) {
-      // As RenderingErrorListener and addRenderingErrorListener are available since Java 3D 1.5,
-      // use the default rendering error reporting if Sweet Home 3D is linked to a previous version
+  public synchronized void setRenderingErrorObserver(RenderingErrorObserver observer) {
+    if (this.renderingErrorListener != null) {
+      VirtualUniverse.removeRenderingErrorListener(this.renderingErrorListener);
+      this.renderingErrorListener = null;
+    }
+    this.renderingErrorObserver = observer;
+    // Restoring an absent observer after an offscreen render must unregister the listener.
+    if (observer != null) {
+      this.renderingErrorListener = error -> {
+        // Offscreen failures are handled by the individual image or thumbnail
+        // operation. They shouldn't force the desktop to close every project.
+        if (error.getCanvas3D() == null || !error.getCanvas3D().isOffScreen()) {
+          observer.errorOccured(error.getErrorCode(), error.getErrorMessage());
+        }
+      };
+      VirtualUniverse.addRenderingErrorListener(this.renderingErrorListener);
     }
   }
 
   /**
    * Returns the current rendering error listener bound to <code>VirtualUniverse</code>.
    */
-  public RenderingErrorObserver getRenderingErrorObserver() {
+  public synchronized RenderingErrorObserver getRenderingErrorObserver() {
     return this.renderingErrorObserver;
   }
 
@@ -194,9 +184,6 @@ public class Component3DManager {
     if (this.offScreenImageSupported == null) {
       if ("false".equalsIgnoreCase(System.getProperty(CHECK_OFF_SCREEN_IMAGE_SUPPORT, "true"))) {
         this.offScreenImageSupported = Boolean.FALSE;
-      } else if (OperatingSystem.isMacOSX()) {
-        // Avoid testing under macOS where it can lead to deadlocks during getOffScreenImage call with JOGL 2.4
-        this.offScreenImageSupported = Boolean.TRUE;
       } else {
         SimpleUniverse universe = null;
         try {
@@ -257,49 +244,6 @@ public class Component3DManager {
         canvas3D = new ObservedCanvas3D(configuration, offscreen, renderingObserver);
       } else {
         canvas3D = new Canvas3D(configuration, offscreen);
-      }
-
-      if (!offscreen
-          && OperatingSystem.isLinux()
-          && OperatingSystem.isJavaVersionGreaterOrEqual("1.7")) {
-        // Add a listener to the parent window once known that will repaint the canvas in 100 ms
-        // when the window is activated / deactivated to avoid keeping an empty canvas
-        final WindowListener parentActivationListener = new WindowAdapter() {
-            private Timer timer;
-
-            @Override
-            public void windowActivated(WindowEvent ev) {
-              if (this.timer == null) {
-                this.timer = new Timer(100, new ActionListener() {
-                    public void actionPerformed(ActionEvent ev) {
-                      canvas3D.repaint();
-                    }
-                  });
-                this.timer.setRepeats(false);
-              }
-              this.timer.restart();
-            }
-
-            @Override
-            public void windowDeactivated(WindowEvent ev) {
-              windowActivated(null);
-            }
-          };
-        canvas3D.addHierarchyListener(new HierarchyListener() {
-            private Window parentWindow;
-
-            public void hierarchyChanged(HierarchyEvent ev) {
-              Window window = SwingUtilities.windowForComponent(canvas3D);
-              if (window != null) {
-                if (this.parentWindow != window) {
-                  window.addWindowListener(parentActivationListener);
-                }
-              } else if (this.parentWindow != null) {
-                this.parentWindow.removeWindowListener(parentActivationListener);
-              }
-              this.parentWindow = window;
-            }
-          });
       }
 
       return canvas3D;
@@ -368,21 +312,17 @@ public class Component3DManager {
    * @throws IllegalRenderingStateException  if the image couldn't be created.
    */
   public BufferedImage getOffScreenImage(View view, int width, int height)  {
-    Canvas3D offScreenCanvas = null;
-    RenderingErrorObserver previousRenderingErrorObserver = getRenderingErrorObserver();
+    // Listen only for this canvas. Overlapping renders must never replace or
+    // inadvertently restore an obsolete application-wide observer.
+    Canvas3D offScreenCanvas = getOffScreenCanvas3D(width, height);
+    CountDownLatch latch = new CountDownLatch(1);
+    RenderingErrorListener listener = error -> {
+      if (error.getCanvas3D() == offScreenCanvas) {
+        latch.countDown();
+      }
+    };
+    VirtualUniverse.addRenderingErrorListener(listener);
     try {
-      // Replace current rendering error observer by a listener that counts down
-      // a latch to check further if a rendering error happened during off screen rendering
-      // (rendering error listener is called from a notification thread)
-      final CountDownLatch latch = new CountDownLatch(1);
-      setRenderingErrorObserver(new RenderingErrorObserver() {
-          public void errorOccured(int errorCode, String errorMessage) {
-            latch.countDown();
-          }
-        });
-
-      // Create an off screen canvas and bind it to view
-      offScreenCanvas = getOffScreenCanvas3D(width, height);
       view.addCanvas3D(offScreenCanvas);
 
       // Render off screen canvas
@@ -402,17 +342,14 @@ public class Component3DManager {
       ex2.initCause(ex);
       throw ex2;
     } finally {
-      if (offScreenCanvas != null) {
-        view.removeCanvas3D(offScreenCanvas);
-        try {
-          // Free off screen buffer and context
-          offScreenCanvas.setOffScreenBuffer(null);
-        } catch (NullPointerException ex) {
-          // Java 3D 1.3 may throw an exception
+      try {
+        if (offScreenCanvas.getView() == view) {
+          view.removeCanvas3D(offScreenCanvas);
         }
+        offScreenCanvas.setOffScreenBuffer(null);
+      } finally {
+        VirtualUniverse.removeRenderingErrorListener(listener);
       }
-      // Reset previous rendering error listener
-      setRenderingErrorObserver(previousRenderingErrorObserver);
     }
   }
 
@@ -421,27 +358,6 @@ public class Component3DManager {
    */
   public static interface RenderingErrorObserver {
     void errorOccured(int errorCode, String errorMessage);
-  }
-
-  /**
-   * Manages Java 3D 1.5 <code>RenderingErrorListener</code> change matching the given
-   * rendering error observer.
-   */
-  private static class RenderingErrorListenerManager {
-    public static Object setRenderingErrorObserver(final RenderingErrorObserver observer,
-                                                   Object previousRenderingErrorListener) {
-      if (previousRenderingErrorListener != null) {
-        VirtualUniverse.removeRenderingErrorListener(
-            (RenderingErrorListener)previousRenderingErrorListener);
-      }
-      RenderingErrorListener renderingErrorListener = new RenderingErrorListener() {
-        public void errorOccurred(RenderingError error) {
-          observer.errorOccured(error.getErrorCode(), error.getErrorMessage());
-        }
-      };
-      VirtualUniverse.addRenderingErrorListener(renderingErrorListener);
-      return renderingErrorListener;
-    }
   }
 
   /**
@@ -470,7 +386,6 @@ public class Component3DManager {
    */
   private static class ObservedCanvas3D extends Canvas3D {
     private final RenderingObserver renderingObserver;
-    private final boolean           paintDelayed;
     private Timer timer;
 
     private ObservedCanvas3D(GraphicsConfiguration graphicsConfiguration,
@@ -478,10 +393,6 @@ public class Component3DManager {
                              RenderingObserver renderingObserver) {
       super(graphicsConfiguration, offScreen);
       this.renderingObserver = renderingObserver;
-      // Under Windows with Java 7 and above, delay the rendering of the canvas 3D when
-      // it's repainted (i.e. it's resized, moved or partially hidden) to avoid it to get grayed
-      this.paintDelayed = OperatingSystem.isWindows()
-          && OperatingSystem.isJavaVersionGreaterOrEqual("1.7");
     }
 
     @Override
@@ -501,23 +412,27 @@ public class Component3DManager {
 
     @Override
     public void paint(Graphics g) {
-      if (this.paintDelayed) {
-        if (this.timer == null) {
-          this.timer = new Timer(100, new ActionListener() {
-              public void actionPerformed(ActionEvent ev) {
-                Graphics g = getGraphics();
-                if (g != null) {
-                  ObservedCanvas3D.super.paint(g);
-                  g.dispose();
-                }
-              }
-            });
-          this.timer.setRepeats(false);
-        }
-        this.timer.restart();
-      } else {
-        super.paint(g);
+      // During a Windows resize wait for the canvas to settle before repainting.
+      if (this.timer == null) {
+        this.timer = new Timer(100, ev -> {
+          Graphics graphics = getGraphics();
+          if (graphics != null) {
+            try {
+              ObservedCanvas3D.super.paint(graphics);
+            } finally {
+              graphics.dispose();
+            }
+          }
+        });
+        this.timer.setRepeats(false);
       }
+      this.timer.restart();
+    }
+
+    @Override
+    public void removeNotify() {
+      if (this.timer != null) this.timer.stop();
+      super.removeNotify();
     }
   }
 }

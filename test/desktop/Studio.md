@@ -4,6 +4,8 @@ Windows 11 x64 · Java 25 · FlatLaf 3.8 · Arwana 7.6.2 · 15 December 2026
 
 Compare the [previous interface](screens/Before.png) with the [redesigned interface](screens/After.png). The sheets show the same Studio example and comparable dialogs. They record the design review during development. For the packaged build, see the full-size [Welcome](screens/Welcome.png) and [editor](screens/Editor.png) captures.
 
+See the [Windows audit](WindowsAudit.md) for the toolbar and compact Welcome comparisons and the current verification boundary.
+
 ## Screen inventory
 
 | Area | Coverage | Images |
@@ -37,9 +39,13 @@ ant -f test/desktop/build.xml
 .\test\desktop\VerifyInstaller.ps1
 .\test\desktop\VerifyLaunch.ps1
 .\test\desktop\ReviewUI.ps1
-.\test\desktop\ReviewUI.ps1 -Scenarios after -Scales 1.25,1.5,2
-.\test\desktop\ReviewUI.ps1 -Scenarios locales
+.\test\desktop\ReviewUI.ps1 -Scenarios after -Scales '1.25','1.5','2'
+.\test\desktop\ReviewUI.ps1 -Scenarios welcomeLanguages,locales -Scales '1','1.25','1.5','2'
+.\test\desktop\ReviewUI.ps1 -Scenarios session,batch
+.\test\desktop\ReviewUI.ps1 -Scenarios capture,toolbar,tour -Scales '2'
 ```
+
+Run these tests separately from the upstream suite on an unlocked desktop. The language checks capture Welcome at normal and minimum sizes and open Preferences for each supported language. The session test repeats 100 editing cycles. The batch check stops and restarts photo creation with conflicting camera names. See the [audit report](WindowsAudit.md) for the comparison screenshots.
 
 To compare a saved pre-redesign application, use `ReviewUI.ps1 -Scenarios before -Jar out/baseline.jar` with that JAR. Compare the individual PNGs in `out/ui-before-1` and `out/ui-after-1`. The baseline binary is a local build artifact.
 

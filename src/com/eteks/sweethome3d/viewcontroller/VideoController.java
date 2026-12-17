@@ -168,7 +168,7 @@ public class VideoController implements Controller {
       this.aspectRatio = aspectRatio;
       this.propertyChangeSupport.firePropertyChange(Property.ASPECT_RATIO.name(), oldAspectRatio, aspectRatio);
       this.home.getEnvironment().setVideoAspectRatio(this.aspectRatio);
-      setHeight(Math.round(this.width / this.aspectRatio.getValue()), false);
+      setHeight(this.home.getEnvironment().getVideoHeight(), false);
     }
   }
 
@@ -183,10 +183,11 @@ public class VideoController implements Controller {
    * Sets the frame rate of the video.
    */
   public void setFrameRate(int frameRate) {
+    if (frameRate <= 0) frameRate = 25;
     if (this.frameRate != frameRate) {
       int oldFrameRate = this.frameRate;
       this.frameRate = frameRate;
-      this.propertyChangeSupport.firePropertyChange(Property.QUALITY.name(), oldFrameRate, frameRate);
+      this.propertyChangeSupport.firePropertyChange(Property.FRAME_RATE.name(), oldFrameRate, frameRate);
       this.home.getEnvironment().setVideoFrameRate(this.frameRate);
     }
   }
@@ -210,10 +211,10 @@ public class VideoController implements Controller {
       int oldWidth = this.width;
       this.width = width;
       this.propertyChangeSupport.firePropertyChange(Property.WIDTH.name(), oldWidth, width);
-      if (updateHeight) {
-        setHeight(Math.round(width / this.aspectRatio.getValue()), false);
-      }
       this.home.getEnvironment().setVideoWidth(this.width);
+      if (updateHeight) {
+        setHeight(this.home.getEnvironment().getVideoHeight(), false);
+      }
     }
   }
 
@@ -253,9 +254,10 @@ public class VideoController implements Controller {
    * Sets the rendering quality of the video.
    */
   public void setQuality(int quality) {
+    quality = Math.clamp(quality, 0, getQualityLevelCount() - 1);
     if (this.quality != quality) {
       int oldQuality = this.quality;
-      this.quality = Math.min(quality, getQualityLevelCount() - 1);
+      this.quality = quality;
       this.propertyChangeSupport.firePropertyChange(Property.QUALITY.name(), oldQuality, quality);
       this.home.getEnvironment().setVideoQuality(this.quality);
     }
@@ -273,6 +275,9 @@ public class VideoController implements Controller {
    * @since 6.0
    */
   public void setSpeed(float speed) {
+    // Use the home default for malformed speed metadata. A zero divisor
+    // would turn even a short move into billions of interpolated cameras.
+    if (!Float.isFinite(speed) || speed <= 0) speed = 2400f / 3600;
     if (this.speed != speed) {
       float oldSpeed = this.speed;
       this.speed = speed;

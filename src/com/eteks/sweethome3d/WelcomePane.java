@@ -62,7 +62,8 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     brand.setIconTextGap(10);
     hero.add(brand,c);
     c.insets = new Insets(18,0,16,0);
-    hero.add(StudioTheme.heading(text("welcome"),29),c);
+    JLabel greeting = StudioTheme.heading(text("welcome"),29);
+    hero.add(greeting,c);
     JButton create = new JButton(text("create"));
     StudioTheme.primary(create);
     create.addActionListener(e -> app.addHome(app.createHome()));
@@ -163,6 +164,26 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     footer.add(tour,BorderLayout.LINE_END);
     add(footer,BorderLayout.SOUTH);
     Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+    // At 200% scale the available desktop may be only 510 logical pixels tall.
+    // Keep the first example row and its labels in view without shrinking the controls.
+    frame.addComponentListener(new ComponentAdapter() {
+      private boolean compact;
+      public void componentResized(ComponentEvent event) {
+        boolean small = frame.getHeight() < 590;
+        if (newProfile && !prefs.getHomeExamples().isEmpty()) {
+          files.setVisible(frame.getHeight() >= 490);
+        }
+        if (small == compact) return;
+        compact = small;
+        hero.setBorder(BorderFactory.createEmptyBorder(small ? 8 : 28, 28, small ? 8 : 30, 28));
+        GridBagLayout layout = (GridBagLayout)hero.getLayout();
+        GridBagConstraints constraints = layout.getConstraints(greeting);
+        constraints.insets = small ? new Insets(5,0,5,0) : new Insets(18,0,16,0);
+        layout.setConstraints(greeting, constraints);
+        body.setBorder(BorderFactory.createEmptyBorder(small ? 8 : 20, 28, small ? 8 : 20, 28));
+        revalidate();
+      }
+    });
     frame.setSize(Math.min(960,bounds.width),Math.min(744,bounds.height));
     frame.setMinimumSize(new Dimension(Math.min(660,bounds.width),Math.min(450,bounds.height)));
     frame.setLocationRelativeTo(null);

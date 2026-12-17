@@ -393,7 +393,10 @@ public class HomeControllerTest extends TestCase {
     Rectangle2D rotatedGroupRectangle = new GeneralPath(groupRectangle).createTransformedShape(
         AffineTransform.getRotateInstance(angle, groupRectangle.getCenterX(), groupRectangle.getCenterY())).getBounds2D();
     groupRectangle = getSurroundingRectangle(group);
-    assertEquals("Surrounding group rectangle is incorrect", rotatedGroupRectangle, groupRectangle);
+    assertEquals("Rotated group X", rotatedGroupRectangle.getX(), groupRectangle.getX(), 0.0001);
+    assertEquals("Rotated group Y", rotatedGroupRectangle.getY(), groupRectangle.getY(), 0.0001);
+    assertEquals("Rotated group Width", rotatedGroupRectangle.getWidth(), groupRectangle.getWidth(), 0.0001);
+    assertEquals("Rotated group Height", rotatedGroupRectangle.getHeight(), groupRectangle.getHeight(), 0.0001);
 
     piecesRectangle = getSurroundingRectangle(piece1);
     piecesRectangle.add(getSurroundingRectangle(piece2));

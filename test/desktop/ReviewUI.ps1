@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$Jar = "install/Arwana3DHomeDesign-7.6.2.jar",
-    [ValidateSet('before','after','files','capture','locales','details','tour','example','recent','direct','recovery','broken')]
-    [string[]]$Scenarios = @('tour','example','direct','recent','broken','recovery','capture','details','files','after'),
+    [ValidateSet('batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','recent','direct','recovery','broken')]
+    [string[]]$Scenarios = @('tour','example','direct','recent','broken','recovery','capture','toolbar','session','batch','details','files','after'),
     [ValidateSet('1','1.25','1.5','2')]
     [string[]]$Scales = @('1')
 )
@@ -16,13 +16,15 @@ try {
     }
     foreach ($scale in $Scales) {
         foreach ($scenario in $Scenarios) {
-            $test = if ($scenario -in @('tour','example','recent','direct','recovery','broken')) {
+            $test = if ($scenario -in @('welcomeLanguages','tour','example','recent','direct','recovery','broken')) {
                 'WelcomeTest'
             } else {
                 'ScreenReview'
             }
             $folder = "out/ui-$scenario-$scale"
-            java --enable-native-access=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED `
+            $profile = (New-Item -ItemType Directory -Path "out/review-$([guid]::NewGuid())").FullName
+            java "-Djava.util.prefs.PreferencesFactory=LaunchPreferences" "-Dcom.eteks.sweethome3d.preferencesFolder=$profile" `
+                "-Dcom.eteks.sweethome3d.applicationFolders=$profile" --enable-native-access=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED `
                 --add-opens=java.desktop/sun.awt=ALL-UNNAMED "-Dsun.java2d.uiScale=$scale" `
                 "-Djogamp.gluegen.UseTempJarCache=false" "-Duser.home=$PWD/out/desktop" `
                 "-Djava.library.path=out/desktop/java3d-1.6/windows/amd64;out/desktop/yafaray/windows/x64" `

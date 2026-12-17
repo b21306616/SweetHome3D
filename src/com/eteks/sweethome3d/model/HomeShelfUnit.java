@@ -118,7 +118,7 @@ public class HomeShelfUnit extends HomePieceOfFurniture implements ShelfUnit {
   /**
    * Sets the coordinates of the shelf box(es) in which other objects can be placed in this shelf.
    * Once this light is updated, listeners added to this light will receive a change notification.
-   * @param shelfElevations elevation of the shelves
+   * @param shelfBoxes the bounding boxes of the shelves
    */
   public void setShelfBoxes(BoxBounds [] shelfBoxes) {
     if (!Arrays.equals(shelfBoxes, this.shelfBoxes)) {

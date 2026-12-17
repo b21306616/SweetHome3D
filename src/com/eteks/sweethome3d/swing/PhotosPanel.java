@@ -46,22 +46,13 @@ import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.FileImageOutputStream;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractListModel;
 import javax.swing.ActionMap;
@@ -128,7 +119,9 @@ public class PhotosPanel extends JPanel implements DialogView {
   private JLabel                   fileFormatLabel;
   private JComboBox<String> fileFormatComboBox;
   private String                   dialogTitle;
-  private ExecutorService          photosCreationExecutor;
+  private boolean                  photosRunning;
+  private volatile boolean         photosCancelled;
+  private volatile AbstractPhotoRenderer activeRenderer;
   private JButton                  startStopButton;
   private JButton                  closeButton;
 
@@ -573,25 +566,20 @@ public class PhotosPanel extends JPanel implements DialogView {
           if (this.home.getName() != null) {
             fileName += contentManager.getPresentationName(this.home.getName(), ContentManager.ContentType.SWEET_HOME_3D);
             if (contentManager instanceof FileContentManager) {
-              fileName = fileName.substring(0,
-                  fileName.length()
-                  - ((FileContentManager)contentManager).getDefaultFileExtension(
-                      ContentManager.ContentType.SWEET_HOME_3D).length());
+              int dot = fileName.lastIndexOf('.');
+              if (dot > 0) fileName = fileName.substring(0, dot);
             }
             fileName += " - ";
           }
           fileName += camera.getName();
-          fileName = fileName.replaceAll("/|\\\\|:|;", "-").replace(File.pathSeparatorChar, '-').replace(File.separatorChar, '-');
-          if (contentManager instanceof FileContentManager) {
-            fileName += ((FileContentManager)contentManager).getDefaultFileExtension(
-                ContentManager.ContentType.valueOf(controller.getFileFormat()));
-          }
-          File cameraFile = new File(directory, fileName);
+          String extension = contentManager instanceof FileContentManager files
+              ? files.getDefaultFileExtension(ContentManager.ContentType.valueOf(controller.getFileFormat())) : "";
+          File cameraFile = MediaOutput.photoFile(directory, fileName, extension, cameraFiles.values());
           if (!overwriteConfirmed && cameraFile.exists()) {
             if (JOptionPane.showConfirmDialog(this,
                   this.preferences.getLocalizedString(PhotosPanel.class, "confirmOverwrite.message", directory),
                   this.preferences.getLocalizedString(PhotosPanel.class, "confirmOverwrite.title"), JOptionPane.YES_NO_OPTION)
-                 == JOptionPane.NO_OPTION) {
+                 != JOptionPane.YES_OPTION) {
               return;
             } else {
               overwriteConfirmed = true;
@@ -613,30 +601,23 @@ public class PhotosPanel extends JPanel implements DialogView {
       this.progressLabel.setText("");
       this.photoComponent.setImage(null);
 
-      // Compute photos in an other executor thread
       // Use a clone of home because the user can modify home during photos computation
       final Home home = this.home.clone();
       List<Selectable> emptySelection = Collections.emptyList();
       home.setSelectedItems(emptySelection);
-      this.photosCreationExecutor = Executors.newSingleThreadExecutor();
-      this.photosCreationExecutor.execute(new Runnable() {
-          public void run() {
-            computePhotos(home, cameraFiles);
-          }
-        });
+      this.photosCancelled = false;
+      this.photosRunning = true;
+      Thread.ofPlatform().name("Render photos").start(() -> computePhotos(home, cameraFiles));
     }
   }
 
-  /**
-   * Computes the photo of the given home.
-   * Caution : this method must be thread safe because it's called from an executor.
-   */
   private void computePhotos(Home home, final Map<Camera, File> cameraFiles) {
     BufferedImage image = null;
     boolean success = false;
     try {
       int photoIndex = 0;
       for (Map.Entry<Camera, File> cameraEntry : cameraFiles.entrySet()) {
+        if (this.photosCancelled) return;
         int quality = this.controller.getQuality();
         int imageWidth = this.controller.getWidth();
         int imageHeight = this.controller.getHeight();
@@ -649,6 +630,7 @@ public class PhotosPanel extends JPanel implements DialogView {
               quality == 2
                   ? AbstractPhotoRenderer.Quality.LOW
                   : AbstractPhotoRenderer.Quality.HIGH);
+          this.activeRenderer = photoRenderer;
           try {
             int bestImageHeight;
             // Update ratio if lens is fisheye or spherical
@@ -659,13 +641,14 @@ public class PhotosPanel extends JPanel implements DialogView {
             } else {
               bestImageHeight = imageHeight;
             }
-            if (this.photosCreationExecutor != null) {
+            if (!this.photosCancelled) {
               image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-              this.photoComponent.setImage(image);
+              showPreview(image);
               updateProgressBar(photoIndex++, cameraFiles.size());
               photoRenderer.render(image, camera, this.photoComponent);
             }
           } finally {
+            this.activeRenderer = null;
             photoRenderer.dispose();
           }
         } else {
@@ -674,29 +657,21 @@ public class PhotosPanel extends JPanel implements DialogView {
               home, this.preferences, this.object3dFactory, quality == 1, null);
           updateProgressBar(photoIndex++, cameraFiles.size());
           image = homeComponent3D.getOffScreenImage(imageWidth, imageHeight);
-          this.photoComponent.setImage(image);
+          showPreview(image);
         }
 
+        if (this.photosCancelled) return;
         try {
-          if (this.photosCreationExecutor != null) {
-            savePhoto(image, cameraEntry.getValue());
-          }
-        } catch (final IOException ex) {
-          showPhotoSaveError(ex);
-          return;
-        }
-
-        if (this.photosCreationExecutor == null) {
+          MediaOutput.savePhoto(image, cameraEntry.getValue().toPath(),
+              this.controller.getFileFormat(), this.controller.getFileCompressionQuality(), () -> this.photosCancelled);
+        } catch (IOException ex) {
+          if (!this.photosCancelled) showPhotoSaveError(ex);
           return;
         }
       }
       success = true;
-    } catch (OutOfMemoryError ex) {
-      showPhotosComputingError(ex);
-    } catch (IllegalStateException ex) {
-      showPhotosComputingError(ex);
-    } catch (IOException ex) {
-      showPhotosComputingError(ex);
+    } catch (OutOfMemoryError | IllegalStateException | IOException ex) {
+      if (!this.photosCancelled) showPhotosComputingError(ex);
     } finally {
       final boolean succeeded = success;
       EventQueue.invokeLater(new Runnable() {
@@ -706,21 +681,27 @@ public class PhotosPanel extends JPanel implements DialogView {
             sizeAndQualityPanel.setEnabled(true);
             sizeAndQualityPanel.setProportionsChoiceEnabled(true);
             fileFormatComboBox.setEnabled(true);
-            if (succeeded) {
+            if (succeeded && !photosCancelled) {
               statusLayout.show(statusPanel, END_CARD);
             } else {
               statusLayout.show(statusPanel, TIP_CARD);
             }
-            photosCreationExecutor = null;
+            photosRunning = false;
           }
         });
     }
   }
 
+  private void showPreview(BufferedImage image) {
+    EventQueue.invokeLater(() -> {
+      if (isDisplayable() && !photosCancelled) photoComponent.setImage(image);
+    });
+  }
+
   private void updateProgressBar(final int photoIndex, final int photoCount) {
-    final BoundedRangeModel progressModel = this.progressBar.getModel();
     EventQueue.invokeLater(new Runnable() {
         public void run() {
+          BoundedRangeModel progressModel = progressBar.getModel();
           progressModel.setMinimum(0);
           progressModel.setMaximum(photoCount);
           progressModel.setValue(photoIndex);
@@ -732,19 +713,12 @@ public class PhotosPanel extends JPanel implements DialogView {
    * Displays an error message box for save errors.
    */
   private void showPhotoSaveError(final Throwable ex) {
-    try {
-      EventQueue.invokeAndWait(new Runnable() {
-          public void run() {
-            String messageFormat = preferences.getLocalizedString(PhotosPanel.class, "savePhotosError.message");
-            SwingTools.showMessageDialog(PhotosPanel.this, String.format(messageFormat, ex.getMessage()),
-                preferences.getLocalizedString(PhotosPanel.class, "savePhotosError.title"), JOptionPane.ERROR_MESSAGE);
-          }
-        });
-    } catch (InterruptedException ex1) {
-      ex1.printStackTrace();
-    } catch (InvocationTargetException ex1) {
-      throw new RuntimeException(ex1);
-    }
+    EventQueue.invokeLater(() -> {
+      if (!isDisplayable() || photosCancelled) return;
+      String messageFormat = preferences.getLocalizedString(PhotosPanel.class, "savePhotosError.message");
+      SwingTools.showMessageDialog(PhotosPanel.this, String.format(messageFormat, ex.getMessage()),
+          preferences.getLocalizedString(PhotosPanel.class, "savePhotosError.title"), JOptionPane.ERROR_MESSAGE);
+    });
   }
 
   /**
@@ -753,6 +727,7 @@ public class PhotosPanel extends JPanel implements DialogView {
   public void showPhotosComputingError(Throwable exception) {
     EventQueue.invokeLater(new Runnable() {
         public void run() {
+          if (!isDisplayable() || photosCancelled) return;
           String title = preferences.getLocalizedString(PhotosPanel.class, "error.title");
           String message = preferences.getLocalizedString(PhotosPanel.class, "error.message");
           SwingTools.showMessageDialog(PhotosPanel.this, message, title, JOptionPane.ERROR_MESSAGE);
@@ -764,31 +739,13 @@ public class PhotosPanel extends JPanel implements DialogView {
    * Stops photos creation.
    */
   private void stopPhotosCreation() {
-    if (this.photosCreationExecutor != null) {
-      // Will interrupt executor thread
-      this.photosCreationExecutor.shutdownNow();
-      this.photosCreationExecutor = null;
-      this.startStopButton.setAction(getActionMap().get(ActionType.START_PHOTOS_CREATION));
+    if (this.photosRunning) {
+      this.photosCancelled = true;
+      this.startStopButton.setEnabled(false);
+      // Let Java 3D finish an offscreen draw. Interrupting it can invalidate the shared context.
+      AbstractPhotoRenderer renderer = this.activeRenderer;
+      if (renderer != null) renderer.stop();
     }
-  }
-
-  /**
-   * Saves the given <code>image</code>.
-   */
-  private void savePhoto(BufferedImage image, File file) throws IOException {
-    String fileFormat = this.controller.getFileFormat();
-    Iterator<ImageWriter> iter = ImageIO.getImageWritersByFormatName(fileFormat);
-    ImageWriter writer = (ImageWriter)iter.next();
-    ImageWriteParam writeParam = writer.getDefaultWriteParam();
-    if ("JPEG".equals(fileFormat)) {
-      writeParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-      writeParam.setCompressionQuality(this.controller.getFileCompressionQuality());
-    }
-    FileImageOutputStream output = new FileImageOutputStream(file);
-    writer.setOutput(output);
-    writer.write(null, new IIOImage(image, null, null), writeParam);
-    writer.dispose();
-    output.close();
   }
 
   /**
