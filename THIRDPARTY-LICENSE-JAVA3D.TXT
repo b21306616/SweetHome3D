@@ -1,7 +1,7 @@
 The following additional provisions apply to Java 3D third party software 
 files included as part of this product.
 
-Java 3D libraries are used to add 3D support in Sweet Home 3D.
+Java 3D provides the 3D view.
 
 Java 3D 1.5.2 libraries used for Windows, Linux and Java 6 / Mac OS X are available at:
 https://java3d.dev.java.net/ 

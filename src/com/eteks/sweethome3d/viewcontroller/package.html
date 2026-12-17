@@ -20,11 +20,10 @@
 -->
 </head>
 <body>
-Describes controller classes and view interfaces of Sweet Home 3D. This package controls the edition 
-of the data stored by the {@linkplain com.eteks.sweethome3d.model model} classes of Sweet Home 3D.
+Defines the controllers and view interfaces used to edit the {@linkplain com.eteks.sweethome3d.model model}.
 <p>The {@link com.eteks.sweethome3d.viewcontroller.HomeController HomeController} class is the 
 main {@linkplain com.eteks.sweethome3d.viewcontroller.Controller controller} 
-of a home edited in Sweet Home 3D. This controller manages all the 
+for an open project. This controller manages all the
 {@linkplain com.eteks.sweethome3d.viewcontroller.HomeView.ActionType actions} proposed to the end user, 
 creates various subcontrollers that manage 
 {@linkplain com.eteks.sweethome3d.viewcontroller.FurnitureCatalogController furniture catalog},
@@ -33,7 +32,7 @@ creates various subcontrollers that manage
 <br>All the controllers of this package create their associated 
 {@linkplain com.eteks.sweethome3d.viewcontroller.View view} thanks to a 
 {@linkplain com.eteks.sweethome3d.viewcontroller.ViewFactory view factory}, and this abstract
-factory is implemented in Sweet Home 3D with Swing components in 
+factory is implemented with Swing components in the
 {@link com.eteks.sweethome3d.swing} package.
 </body>
 </html>

@@ -56,7 +56,7 @@ import com.eteks.sweethome3d.tools.URLContent;
 import com.eteks.sweethome3d.viewcontroller.HomeController;
 
 /**
- * Sweet Home 3D plug-ins manager.
+ * Manages application plug-ins.
  * @author Emmanuel Puybaret
  */
 public class PluginManager {

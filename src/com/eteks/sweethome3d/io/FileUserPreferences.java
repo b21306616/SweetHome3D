@@ -182,7 +182,7 @@ public class FileUserPreferences extends UserPreferences {
   static {
     PreferencesURLContent dummyURLContent = null;
     try {
-      dummyURLContent = new PreferencesURLContent(URLTools.toURL("file:/missingSweetHome3DContent"));
+      dummyURLContent = new PreferencesURLContent(URLTools.toURL("file:/missingArwanaContent"));
     } catch (MalformedURLException ex) {
     }
     MISSING_CONTENT = dummyURLContent;
@@ -1370,7 +1370,7 @@ public class FileUserPreferences extends UserPreferences {
   }
 
   /**
-   * Returns the first Sweet Home 3D application folder.
+   * Returns the first application folder.
    */
   public File getApplicationFolder() throws IOException {
     File [] applicationFolders = getApplicationFolders();
@@ -1382,7 +1382,7 @@ public class FileUserPreferences extends UserPreferences {
   }
 
   /**
-   * Returns Sweet Home 3D application folders.
+   * Returns application folders.
    * Caution : This method can be called from constructor so overriding implementations
    * shouldn't be based on the state of their fields.
    */
@@ -1395,7 +1395,7 @@ public class FileUserPreferences extends UserPreferences {
   }
 
   /**
-   * Returns subfolders of Sweet Home 3D application folders of a given name.
+   * Returns subfolders of application folders of a given name.
    * Caution : This method can be called from constructor so overriding implementations
    * shouldn't be based on the state of their fields.
    */

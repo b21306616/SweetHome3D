@@ -40,14 +40,14 @@ import javax.swing.JOptionPane;
 import com.eteks.sweethome3d.tools.ExtensionsClassLoader;
 
 /**
- * This bootstrap class loads Sweet Home 3D application classes from jars in classpath
+ * This bootstrap class loads the application classes from jars in classpath
  * or from extension jars stored as resources.
  * @author Emmanuel Puybaret
  */
 public class SweetHome3DBootstrap {
   public static void main(String [] args) throws MalformedURLException, IllegalAccessException,
         InvocationTargetException, NoSuchMethodException, ClassNotFoundException {
-    Class<?> sweetHome3DBootstrapClass = SweetHome3DBootstrap.class;
+    Class<?> bootstrapClass = SweetHome3DBootstrap.class;
     if (!System.getProperty("os.name").startsWith("Windows")
         || !"amd64".equalsIgnoreCase(System.getProperty("os.arch"))) {
       JOptionPane.showMessageDialog(null, "Arwana 3D Home Design requires Windows x64 and Java 25 x64.");
@@ -88,13 +88,13 @@ public class SweetHome3DBootstrap {
         "com.eteks.parser"};
     String applicationClassName = "com.eteks.sweethome3d.SweetHome3D";
     File cacheFolder = new File(System.getProperty("java.io.tmpdir"));
-    String cachedFilesPrefix = applicationClassName + "-cache-";
+    String cachedFilesPrefix = "Arwana3DHomeDesign-cache-";
     ClassLoader java3DClassLoader = new ExtensionsClassLoader(
-        sweetHome3DBootstrapClass.getClassLoader(), sweetHome3DBootstrapClass.getProtectionDomain(),
+        bootstrapClass.getClassLoader(), bootstrapClass.getProtectionDomain(),
         extensionJarsAndDlls, null, applicationPackages, cacheFolder, cachedFilesPrefix);
 
     try {
-      URL location = sweetHome3DBootstrapClass.getProtectionDomain().getCodeSource().getLocation();
+      URL location = bootstrapClass.getProtectionDomain().getCodeSource().getLocation();
       File applicationJar = new File(location.toURI());
       if (applicationJar.isFile()) {
         File nativeFolder = new File(cacheFolder, cachedFilesPrefix + "yafaray-64-"

@@ -335,7 +335,7 @@ public class SwingViewFactory implements ViewFactory {
   }
 
   /**
-   * Returns a new view that displays Sweet Home 3D help.
+   * Returns a new view that displays application help.
    */
   public HelpView createHelpView(UserPreferences preferences,
                                  HelpController helpController) {

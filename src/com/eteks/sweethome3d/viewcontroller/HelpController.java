@@ -54,7 +54,7 @@ import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.ResourceURLContent;
 
 /**
- * A MVC controller for Sweet Home 3D help view.
+ * Controls the help view.
  * @author Emmanuel Puybaret
  */
 public class HelpController implements Controller {
@@ -453,7 +453,7 @@ public class HelpController implements Controller {
           }
         }
       } catch (IOException ex) {
-        // Ignore unknown documents (their URLs should be checked outside of Sweet Home 3D)
+        // Ignore unknown documents (their URLs should be checked outside of Arwana 3D Home Design)
       }
     }
     // Sort by relevance
@@ -534,7 +534,7 @@ public class HelpController implements Controller {
           this.referencedDocuments.add(urlWithNoAnchor);
         }
       } catch (MalformedURLException e) {
-        // Ignore malformed URLs (they should be checked outside of Sweet Home 3D)
+        // Ignore malformed URLs (they should be checked outside of Arwana 3D Home Design)
       }
     }
 

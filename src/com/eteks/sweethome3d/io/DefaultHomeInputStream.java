@@ -224,7 +224,7 @@ public class DefaultHomeInputStream extends FilterInputStream {
       if (this.zipFile == null) {
         if (isZipPrefix()) {
           // If it's a zipped content stream, copy home stream in a temporary file
-          this.zipFile = OperatingSystem.createTemporaryFile("open", ".sweethome3d");
+          this.zipFile = OperatingSystem.createTemporaryFile("open", ".sh3d");
           OutputStream fileCopyOut = new BufferedOutputStream(new FileOutputStream(this.zipFile));
           homeIn = new CopiedInputStream(new BufferedInputStream(this.in), fileCopyOut);
         } else {

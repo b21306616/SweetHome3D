@@ -125,8 +125,15 @@ public class DesktopTest {
     DefaultUserPreferences prefs = new DefaultUserPreferences();
     check(prefs.getFurnitureCatalog().getCategoriesCount() > 0, "Furniture catalog");
     check(prefs.getTexturesCatalog().getCategoriesCount() > 0, "Texture catalog");
+    for (String fixture : List.of("home1.sh3d", "holes.sh3d")) {
+      checkHomeRoundTrip(prefs, fixture);
+    }
+    System.out.println("Catalogs and archived paths passed.");
+  }
+
+  private static void checkHomeRoundTrip(DefaultUserPreferences prefs, String fixture) throws Exception {
     HomeFileRecorder recorder = new HomeFileRecorder(1);
-    Home home = recorder.readHome("test/com/eteks/sweethome3d/junit/resources/home1.sh3d");
+    Home home = recorder.readHome("test/com/eteks/sweethome3d/junit/resources/" + fixture);
     home.addWall(new Wall(0, 0, 300, 0, 10, 250));
     home.addPieceOfFurniture(new HomePieceOfFurniture(
         prefs.getFurnitureCatalog().getCategory(0).getPieceOfFurniture(0)));
@@ -134,12 +141,12 @@ public class DesktopTest {
     try {
       recorder.writeHome(home, file.toString());
       Home copy = recorder.readHome(file.toString());
-      check(home.getFurniture().size() == copy.getFurniture().size(), "Furniture round trip");
-      check(home.getWalls().size() == copy.getWalls().size(), "Wall round trip");
+      check(home.getFurniture().size() == copy.getFurniture().size(), fixture + " furniture round trip");
+      check(home.getWalls().size() == copy.getWalls().size(), fixture + " wall round trip");
     } finally {
       Files.deleteIfExists(file);
     }
-    System.out.println("Catalogs, archived paths and home round trip passed.");
+    System.out.println(fixture + " opened, edited, saved and reopened.");
   }
 
   private static void checkRenderer(boolean yafaray) throws Exception {

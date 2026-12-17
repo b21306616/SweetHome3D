@@ -1,7 +1,7 @@
 The following additional provisions apply to JOGL third party software 
 files included as part of this product.
 
-JOGL libraries are used by Java 3D library to manage 3D support in Sweet Home 3D.
+Java 3D uses JOGL for OpenGL rendering.
 
 JOGL libraries are available at:
 http://jogamp.org/ 

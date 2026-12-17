@@ -13,5 +13,4 @@ in the file named COPYING.TXT; if not, see <http://www.gnu.org/licenses>.
 
 
 
-Sweet Home 3D includes also materials developed by third parties.
-Please, read the files named THIRDPARTY-LICENSE for more details about third parties materials licenses.
+See the THIRDPARTY-LICENSE files for the notices covering third-party materials.

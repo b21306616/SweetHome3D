@@ -186,7 +186,7 @@ public class HomeFileRecorder implements HomeRecorder {
     File tempFile = null;
     try {
       // Open a stream on a temporary file
-      tempFile = OperatingSystem.createTemporaryFile("save", ".sweethome3d");
+      tempFile = OperatingSystem.createTemporaryFile("save", ".sh3d");
       homeOut = new DefaultHomeOutputStream(new FileOutputStream(tempFile),
           this.compressionLevel,
           this.includeOnlyTemporaryContent

@@ -1,7 +1,4 @@
-The following additional provisions apply to AppleJavaExtensions.jar third party software
-included as part of this product.
-
-Apple Java Extensions library is used at compilation time only under operating systems different from Mac OS X, and isn't redistributed with binaries.
+Historical notice for Apple Java Extensions. The current Windows build does not use this tool.
 
 Apple Java Extensions library is available at:
 http://developer.apple.com/samplecode/AppleJavaExtensions/

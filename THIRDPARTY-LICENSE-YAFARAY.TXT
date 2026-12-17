@@ -3,8 +3,9 @@ included in this product.
 
 YafaRay library is available at:
 https://github.com/YafaRay/libYafaRay
-To build the YafaRay and JNI libraries used by Sweet Home 3D, read instructions 
-in src/com/eteks/sweethome3d/j3d/YafarayRenderer.java file included in Sweet Home 3D project  
+The Windows build uses the YafaRay 3.5.1 fork at
+https://github.com/puybaret/libYafaRay/tree/v3.5.1
+The JNI source is in src/com/eteks/sweethome3d/j3d/YafarayRenderer.cpp.
 
 
 YAFARAY AND DEPENDENCIES LICENSES

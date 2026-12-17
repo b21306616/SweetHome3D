@@ -31,7 +31,7 @@ The dialog harness creates a standalone HomeController with a disposable project
 
 ## Repeat the checks
 
-Use PowerShell 7 at the repository root with an interactive Windows desktop and the build prerequisites in the [README](../../README.md). Keep the editor unobscured during the live viewport capture. The tests use temporary profiles and generate output under `out/`.
+Use PowerShell 7 at the repository root with an interactive Windows desktop and the build prerequisites in the [developer guide](../../DEVELOPMENT.md). Keep the editor unobscured during the live viewport capture. The tests use temporary profiles and generate output under `out/`.
 
 ```powershell
 ant windowsInstaller
@@ -45,7 +45,7 @@ ant -f test/desktop/build.xml
 .\test\desktop\ReviewUI.ps1 -Scenarios capture,toolbar,tour -Scales '2'
 ```
 
-Run these tests separately from the upstream suite on an unlocked desktop. The language checks capture Welcome at normal and minimum sizes and open Preferences for each supported language. The session test repeats 100 editing cycles. The batch check stops and restarts photo creation with conflicting camera names. See the [audit report](WindowsAudit.md) for the comparison screenshots.
+Run these tests separately from the JUnit suite on an unlocked desktop. The language checks capture Welcome at normal and minimum sizes and open Preferences for each supported language. The session test repeats 100 editing cycles. The batch check stops and restarts photo creation with conflicting camera names. See the [audit report](WindowsAudit.md) for the comparison screenshots.
 
 To compare a saved pre-redesign application, use `ReviewUI.ps1 -Scenarios before -Jar out/baseline.jar` with that JAR. Compare the individual PNGs in `out/ui-before-1` and `out/ui-after-1`. The baseline binary is a local build artifact.
 

@@ -70,62 +70,34 @@ import com.eteks.sweethome3d.viewcontroller.ViewFactory;
 import com.sm.sweethome3d.sourceforge.SourceForgeSupport;
 
 /**
- * Sweet Home 3D main class. Sweet Home 3D accepts the parameter
- * <code>-open</code> followed by the path of a Sweet Home 3D file.<br>
- * Users may also define the optional following System properties to alter program behavior:
+ * Launches Arwana 3D Home Design. To open a project, pass
+ * <code>-open</code> followed by the project file path.<br>
+ * The following system properties configure the desktop application.
+ * Set them with <code>-D</code> before <code>-jar</code>.
  *
- * <ul><li><code>com.eteks.sweethome3d.applicationFolders</code> defines the folder(s) where private files
- * of Sweet Home 3D are stored. Private files include SH3F furniture library files stored in a subfolder named
- * <code>furniture</code>, SH3T textures library files stored in a subfolder named <code>textures</code>,
- * SH3L language library files stored in a subfolder named <code>languages</code>, SH3P application plug-in
- * files stored in a subfolder named <code>plugins</code> and SH3D files automatically created for recovery
- * purpose stored in a subfolder named <code>recovery</code>.<br>
- * If this property describes more than one folder, they should be separated by a semicolon (;) on Windows. The first folder listed in this property is used
- * as the folder where will be stored recovered SH3D files and SH3F, SH3T, SH3L, SH3P files imported by the user.
- * Thus the user should have write access rights on this first folder otherwise he won't be able to import
- * SH3F, SH3T, SH3L or SH3P files, and auto recovered SH3D files won't be managed. If this folder or
- * one of its <code>furniture</code>, <code>textures</code>, <code>languages</code>, <code>plugins</code>,
- * <code>recovery</code> subfolders don't exist, Sweet Home 3D will create it when needed.<br>
- * The other folders are used as resources where SH3F, SH3T, SH3L, SH3P files will be searched
- * in their respective <code>furniture</code>, <code>textures</code>, <code>languages</code>, <code>plugins</code>
- * subfolders. Any of the cited folders may be an absolute path or a relative path to the folder
- * from which the program was launched.</li>
- *
- * <li><code>com.eteks.sweethome3d.preferencesFolder</code> defines the folder where preferences
- * files (<code>preferences.xml</code> and the files depending on it) are stored. The user should have
- * write access rights on this folder otherwise the program won't be able to save his preferences
- * and the files he imported in furniture and textures catalogs. This folder may be the same as the
- * folder cited in <code>com.eteks.sweethome3d.applicationFolders</code> property.</li>
- *
- * <li><code>com.eteks.sweethome3d.singleInstance</code> can be set to <code>false</code> to prevent Sweet Home 3D
- * from running as a single instance on Windows. By default, it will try to
- * run as a single instance when possible.
- *
- * <li><code>com.eteks.sweethome3d.resolutionScale</code> can be set to a decimal value different from 1 to enlarge
- * or reduce user interface elements with a given factor. For example, <code>1.2</code> will make them look 20% larger.
- *
- * <li><code>com.eteks.sweethome3d.CSVEncoding</code> can be set to change the default UTF-8 encoding used to export
- * furniture list to CVS text files.</li>
- *
- * <li><code>com.eteks.sweethome3d.no3D</code> should be set to <code>true</code>
- * if 3D capabilities (including 3D view and importing furniture 3D models) shouldn't be used in Sweet Home 3D.
- *
- * <li><code>com.eteks.sweethome3d.j3d.checkOffScreenSupport</code> should be set to <code>false</code>
- * when editing preferences, printing, creating a photo or creating a video always lead to a crash of Sweet Home 3D.
- * This means offscreen 3D images isn't supported by your video driver and Sweet Home 3D doesn't even succeed
- * to test this support. Setting this System property to <code>false</code> disables this test.</li>
- *
- * <li><code>com.eteks.sweethome3d.j3d.useOffScreen3DView</code> can be set to <code>true</code> to force Sweet Home 3D
- * to use offscreen view for its 3D view and other 3D panels displayed at screen.</li>
- *
- * <li><code>com.eteks.sweethome3d.j3d.additionalLoaderClasses</code> defines additional Java 3D
- * {@linkplain com.sun.j3d.loaders.Loader loader} classes that Sweet Home 3D will use to read 3D models content
- * at formats not supported by default in Sweet Home 3D.<br>
- * The classes cited in this property must be available in the classpath and if more than one class is
- * cited, they should be separated by a colon or a space.</li></ul>
- *
- * <p>The value of a System property can be set with the -D
- * <a href="http://download.oracle.com/javase/6/docs/technotes/tools/windows/java.html">java</a> option.
+ * <ul>
+ * <li><code>com.eteks.sweethome3d.applicationFolders</code> lists directories for libraries,
+ * plug-ins and recovered projects. On Windows, separate directories with a semicolon.
+ * The first directory must be writable. The application creates its <code>furniture</code>,
+ * <code>textures</code>, <code>languages</code>, <code>plugins</code> and <code>recovery</code>
+ * subfolders as needed. Additional directories supply libraries and plug-ins.
+ * Relative paths start in the launch directory.</li>
+ * <li><code>com.eteks.sweethome3d.preferencesFolder</code> sets the writable directory
+ * for <code>preferences.xml</code> and imported catalog content. It can also serve as
+ * the first application directory.</li>
+ * <li><code>com.eteks.sweethome3d.singleInstance=false</code> allows separate instances.</li>
+ * <li><code>com.eteks.sweethome3d.resolutionScale</code> scales the interface.
+ * A value of <code>1.2</code> enlarges it by 20%.</li>
+ * <li><code>com.eteks.sweethome3d.CSVEncoding</code> overrides UTF-8 for furniture list exports.</li>
+ * <li><code>com.eteks.sweethome3d.no3D=true</code> disables the 3D view and model import.</li>
+ * <li><code>com.eteks.sweethome3d.j3d.checkOffScreenSupport=false</code> skips the
+ * offscreen rendering check if the graphics driver crashes during that check.</li>
+ * <li><code>com.eteks.sweethome3d.j3d.useOffScreen3DView=true</code> uses offscreen
+ * rendering for the 3D view and other 3D panels.</li>
+ * <li><code>com.eteks.sweethome3d.j3d.additionalLoaderClasses</code> accepts a list of
+ * {@linkplain com.sun.j3d.loaders.Loader loaders} for additional model formats.
+ * Put these classes on the classpath and separate their names with spaces or colons.</li>
+ * </ul>
  * @author Emmanuel Puybaret
  */
 public class SweetHome3D extends HomeApplication {
@@ -281,7 +253,7 @@ public class SweetHome3D extends HomeApplication {
   }
 
   /**
-   * Returns Sweet Home 3D application read from resources.
+   * Returns the configured application ID or its default value from the resources.
    */
   @Override
   public String getId() {
@@ -342,7 +314,7 @@ public class SweetHome3D extends HomeApplication {
   }
 
   /**
-   * Sweet Home 3D entry point.
+   * Arwana 3D Home Design entry point.
    * @param args may contain one .sh3d, .sh3x, .sh3f, .sh3t, .sh3l or .sh3p file to open or install,
    *          following a <code>-open</code> option.
    */
@@ -788,7 +760,7 @@ public class SweetHome3D extends HomeApplication {
         addHome(createHome());
       }
     } else {
-      // If no Sweet Home 3D frame has focus, bring last created viewed frame to front
+      // If no Arwana 3D Home Design frame has focus, bring last created viewed frame to front
       final List<Home> homes = getHomes();
       Home home = null;
       for (int i = homes.size() - 1; i >= 0; i--) {
@@ -867,7 +839,7 @@ public class SweetHome3D extends HomeApplication {
       try {
         preferences.flush();
       } catch (BackingStoreException ex) {
-        // Ignore exception, Sweet Home 3D will work without recorded directories
+        // Ignore exception, Arwana 3D Home Design will work without recorded directories
       }
     }
   }

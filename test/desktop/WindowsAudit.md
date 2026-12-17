@@ -1,6 +1,6 @@
 # Arwana 3D Home Design 7.6.2 Windows audit
 
-15–17 December 2026. See the [build and test instructions](../../README.md) and the [screen inventory](Studio.md). Results apply to the tested Windows configuration. They do not establish the absence of undiscovered bugs.
+15–17 December 2026. See the [build and test instructions](../../DEVELOPMENT.md) and the [screen inventory](Studio.md). Results apply to the tested Windows configuration. They do not establish the absence of undiscovered bugs.
 
 ## Compatibility
 
@@ -15,14 +15,14 @@
 
 [Microsoft Windows 10 release information](https://learn.microsoft.com/en-us/windows/release-health/release-information) identifies builds and servicing channels. Servicing status and [Temurin platform support](https://adoptium.net/supported-platforms/) are separate from whether this package works on a particular build. The highest observed subsystem version in the runtime and extracted desktop DLLs was 10.0. Those headers do not establish a minimum working Windows 10 build. Driver support, imported Windows APIs, installation, file activation and native rendering still need execution on each build.
 
-Use the [disposable VM procedure](../../README.md#installer-lifecycle-test) first on Windows 11 and 10 22H2. Repeat on older builds with recorded GPU driver, display scale, OS revision and package hash. Verify the editor and both renderers with 3D acceleration. If adjacent rows differ, test intervening Windows releases between the last failure and first success. No VM was available for installation, upgrade, Explorer shell integration or removal. The host installation was left in place.
+Use the [disposable VM procedure](../../DEVELOPMENT.md#installer-lifecycle-test) first on Windows 11 and 10 22H2. Repeat on older builds with recorded GPU driver, display scale, OS revision and package hash. Verify the editor and both renderers with 3D acceleration. If adjacent rows differ, test intervening Windows releases between the last failure and first success. No VM was available for installation, upgrade, Explorer shell integration or removal. The host installation was left in place.
 
 ## Repository and distribution
 
 - Removed 292 tracked files across deployment (13), installers (33), runtime libraries (206), development libraries (5) and application sources and resources (35). Removed applet and viewer code, deployment scripts, Web Start and Apple dependencies, Launch4j, Inno Setup, signing and portable targets, old Java 3D and non-x64 or non-Windows binaries. Kept notices, source patches, offline HTML help, shared Java code, public plugin interfaces and project formats.
 - The source archive contains 2,567 files. Both the source and API documentation archives passed ZIP integrity checks. The Windows build retains Java 25, Ant, MSVC, FlatLaf 3.8, Java 3D 1.6, JOGL, Sunflow, YafaRay, jpackage and WiX. Browser links use Java Desktop. The launcher uses Windows x64 resources and stages native files before moving them into its cache. File forwarding uses UTF-8 loopback activation and the existing desktop25 profile.
 - Filtered six unused native assets out of FlatLaf. Compared all retained entries byte for byte, including classes and license. The original archive SHA-256 was `8d8489dee6b9512a669be7670fd2d010f6a7dcfb23b622329ce3c61f8529e76b`. The desktop tests inspect nested libraries as well as the outer JAR.
-- Built 243 application sources on Temurin 25.0.5.1 x64 with Ant 1.10.18. Desktop compilation passed with the configured warnings treated as errors. The upstream JUnit sources use legacy APIs and emit a separate deprecation note. Javadoc passed with missing-comment checks excluded. The old JDepend analyzer failed on modern class files. The dependencies target now builds its package graph with the JDK's jdeps.
+- Built 243 application sources on Temurin 25.0.5.1 x64 with Ant 1.10.18. Desktop compilation passed with the configured warnings treated as errors. The JUnit sources use legacy APIs and emit a separate deprecation note. Javadoc passed with missing-comment checks excluded. The old JDepend analyzer failed on modern class files. The dependencies target now builds its package graph with the JDK's jdeps.
 - The application image contains a private Java 25.0.5.1 runtime. The installer EXE, desktop launcher, all 77 runtime EXEs and DLLs, and 51 application DLLs passed x64 checks. Static inspection of 6,392 Java class files, including those in 12 nested JARs, found no Java Web Start or Apple Java API dependencies. The unsigned MSI payload specifies machine-wide scope, Arwana as manufacturer, version 7.6.2, upgrade ID `159afc0e-b980-4e0c-9a78-b6af218917b4`, the Arwana 3D Home Design folder and shortcut, and six Open with entries. It leaves existing defaults intact in the MSI tables.
 
 | Build artifact | SHA-256 |
@@ -71,7 +71,7 @@ Use the [disposable VM procedure](../../README.md#installer-lifecycle-test) firs
 - Running screenshot capture alongside Abbot interfered with mouse input in an earlier camera test. The build instructions recommend running the UI suites separately. A separate camera test failure occurred while Swing painted a text selection. The test changed spinner values from its worker thread during repaint. The fixture now requests focus and changes camera coordinates, sliders, colors, textures and spinners on the Swing event thread. The coordinate and dialog assertions are unchanged.
 - An earlier PhotoCreationTest run printed a Java 2D cleanup message on JVM exit. A diagnostic trace showed Windows shell folder disposal still running when the JDK shut down its shell executor. The test now disposes the windows and allows the Java 2D reference queue to drain before shutdown. It activates Save on the Swing event thread, verifies the button is visible and enabled, opens the real chooser, decodes the images and checks QuickTime metadata. Both repeated export runs passed with clean test output. The runner flags extra output and keeps each log.
 
-### Upstream JUnit coverage
+### JUnit coverage
 
 | Area | Classes | Tests |
 | --- | ---: | ---: |
@@ -83,7 +83,7 @@ Use the [disposable VM procedure](../../README.md#installer-lifecycle-test) firs
 | Operating system, dependencies and background tasks | 3 | 3 |
 | **Total** | **27** | **51** |
 
-The above totals exclude the separate desktop, UI, launcher and MSI checks. Run each suite on its own as described in the [verification instructions](../../README.md#verification-and-troubleshooting). Each upstream class runs in its own JVM with a three-minute limit. The runner stores its test JAR and logs in a unique folder under `out`.
+The above totals exclude the separate desktop, UI, launcher and MSI checks. Run each suite on its own as described in the [verification instructions](../../DEVELOPMENT.md#verification-and-troubleshooting). Each test class runs in its own JVM with a three-minute limit. The runner stores its test JAR and logs in a unique folder under `out`.
 
 ## Verification scope
 
@@ -93,5 +93,5 @@ The audit combined source searches across 243 Java files in nine packages, targe
 - Across the Windows development builds, verified maximize and restore and 100 cycles of inserting, grouping, moving, undoing, redoing, ungrouping and removing furniture on a disposable example. Checked compact toolbar overflow, all 15 video presets, a short camera movement, 3D detachment and reattachment, and cancelling and restarting a batch photo export. The last packaging run repeated direct startup, camera switching, the tutorial, Welcome in all 19 languages at 200%, the desktop suite, and both launchers.
 - GUI runs exercised tutorial, Welcome, recent, direct, error, example and recovery paths, editor focus, drawing and camera commands, compact toolbar overflow, catalog switching and live 3D detachment and reattachment. Early runs logged rendering errors during teardown. After the observer, icon and window-disposal changes the targeted repeat passed. The invalid project case intentionally produces a read error.
 - Exercised furniture and texture imports, background image workflow, editing and undo, sample save and reopen, PDF, SVG and OBJ output, and repeated rendering, cancellation and disposal with both Sunflow and YafaRay. The original damaged project fixtures reference some historical models whose digests differ from the current catalog. Checks assert the exact unresolved entries, restore matching content and test complete repair and resave on separately damaged archives with matching assets. Recovery cannot recreate unavailable model data.
-- The upstream runner uses JUnit 4.13.2, Hamcrest and Abbot, with independent working directories, profiles, timeouts and logs. Updated outdated UI fixture assumptions, used the JDK dependency analyzer for Java 25 and invoked the plan's Ctrl+Escape binding directly to avoid the Windows Start menu during duplication. Coordinate checks remain exact.
+- The JUnit runner uses JUnit 4.13.2, Hamcrest and Abbot, with independent working directories, profiles, timeouts and logs. Updated outdated UI fixture assumptions, used the JDK dependency analyzer for Java 25 and invoked the plan's Ctrl+Escape binding directly to avoid the Windows Start menu during duplication. Coordinate checks remain exact.
 - Remaining manual work includes physical printing, changing monitors with different DPI, extended real-world use, assistive technology, rare dialogs, hover and keyboard states, real-world third-party plugins and libraries, and broader GPU and project samples. No existing project needs conversion for the tested workflows.

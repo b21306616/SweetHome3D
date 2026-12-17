@@ -1,8 +1,7 @@
 The following additional provisions apply to batik-svgpathparser-1.7.jar third party software
 included as part of this product.
 
-batik-svgpathparser library is useful in Sweet Home 3D to parse paths defined with the  
-syntax of the d attribute of a SVG path element.
+Batik parses SVG paths.
 http://www.w3.org/TR/SVG/paths.html
 
 batik-svgpathparser library is a subset of batik library available at:

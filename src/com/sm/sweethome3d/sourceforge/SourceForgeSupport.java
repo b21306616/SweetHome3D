@@ -40,7 +40,7 @@ import com.eteks.sweethome3d.tools.OperatingSystem;
 public final class SourceForgeSupport {
   private static final String PREFERENCES_FOLDER       = "com.eteks.sweethome3d.preferencesFolder";
   private static final String PREFERENCES_FILE         = "preferences.xml";
-  // Preferences node used by Sweet Home 3D versions older than 3.0
+  // Preferences node used by versions before 3.0
   private static final String LEGACY_PREFERENCES_NODE  = "/com/eteks/sweethome3d/io";
   private static LocalSettings settings;
   // Accessed in Event Dispatch Thread only
@@ -52,7 +52,7 @@ public final class SourceForgeSupport {
 
   /**
    * Checks whether the current user is new.
-   * Must be called once at launch, before Sweet Home 3D user preferences are read
+   * Must be called once at launch, before Arwana 3D Home Design user preferences are read
    * because they create <code>preferences.xml</code> file used to detect existing users.
    */
   public static synchronized void initialize() {
@@ -77,7 +77,7 @@ public final class SourceForgeSupport {
   }
 
   /**
-   * Returns the folder where Sweet Home 3D stores its preferences,
+   * Returns the folder where Arwana 3D Home Design stores its preferences,
    * computed as in <code>SweetHome3D</code> and <code>FileUserPreferences</code> classes.
    */
   private static File getPreferencesFolder() throws IOException {
@@ -88,7 +88,7 @@ public final class SourceForgeSupport {
   }
 
   /**
-   * Returns <code>true</code> if a previous version of Sweet Home 3D
+   * Returns <code>true</code> if a previous version of the application
    * already stored preferences for the current user.
    */
   private static boolean isExistingInstallation(File preferencesFolder) {

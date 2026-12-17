@@ -1,7 +1,7 @@
 The following additional provisions apply to iText-2.1.7.jar third party software
 included as part of this product.
 
-iText library is useful to create PDF files in Sweet Home 3D.
+iText creates PDF files.
 
 iText library is available at:
 http://sourceforge.net/projects/itext/ 

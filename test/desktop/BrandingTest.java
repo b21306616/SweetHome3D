@@ -18,7 +18,8 @@ final class BrandingTest {
   private static final String NAME = "Arwana 3D Home Design";
   private static final String ROOT = "com/eteks/sweethome3d/";
   private static final Pattern OBSOLETE = Pattern.compile(
-      "sweet\\s+home|sweethome3d\\.com|sweethome3d\\.sourceforge\\.net|full version", Pattern.CASE_INSENSITIVE);
+      "sweet(?:\\s+home|ホーム3D)|sweethome3d\\.com|sweethome3d\\.sourceforge\\.net|full version",
+      Pattern.CASE_INSENSITIVE);
 
   private static void checkDependencies(String name, java.io.InputStream input) throws IOException {
     if (name.endsWith(".jar")) {

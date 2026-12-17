@@ -1,7 +1,7 @@
 The following additional provisions apply to freehep-vectorgraphics-svg-2.1.1c.jar third party software
 included as part of this product.
 
-FreeHEP VectorGraphics library is used to create SVG files in Sweet Home 3D.
+FreeHEP VectorGraphics exports floor plans to SVG.
 
 FreeHEP VectorGraphics library is available at:
 http://java.freehep.org/ 

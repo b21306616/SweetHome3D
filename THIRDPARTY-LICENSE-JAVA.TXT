@@ -1,5 +1,4 @@
-The following additional provisions apply to Java third party software
-included in the Windows 32 bit and Linux installers of this product.
+Historical notice for the Java runtime used in earlier 32-bit Windows and Linux installers.
 
 
 Oracle Binary Code License Agreement for the Java SE Platform Products and JavaFX

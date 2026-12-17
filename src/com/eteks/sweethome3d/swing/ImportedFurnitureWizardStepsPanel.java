@@ -1529,7 +1529,7 @@ public class ImportedFurnitureWizardStepsPanel extends JPanel
       return this.iconPreviewComponent.getIcon(400);
     } catch (IOException ex) {
       try {
-        return new URLContent(URLTools.toURL("file:/dummySweetHome3DContent"));
+        return new URLContent(URLTools.toURL("file:/unavailableFurnitureIcon"));
       } catch (MalformedURLException ex1) {
         return null;
       }

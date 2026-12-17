@@ -44,14 +44,13 @@
       </fileset>
     </copy>
 
-    <!-- Create SweetHome3D.jar -->
-    <zip destfile="build/SweetHome3D.jar"
+    <zip destfile="build/application.jar"
          basedir="build/classes"/>
     <delete dir="build/classes"/>
   </target>
 
   <target name="application" depends="build"
-          description="Builds build/SweetHome3D.jar for the desktop"/>
+          description="Builds build/application.jar for the desktop"/>
 
   <target name="-yafaray-cleanup">
     <exec executable="powershell.exe" failonerror="true" outputproperty="msvc.bin">
@@ -131,7 +130,7 @@
         <attribute name="Add-Opens" value="java.desktop/java.awt java.desktop/sun.awt"/>
         <attribute name="Main-Class" value="com.eteks.sweethome3d.SweetHome3DBootstrap"/>
       </manifest>
-      <zipfileset src="build/SweetHome3D.jar"/>
+      <zipfileset src="build/application.jar"/>
       <zipfileset src="build/Furniture.jar"/>
       <zipfileset src="build/Textures.jar"/>
       <zipfileset src="build/Examples.jar"/>
@@ -220,6 +219,7 @@
       <fileset dir=".">
         <include name="build.xml"/>
         <include name="README.md"/>
+        <include name="DEVELOPMENT.md"/>
         <include name="LICENSE"/>
         <include name="*.TXT"/>
         <include name="THIRDPARTY-LICENSE-*.HTML"/>
@@ -282,7 +282,7 @@
       <arg value="--multi-release"/><arg value="25"/>
       <arg value="--class-path"/><arg value="lib/*;lib/java3d-1.6/*"/>
       <arg value="--dot-output"/><arg path="build/dependencies"/>
-      <arg path="build/SweetHome3D.jar"/>
+      <arg path="build/application.jar"/>
     </exec>
   </target>
 </project>

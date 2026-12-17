@@ -115,7 +115,7 @@ public abstract class HomeApplication {
   public abstract UserPreferences getUserPreferences();
   
   /**
-   * Returns the name of this application. Default implementation returns <i>Sweet Home 3D</i>. 
+   * Returns the name of this application. Default implementation returns <i>Arwana 3D Home Design</i>.
    * @since 1.6
    */
   public String getName() {

@@ -1,0 +1,93 @@
+# Building and testing Arwana 3D Home Design
+
+## Build and run on Windows x64
+
+The desktop targets Windows 11 and Windows 10 22H2 on x64. Local tests covered Windows 11. Windows 10 verification is pending. See the [Windows compatibility and repair report](test/desktop/WindowsAudit.md).
+
+This desktop build targets **Java 25**. It was tested with Eclipse Temurin JDK 25.0.5.1 x64 and Apache Ant 1.10.18. Set `JAVA_HOME` to the full JDK, set `ANT_HOME` to the Ant installation and add both bin directories to PATH. Open a new PowerShell session after changing environment variables.
+
+The JAR build also uses Visual Studio Build Tools with the x64 MSVC compiler and linker. Ant finds the tools through vswhere and builds a small YafaRay cleanup DLL from source. No developer shell is required. Use the original ISO-8859-1 encoding when editing Java sources.
+
+Run these commands in the repository root.
+
+~~~powershell
+java -version
+javac -version
+ant -version
+ant -projecthelp
+ant build
+ant application
+ant jarExecutable
+java -jar .\install\Arwana3DHomeDesign-7.6.2.jar
+~~~
+
+Each build target includes its prerequisites. Use `ant` alone for the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show a four-slide offline tutorial. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
+
+## Windows packaging
+
+The full JDK supplies jpackage and jlink. Building the installer also requires WiX Toolset 6.0.2 with its matching UI and Util extensions. Verify them with the two WiX commands below.
+
+~~~powershell
+wix --version
+wix extension list --global
+ant windowsLauncher
+& ".\install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe"
+~~~
+
+Keep the entire application directory together. The launcher uses its private Java 25 runtime. Close it before building the installer.
+
+~~~powershell
+ant windowsInstaller
+~~~
+
+The unsigned installer at `install/Arwana3DHomeDesign-7.6.2-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses an **Arwana 3D Home Design** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
+
+Version 7.6.2 uses the previous JDK 25 development installer's upgrade ID. An in-place upgrade still needs a disposable VM test. The JAR and EXE share the same per-user profile. Keep the existing profile path, package names and file associations stable so upgrades can reuse settings, libraries and recovery files. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
+
+## Verification and troubleshooting
+
+~~~powershell
+ant -f test\desktop\build.xml
+.\test\desktop\VerifyInstaller.ps1
+.\test\desktop\VerifyLaunch.ps1
+.\test\desktop\ReviewUI.ps1
+.\test\desktop\RunJUnit.ps1
+~~~
+
+The first command requires the executable JAR. It checks archived resource paths, catalogs, library and plugin installation, editing and reopening older projects, repeated rendering, cancellation and disposal with both Sunflow and YafaRay. Plugin and language archives are loaded from session copies on Windows so the originals can be updated or removed. The second command reads the staged MSI after windowsInstaller. It checks installation scope, version, upgrade identity, folder, shortcut and all six registrations without changing the machine. The third opens and closes both launchers in a temporary French profile, checking Welcome and direct-to-editor startup. It also invokes the EXE with a copied project and verifies that the running EXE opens it.
+
+Use PowerShell 7 for the scripts. VerifyInstaller also checks the packaged JAR hash, Java version and x64 launcher and JVM. Run the GUI tests one at a time on an unlocked desktop, preferably a test account. Keep the mouse and keyboard idle. The GUI tests use the system clipboard. The [UI review checklist](test/desktop/Studio.md) covers interactive tests, screenshot comparison and known limits.
+
+`RunJUnit.ps1` compiles the 27 JUnit classes and launches each with an isolated profile and working directory in `out/junit-*`. Each class has a log and a 180-second timeout. Provide JUnit 4.13.2 and Hamcrest (tested with 3.0) using the JUNIT_JAR and HAMCREST_JAR environment variables or the options below. The script also detects a local VS Code Java extension installation.
+
+~~~powershell
+.\test\desktop\RunJUnit.ps1 -JUnit C:\deps\junit-4.13.2.jar -Hamcrest C:\deps\hamcrest-3.0.jar -Tests PhotoCreationTest,HomeFileRecorderTest
+ant sourceArchive
+ant javadoc
+ant dependencies
+~~~
+
+The last three targets create the source ZIP, the API documentation ZIP and package dependency graphs. The graphs use Java 25's jdeps and go into `build/dependencies`. The `jarExecutable` target clears that directory.
+
+### Installer lifecycle test
+
+Use a disposable VM per Windows build. Snapshot before each scenario. Leave the working installation on the development machine alone.
+
+1. Record the default handlers for the six extensions. Put a copy of a sample home in a writable folder with spaces and Unicode in its name.
+2. Install the current package as administrator. As a standard user, check the Start menu shortcut, open the home via Explorer and open another project while the first remains open. Verify forwarding to the same editor process. Check the original default handlers.
+3. Uninstall and check the application folder, menu entry and six Open with registrations are removed. Verify the documents and user profile survive. Revert the snapshot.
+4. Install the archived 7.6.1 Java 25 development package. Change a preference, save an edited project copy and exit. Install 7.6.2 over it. Check the upgrade ID has one registered product and the preference and file survive. Repeat the launch, file activation and removal checks.
+
+### Troubleshooting
+
+If the build reports missing tools, check JAVA_HOME, the MSVC x64 workload, and WiX extensions. If a launch immediately exits, check whether a development copy is already open. If the 3D view fails, check the graphics driver and run the JAR from PowerShell to see the original error. Desktop compiler warnings fail the build. Do not add compiler suppression flags.
+
+## Project files
+
+- Application code, translations, offline help, furniture, textures and sample designs live in `src/`. Some resources load by name at runtime. Project recovery checks the bytes of every file in a multipart furniture model. Even changing an export comment can prevent a match with an older design.
+- The desktop uses FlatLaf 3.8. Edit the [theme defaults](src/com/eteks/sweethome3d/swing/studio/FlatLightLaf.properties) or supply `-Dswing.defaultlaf=<class>` before `-jar` to test another look and feel. When updating the bundled FlatLaf JAR, keep the classes, notices and Windows x64 native library. Run the desktop checks after updating.
+- Follow the [artwork instructions](branding/README.md) to regenerate logos, splash screens and action icons. Ordinary builds use the checked-in artwork.
+- Keep `lib/`, `libtest/`, `include/`, the FreeHEP and Sunflow source patches, and the files under `install/windows/` outside its generated `build/` folder. They support builds, tests and source distribution.
+- Ant writes release files to `install/`. The desktop checks write under `out/`. Check for local tools and reference files before removing any output.
+
+See [LICENSE.TXT](LICENSE.TXT), [COPYING.TXT](COPYING.TXT) and the accompanying `THIRDPARTY-LICENSE-*` files for credits and license terms.

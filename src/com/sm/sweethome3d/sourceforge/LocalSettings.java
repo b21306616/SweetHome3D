@@ -29,7 +29,7 @@ import java.util.Properties;
 
 /**
  * Tutorial settings stored in a properties file
- * placed in Sweet Home 3D preferences folder, next to <code>preferences.xml</code>,
+ * placed in Arwana 3D Home Design preferences folder, next to <code>preferences.xml</code>,
  * so that portable installations keep them in their own folder.
  */
 final class LocalSettings {

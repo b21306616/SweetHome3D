@@ -110,7 +110,7 @@ public class OperatingSystem {
    * Returns <code>true</code> if current operating is Mac OS X 10.5 or superior.
    */
   public static boolean isMacOSXLeopardOrSuperior() {
-    // Just need to test is OS version is different of 10.4 because Sweet Home 3D
+    // Just need to test is OS version is different of 10.4 because Arwana 3D Home Design
     // isn't supported under Mac OS X versions previous to 10.4
     return isMacOSX()
         && !System.getProperty("os.version").startsWith("10.4");
@@ -398,7 +398,7 @@ public class OperatingSystem {
       final File sessionTemporaryFolder = new File(temporaryFolder,
           versionPrefix + TEMPORARY_SESSION_SUB_FOLDER);
       if (!sessionTemporaryFolder.exists()) {
-        // Retrieve existing folders working with same Sweet Home 3D version in temporary folder
+        // Retrieve existing folders working with same Arwana 3D Home Design version in temporary folder
         final File [] siblingTemporaryFolders = temporaryFolder.listFiles(new FileFilter() {
             public boolean accept(File file) {
               return file.isDirectory()
