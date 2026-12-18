@@ -5,7 +5,7 @@
 -->
 <project basedir="." default="jarExecutable" name="Arwana 3D Home Design">
   <!-- Current version of Arwana 3D Home Design -->
-  <property name="version" value="7.6.3"/>
+  <property name="version" value="7.6.4"/>
 
   <target name="build" description="Builds the Java 25 desktop application classes and resources">
     <fail message="Build on Windows with JAVA_HOME set to an x64 JDK 25.">
@@ -44,6 +44,7 @@
       </fileset>
     </copy>
 
+    <copy file="branding/interior.png" todir="build/classes/com/eteks/sweethome3d/resources"/>
     <zip destfile="build/application.jar"
          basedir="build/classes"/>
     <delete dir="build/classes"/>

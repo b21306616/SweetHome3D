@@ -26,9 +26,9 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.awt.image.BaseMultiResolutionImage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -54,10 +54,18 @@ public class IconManager {
   // Executor used by IconProxy to load images
   private ExecutorService                        iconsLoader;
 
+  // Keep one full bundled catalog hot, but release old projects and imported
+  // libraries. Cap the number of logical sizes retained per piece as well.
+  private static <K,V> Map<K,V> cache(int limit) {
+    return Collections.synchronizedMap(new LinkedHashMap<K,V>(32,0.75f,true) {
+      protected boolean removeEldestEntry(Map.Entry<K,V> e) { return size() > limit; }
+    });
+  }
+
   private IconManager() {
     this.errorIconContent = new ResourceURLContent(IconManager.class, "resources/error.png");
     this.waitIconContent = new ResourceURLContent(IconManager.class, "resources/wait.png");
-    this.icons = Collections.synchronizedMap(new WeakHashMap<Content, Map<Integer, Icon>>());
+    this.icons = cache(2304);
   }
 
   /**
@@ -154,7 +162,7 @@ public class IconManager {
   public Icon getIcon(Content content, final int height, Component waitingComponent) {
     Map<Integer, Icon> contentIcons = this.icons.get(content);
     if (contentIcons == null) {
-      contentIcons = Collections.synchronizedMap(new HashMap<Integer, Icon>());
+      contentIcons = cache(8);
       this.icons.put(content, contentIcons);
     }
     Icon icon = contentIcons.get(height);
@@ -203,17 +211,33 @@ public class IconManager {
   private Icon createIcon(Content content, int height, Icon errorIcon) {
     try {
       // Read the icon of the piece
-      InputStream contentStream = content.openStream();
-      BufferedImage image = ImageIO.read(contentStream);
-      contentStream.close();
+      BufferedImage image;
+      try (InputStream contentStream = content.openStream()) {
+        image = ImageIO.read(contentStream);
+      }
       if (image != null) {
         if (height != -1 && height != image.getHeight()) {
-          int width = image.getWidth() * height / image.getHeight();
+          int width = Math.max(1,image.getWidth() * height / image.getHeight());
           // Create a scaled image not bound to original image to let the original image being garbage collected
           BufferedImage scaledImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
           Graphics g = scaledImage.getGraphics();
           g.drawImage(image.getScaledInstance(width, height, Image.SCALE_SMOOTH), 0, 0, null);
           g.dispose();
+          if (image.getHeight() > height) {
+            // Retain a source-resolution variant for monitors up to 300%.
+            // Large imported originals must not live in the thumbnail cache.
+            BufferedImage detail = image.getHeight() > height * 3
+                ? StudioImages.resize(image,width*3,height*3) : image;
+            return new ImageIcon(new BaseMultiResolutionImage(scaledImage,detail)) {
+              public void paintIcon(Component c, Graphics g, int x, int y) {
+                java.awt.Graphics2D copy = (java.awt.Graphics2D)g.create();
+                copy.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                    java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                super.paintIcon(c,copy,x,y);
+                copy.dispose();
+              }
+            };
+          }
           return new ImageIcon(scaledImage);
         } else {
           return new ImageIcon(image);
@@ -230,7 +254,7 @@ public class IconManager {
    * image loading completion.
    */
   private class IconProxy implements Icon {
-    private Icon icon;
+    private volatile Icon icon;
 
     public IconProxy(final Content content, final int height,
                      final Component waitingComponent,

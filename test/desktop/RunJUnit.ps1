@@ -18,7 +18,7 @@ try {
     # Keep this run on one build even if Ant rebuilds the application during the suite.
     $jar = "$run/application.jar"
     $lib = "$run/lib"
-    Copy-Item -LiteralPath 'install/Arwana3DHomeDesign-7.6.3.jar' -Destination $jar
+    Copy-Item -LiteralPath 'install/Arwana3DHomeDesign-7.6.4.jar' -Destination $jar
     [void](New-Item -ItemType Directory -Path $lib)
     Get-ChildItem -LiteralPath 'out/desktop' | Where-Object { $_.Extension -eq '.jar' -or $_.Name -in 'java3d-1.6','yafaray' } |
         Copy-Item -Destination $lib -Recurse

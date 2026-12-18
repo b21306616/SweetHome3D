@@ -65,7 +65,7 @@ public class ThreadedTaskPanel extends JPanel implements ThreadedTaskView {
    * Creates and initializes components.
    */
   private void createComponents(String taskMessage) {
-    this.taskLabel = new JLabel(taskMessage);
+    this.taskLabel = StudioTheme.heading(taskMessage,16);
     this.taskProgressBar = new JProgressBar();
     this.taskProgressBar.setIndeterminate(true);
     this.taskProgressBar.setPreferredSize(new java.awt.Dimension(300, 7));
@@ -139,7 +139,7 @@ public class ThreadedTaskPanel extends JPanel implements ThreadedTaskView {
       final JButton cancelButton = new JButton(this.preferences.getLocalizedString(
           ThreadedTaskPanel.class, "cancelButton.text"));
 
-      final JOptionPane optionPane = new JOptionPane(this, JOptionPane.PLAIN_MESSAGE,
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this), JOptionPane.PLAIN_MESSAGE,
           JOptionPane.DEFAULT_OPTION, null, new Object [] {cancelButton});
       cancelButton.addActionListener(new ActionListener() {
           public void actionPerformed(ActionEvent ev) {
@@ -147,6 +147,7 @@ public class ThreadedTaskPanel extends JPanel implements ThreadedTaskView {
           }
         });
       this.dialog = optionPane.createDialog(SwingUtilities.getRootPane((JComponent)executingView), dialogTitle);
+      StudioTheme.constrainToWorkArea(this.dialog,(JComponent)executingView);
 
       // Wait 200 ms before showing dialog to avoid displaying it
       // when the task doesn't last so long

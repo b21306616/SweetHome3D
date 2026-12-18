@@ -492,13 +492,6 @@ public class FurnitureCatalogTree extends JTree implements View {
           : DEFAULT_ICON_HEIGHT;
     }
 
-    @Override
-    protected void paintChildren(Graphics g) {
-      // Force text anti aliasing on texts
-      ((Graphics2D)g).setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-          RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-      super.paintChildren(g);
-    }
   }
 
   /**

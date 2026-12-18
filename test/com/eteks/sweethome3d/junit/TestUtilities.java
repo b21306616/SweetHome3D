@@ -39,6 +39,25 @@ public final class TestUtilities {
     // This class isn't instantiable and contains only static methods
   }
 
+  /** Geometry fixtures must survive new libraries, translations and duplicate display names. */
+  static com.eteks.sweethome3d.model.CatalogPieceOfFurniture findPiece(
+      com.eteks.sweethome3d.model.FurnitureCatalog catalog, String id) {
+    for (var category : catalog.getCategories()) {
+      for (var piece : category.getFurniture()) {
+        if (id.equals(piece.getId())) return piece;
+      }
+    }
+    throw new AssertionError("Missing catalog fixture " + id);
+  }
+
+  static void selectPiece(javax.swing.JTree tree, String id) {
+    var catalog = (com.eteks.sweethome3d.model.FurnitureCatalog)tree.getModel().getRoot();
+    var piece = findPiece(catalog, id);
+    var path = new javax.swing.tree.TreePath(new Object[] {catalog, piece.getCategory(), piece});
+    tree.scrollPathToVisible(path);
+    tree.setSelectionPath(path);
+  }
+
   /**
    * Returns a reference to <code>fieldName</code>
    * in a given <code>instance</code> by reflection.

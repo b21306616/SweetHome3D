@@ -172,16 +172,7 @@ public final class SourceForgeSupport {
       return null;
     }
     JFrame frame = new JFrame(preferences.getLocalizedString(com.eteks.sweethome3d.SweetHome3D.class, "applicationName"));
-    List<Image> frameImages = new ArrayList<Image>(2);
-    frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon.png")).getImage());
-    frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon32x32.png")).getImage());
-    try {
-      // Call Java 1.6 setIconImages by reflection
-      frame.getClass().getMethod("setIconImages", List.class).invoke(frame, frameImages);
-    } catch (Exception ex) {
-      // Call setIconImage available in previous versions
-      frame.setIconImage(frameImages.get(0));
-    }
+    frame.setIconImages(com.eteks.sweethome3d.swing.StudioImages.windowIcons());
     frame.setUndecorated(true);
     frame.setSize(0, 0);
     frame.setLocationRelativeTo(null);

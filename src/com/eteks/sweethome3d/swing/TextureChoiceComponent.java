@@ -938,6 +938,7 @@ public class TextureChoiceComponent extends JButton implements TextureChoiceView
           && dialogPreferredSize.height >= dialog.getHeight()) {
         dialog.setSize(dialogPreferredSize);
       }
+      StudioTheme.constrainToWorkArea(dialog,parentComponent);
       // Initialize search field value once list preferred size is set
       searchTextField.setText(searchFilterText);
       // Add a listener that transfer focus to focusable field of texture panel when dialog is shown

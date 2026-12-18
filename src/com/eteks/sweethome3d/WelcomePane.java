@@ -8,6 +8,7 @@ import com.eteks.sweethome3d.model.*;
 import com.eteks.sweethome3d.swing.HomePane;
 import com.eteks.sweethome3d.swing.IconManager;
 import com.eteks.sweethome3d.swing.StudioTheme;
+import com.eteks.sweethome3d.swing.StudioImages;
 import com.eteks.sweethome3d.tools.URLContent;
 import com.eteks.sweethome3d.viewcontroller.*;
 import com.sm.sweethome3d.sourceforge.SourceForgeSupport;
@@ -19,7 +20,7 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
   private final JFrame frame;
   private final JPanel recent = new JPanel(new GridLayout(0, 1, 0, 4));
   private final JLabel empty;
-  private final Image art = new ImageIcon(WelcomePane.class.getResource("resources/splashScreen@2x.jpg")).getImage();
+  private final Image art = StudioImages.interior();
   private HomeController opener;
 
   WelcomePane(SweetHome3D app) {
@@ -28,7 +29,7 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     this.prefs = app.getUserPreferences();
     this.frame = new JFrame(text("welcome") + " - " + app.getName());
     frame.setName("welcome");
-    frame.setIconImage(new ImageIcon(getClass().getResource("resources/frameIcon32x32.png")).getImage());
+    frame.setIconImages(StudioImages.windowIcons());
     frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
     frame.addWindowListener(new WindowAdapter() {
       public void windowClosing(WindowEvent e) {
@@ -40,29 +41,29 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     JPanel hero = new JPanel(new GridBagLayout()) {
       protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        int width = Math.min(getWidth()/2, getHeight()*2);
-        int left = getWidth() - width;
+        // The source already fades to white at the left. Crop only empty space.
+        int h = getHeight(), w = Math.min(getWidth(),h*3);
+        int left = getWidth()-w;
         Graphics2D copy = (Graphics2D)g.create();
-        copy.clipRect(left, 0, width, getHeight());
-        copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        int crop = Math.max(0,300-385*getHeight()/Math.max(1,width));
-        copy.drawImage(art, left, 0, getWidth(), getHeight(), 430, crop, 1200, 600-crop, null);
-        copy.setPaint(new GradientPaint(left, 0, Color.WHITE, left + 70, 0, new Color(255,255,255,0)));
-        copy.fillRect(left, 0, 70, getHeight());
+        copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        copy.drawImage(art,left,(h-w/2)/2,w,w/2,null);
+        int edge = Math.min(getWidth(),getComponent(2).getX()+getComponent(2).getWidth()+16);
+        copy.setPaint(new GradientPaint(edge,0,Color.WHITE,edge+96,0,new Color(255,255,255,0)));
+        copy.fillRect(0,0,edge+96,h);
         copy.dispose();
       }
     };
-    hero.setBorder(BorderFactory.createEmptyBorder(28,28,30,28));
+    hero.setBorder(BorderFactory.createEmptyBorder(24,32,28,32));
     GridBagConstraints c = new GridBagConstraints();
     c.gridx = 0;
     c.weightx = 1;
     c.anchor = GridBagConstraints.LINE_START;
-    JLabel brand = StudioTheme.heading(app.getName(),14);
-    brand.setIcon(new ImageIcon(getClass().getResource("resources/frameIcon32x32.png")));
+    JLabel brand = StudioTheme.heading(app.getName(),16);
+    brand.setIcon(StudioImages.logo(32));
     brand.setIconTextGap(10);
     hero.add(brand,c);
-    c.insets = new Insets(18,0,16,0);
-    JLabel greeting = StudioTheme.heading(text("welcome"),29);
+    c.insets = new Insets(10,0,18,0);
+    JLabel greeting = StudioTheme.heading(text("welcome"),36);
     hero.add(greeting,c);
     JButton create = new JButton(text("create"));
     StudioTheme.primary(create);
@@ -73,7 +74,24 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
           prefs.getLocalizedString(HomePane.class, "openHomeDialog.title"), ContentManager.ContentType.SWEET_HOME_3D);
       if (path != null) open(path);
     });
-    JPanel actions = new JPanel(new GridLayout(1,2,10,0));
+    create.setIcon(new Icon() {
+      public int getIconWidth() { return 18; }
+      public int getIconHeight() { return 18; }
+      public void paintIcon(Component c,Graphics g,int x,int y) {
+        Graphics2D copy = (Graphics2D)g.create();
+        copy.setColor(Color.WHITE);
+        copy.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        copy.drawLine(x+2,y+9,x+16,y+9);
+        copy.drawLine(x+9,y+2,x+9,y+16);
+        copy.dispose();
+      }
+    });
+    open.setIcon(StudioImages.action("document-open.png"));
+    for (JButton action : new JButton[]{create,open}) {
+      action.setIconTextGap(10);
+      action.setMargin(new Insets(10,18,10,18));
+    }
+    JPanel actions = new JPanel(new GridLayout(1,2,12,0));
     actions.add(create);
     actions.add(open);
     c.insets = new Insets(0,0,0,0);
@@ -83,30 +101,32 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
 
     JPanel body = new JPanel(new BorderLayout(24,16));
     body.setBackground(StudioTheme.CANVAS);
-    body.setBorder(BorderFactory.createEmptyBorder(20,28,20,28));
     JPanel files = section(text("recent"));
     empty = new JLabel(text("empty"));
     empty.setForeground(StudioTheme.MUTED);
     recent.setOpaque(false);
     recent.add(empty);
-    JPanel list = new JPanel(new BorderLayout());
-    list.setOpaque(false);
-    list.add(recent,BorderLayout.NORTH);
-    files.add(scroll(list));
     boolean newProfile = prefs.getRecentHomes().isEmpty();
     if (newProfile) {
-      files.removeAll();
-      files.add(StudioTheme.heading(text("recent"),17),BorderLayout.NORTH);
       files.add(empty);
       body.add(files,BorderLayout.NORTH);
     } else {
+      JPanel list = new JPanel(new BorderLayout());
+      list.setOpaque(false);
+      list.add(recent,BorderLayout.NORTH);
+      files.add(scroll(list));
       body.add(files);
     }
+    JPanel examples = section(text("examples"));
+    int listWidth = 342;
+    for (HomeDescriptor example : prefs.getHomeExamples()) {
+      listWidth = Math.max(listWidth,getFontMetrics(getFont()).stringWidth(example.getName())+150);
+    }
+    final int examplesWidth = listWidth;
     if (!prefs.getHomeExamples().isEmpty()) {
-      JPanel examples = section(text("examples"));
-      JPanel cards = new JPanel(new GridLayout(0,1,12,10)) {
+      JPanel cards = new JPanel(new GridLayout(0,1,12,12)) {
         public void doLayout() {
-          ((GridLayout)getLayout()).setColumns(newProfile ? Math.max(1,getWidth()/190) : 1);
+          ((GridLayout)getLayout()).setColumns(columns(getWidth(),newProfile));
           super.doLayout();
         }
       };
@@ -114,25 +134,27 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
       for (HomeDescriptor example : prefs.getHomeExamples()) {
         if (example.getContent() instanceof URLContent url) {
           JButton button = new JButton(example.getName());
-          button.setIcon(IconManager.getInstance().getIcon(example.getIcon(), 86, button));
-          if (newProfile) {
-            button.setHorizontalTextPosition(SwingConstants.CENTER);
-            button.setVerticalTextPosition(SwingConstants.BOTTOM);
-            button.setPreferredSize(new Dimension(165,145));
-          } else {
-            button.setHorizontalAlignment(SwingConstants.LEADING);
-            button.setPreferredSize(new Dimension(256,106));
-          }
-          button.setIconTextGap(14);
+          button.setIcon(IconManager.getInstance().getIcon(example.getIcon(),newProfile ? 82 : 64,button));
+          button.setFont(StudioTheme.type("Segoe UI",14));
+          button.setMargin(new Insets(4,6,4,6));
+          button.setHorizontalTextPosition(newProfile ? SwingConstants.CENTER : SwingConstants.TRAILING);
+          button.setVerticalTextPosition(newProfile ? SwingConstants.BOTTOM : SwingConstants.CENTER);
+          button.setHorizontalAlignment(newProfile ? SwingConstants.CENTER : SwingConstants.LEADING);
+          button.setIconTextGap(10);
           button.setToolTipText(example.getName());
           button.addActionListener(e -> controller().newHomeFromExample(url.getURL().toString()));
+          // Keep the original text for accessibility, keyboard search and project selection.
+          button.setPreferredSize(new Dimension(150,newProfile ? 132 : 92));
           cards.add(button);
         }
       }
       JPanel gallery = new JPanel(new BorderLayout()) {
         public Dimension getPreferredSize() {
-          int columns = newProfile ? Math.max(1,getWidth()/190) : 1;
-          return new Dimension(10, ((cards.getComponentCount()+columns-1)/columns)*(newProfile ? 155 : 116));
+          int count = columns(getWidth(),newProfile);
+          int rows = (cards.getComponentCount()+count-1)/count;
+          int cellHeight = Math.max(newProfile ? 134 : 94,
+              (newProfile ? 114 : 74)+getFontMetrics(getFont()).getHeight());
+          return new Dimension(10,Math.max(0,rows*(cellHeight+12)-12));
         }
       };
       gallery.setOpaque(false);
@@ -141,12 +163,14 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
         public void componentResized(ComponentEvent e) { gallery.revalidate(); }
       });
       examples.add(scroll(gallery));
-      examples.setPreferredSize(new Dimension(310,300));
+      if (!newProfile) examples.setPreferredSize(new Dimension(342,300));
       body.add(examples,newProfile ? BorderLayout.CENTER : BorderLayout.LINE_END);
     }
     add(body);
     JPanel footer = new JPanel(new BorderLayout());
-    footer.setBorder(BorderFactory.createEmptyBorder(10,24,10,24));
+    footer.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(1,0,0,0,StudioTheme.LINE),
+        BorderFactory.createEmptyBorder(10,28,10,28)));
     JCheckBox show = new JCheckBox(text("startup"),prefs.isShowWelcomeOnStartup());
     show.addActionListener(e -> {
       prefs.setShowWelcomeOnStartup(show.isSelected());
@@ -160,34 +184,56 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     });
     footer.add(show,BorderLayout.LINE_START);
     JButton tour = new JButton(text("tour"));
+    tour.setIcon(StudioImages.action("document-new-from-demo.png"));
+    tour.setIconTextGap(8);
     tour.addActionListener(e -> SourceForgeSupport.replayTutorial(frame,prefs));
     footer.add(tour,BorderLayout.LINE_END);
     add(footer,BorderLayout.SOUTH);
-    Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-    // At 200% scale the available desktop may be only 510 logical pixels tall.
-    // Keep the first example row and its labels in view without shrinking the controls.
+    Rectangle bounds = StudioTheme.workArea(null);
+    // Let the gallery scroll independently. Preserve actions on short displays.
     frame.addComponentListener(new ComponentAdapter() {
-      private boolean compact;
       public void componentResized(ComponentEvent event) {
-        boolean small = frame.getHeight() < 590;
-        if (newProfile && !prefs.getHomeExamples().isEmpty()) {
-          files.setVisible(frame.getHeight() >= 490);
+        int available = frame.getContentPane().getWidth()-40;
+        actions.setLayout(new GridLayout(1,2,12,0));
+        if (actions.getPreferredSize().width > available) {
+          actions.setLayout(new GridLayout(2,1,0,4));
         }
-        if (small == compact) return;
-        compact = small;
-        hero.setBorder(BorderFactory.createEmptyBorder(small ? 8 : 28, 28, small ? 8 : 30, 28));
+        boolean small = frame.getHeight() < 610;
+        boolean tiny = frame.getHeight() < 490;
+        brand.setVisible(!tiny);
+        greeting.setVisible(frame.getHeight() >= 392);
+        if (newProfile && examples.getParent() != null) files.setVisible(!small);
+        if (!newProfile) examples.setPreferredSize(new Dimension(Math.min(examplesWidth,frame.getWidth()/2),300));
+        int gap = frame.getHeight() < 392 ? 2 : small ? 8 : 20;
+        int side = frame.getWidth() < 750 ? 16 : 32;
+        hero.setBorder(BorderFactory.createEmptyBorder(gap,side,gap,side));
         GridBagLayout layout = (GridBagLayout)hero.getLayout();
         GridBagConstraints constraints = layout.getConstraints(greeting);
-        constraints.insets = small ? new Insets(5,0,5,0) : new Insets(18,0,16,0);
-        layout.setConstraints(greeting, constraints);
-        body.setBorder(BorderFactory.createEmptyBorder(small ? 8 : 20, 28, small ? 8 : 20, 28));
+        constraints.insets = small ? new Insets(0,0,6,0) : new Insets(10,0,18,0);
+        layout.setConstraints(greeting,constraints);
+        body.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1,0,1,0,StudioTheme.LINE),
+            BorderFactory.createEmptyBorder(gap,side,gap,side)));
+        footer.setBorder(BorderFactory.createEmptyBorder(small ? 4 : 10,side,small ? 4 : 10,side));
+        tour.setIcon(show.getPreferredSize().width+tour.getPreferredSize().width+2*side > frame.getContentPane().getWidth()
+            ? null : StudioImages.action("document-new-from-demo.png"));
         revalidate();
       }
     });
-    frame.setSize(Math.min(960,bounds.width),Math.min(744,bounds.height));
+    frame.setSize(Math.min(1040,bounds.width),Math.min(780,bounds.height));
     frame.setMinimumSize(new Dimension(Math.min(660,bounds.width),Math.min(450,bounds.height)));
     frame.setLocationRelativeTo(null);
     if (!newProfile) loadRecent();
+  }
+
+  private int columns(int width,boolean grid) {
+    if (!grid) return 1;
+    FontMetrics metrics = getFontMetrics(getFont());
+    int minimum = 218;
+    for (HomeDescriptor example : prefs.getHomeExamples()) {
+      minimum = Math.max(minimum,metrics.stringWidth(example.getName())+36);
+    }
+    return Math.max(1,width/minimum);
   }
 
   private String text(String name) {
@@ -197,7 +243,7 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
   private JPanel section(String title) {
     JPanel section = new JPanel(new BorderLayout(0,12));
     section.setOpaque(false);
-    section.add(StudioTheme.heading(title,17),BorderLayout.NORTH);
+    section.add(StudioTheme.heading(title,16),BorderLayout.NORTH);
     return section;
   }
 
@@ -248,11 +294,34 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
           File file = new File(path);
           JButton item = new JButton();
           item.setLayout(new GridLayout(2,1,0,3));
-          item.add(StudioTheme.heading(file.getName(),14));
-          JLabel folder = new JLabel(file.getParent());
+          JLabel filename = StudioTheme.heading(file.getName(),15);
+          filename.setIcon(StudioImages.action("project.png"));
+          filename.setIconTextGap(8);
+          item.add(filename);
+          // Keep the closest containing folder visible on narrow recent rows.
+          // The tooltip and accessible name retain the complete path.
+          String directory = file.getParent();
+          JLabel folder = new JLabel(directory) {
+            public void setBounds(int x, int y, int width, int height) {
+              if (directory != null && width != getWidth()) {
+                FontMetrics metrics = getFontMetrics(getFont());
+                String pathText = directory;
+                int start = 0;
+                while (metrics.stringWidth(pathText) > width) {
+                  int separator = directory.indexOf(File.separatorChar,start);
+                  if (separator < 0) break;
+                  pathText = "\u2026" + directory.substring(separator);
+                  start = separator + 1;
+                }
+                setText(pathText);
+              }
+              super.setBounds(x,y,width,height);
+            }
+          };
           folder.setForeground(StudioTheme.MUTED);
+          folder.setFont(StudioTheme.secondaryFont());
           item.add(folder);
-          item.setPreferredSize(new Dimension(240,60));
+          item.setPreferredSize(new Dimension(240,Math.max(68,item.getPreferredSize().height)));
           item.getAccessibleContext().setAccessibleName(path);
           item.setToolTipText(path);
           item.addActionListener(e -> open(path));

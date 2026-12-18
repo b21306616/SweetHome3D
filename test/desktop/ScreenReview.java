@@ -21,7 +21,53 @@ public class ScreenReview {
   static DefaultUserPreferences prefs;
   static File dir;
 
+  // Keep layout-only captures for off-screen fixtures. Use the actual device
+  // pixels for visible windows, including the hardware Java 3D surface.
+  static void nativeShot(Component part, String name) throws Exception {
+    var gc = part.getGraphicsConfiguration();
+    Rectangle rect = new Rectangle(part.getLocationOnScreen(), part.getSize());
+    if (!gc.getBounds().contains(rect)) return;
+    // A window from another process can take focus between steps. Raise only
+    // the test window while reading device pixels, then restore its z-order flag.
+    Window window = (Window)part;
+    boolean top = window.isAlwaysOnTop();
+    java.awt.image.MultiResolutionImage captures;
+    try {
+      SwingUtilities.invokeAndWait(() -> {
+        window.setAlwaysOnTop(true);
+        window.toFront();
+      });
+      Thread.sleep(160);
+      captures = new Robot(gc.getDevice()).createMultiResolutionScreenCapture(rect);
+    } finally {
+      SwingUtilities.invokeAndWait(() -> window.setAlwaysOnTop(top));
+    }
+    var image = (BufferedImage)captures.getResolutionVariants().getLast();
+    ImageIO.write(image,"png",new File(dir,name+"-native.png"));
+    System.out.println(name + " physical " + image.getWidth() + "x" + image.getHeight()
+        + " transform=" + gc.getDefaultTransform() + " font=" + UIManager.getFont("Label.font")
+        + " hints=" + Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints"));
+  }
+
   static void shot(Component part, String name) throws Exception {
+    if (part instanceof Window && part.isShowing() && !SwingUtilities.isEventDispatchThread()) {
+      if (part instanceof JDialog || name.equals("help")) {
+        // Read the monitor directly, including when comparing an older JAR.
+        GraphicsConfiguration config = part.getGraphicsConfiguration();
+        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(config);
+        Rectangle work = config.getBounds();
+        work.setBounds(work.x + insets.left, work.y + insets.top,
+            work.width - insets.left - insets.right, work.height - insets.top - insets.bottom);
+        // Allow one unit for rounding at fractional monitor scales.
+        work.grow(1,1);
+        if (!work.contains(part.getBounds())) {
+          String problem = name + " outside work area " + work + " at " + part.getBounds();
+          if (!Boolean.getBoolean("arwana.review.observeBounds")) throw new AssertionError(problem);
+          System.out.println(problem);
+        }
+      }
+      nativeShot(part, name);
+    }
     SwingUtilities.invokeAndWait(() -> {
       try {
         var image = new BufferedImage(part.getWidth(), part.getHeight(), BufferedImage.TYPE_INT_RGB);
@@ -105,6 +151,75 @@ public class ScreenReview {
     } catch (ReflectiveOperationException ex) {
       throw new AssertionError(ex);
     }
+  }
+
+  // These dialogs use a custom header, artwork or a list of project previews.
+  // Check their packed size and placement separately on very short work areas.
+  static void checkProjectDialogs() throws Exception {
+    check("examples",pane::showNewHomeFromExampleDialog);
+    check("about",ctrl::about);
+    check("importingFurnitureStep1",ctrl::importFurniture);
+    check("importingTextureStep1",ctrl::importTexture);
+    check("importingBackgroundStep1",ctrl::importBackgroundImage);
+  }
+
+  static void checkMovie() throws Exception {
+    File target = new File(java.nio.file.Files.createTempDirectory(dir.toPath(),"movie ").toFile(),"Studio.mov");
+    var output = new FileContentManager(prefs) {
+      @Override public String showSaveDialog(View parent,String title,ContentType type,String name) {
+        if (type != ContentType.MOV) throw new AssertionError(type);
+        return target.getAbsolutePath();
+      }
+    };
+    var video = new VideoController(home,prefs,new SwingViewFactory(),output);
+    var ready = new java.util.concurrent.CountDownLatch(1);
+    var saved = new java.util.concurrent.CountDownLatch(1);
+    SwingUtilities.invokeAndWait(() -> {
+      var start = home.getCamera().clone();
+      var end = start.clone();
+      end.setX(start.getX()+12);
+      video.setCameraPath(List.of(start,end));
+      video.displayView(pane);
+      var panel = (VideoPanel)video.getView();
+      try {
+        var format = VideoPanel.class.getDeclaredField("videoFormatComboBox");
+        var create = VideoPanel.class.getDeclaredField("createButton");
+        var save = VideoPanel.class.getDeclaredField("saveButton");
+        for (var field : List.of(format,create,save)) field.setAccessible(true);
+        ((JComboBox<?>)format.get(panel)).setSelectedIndex(0);
+        video.setQuality(0);
+        var saveButton = (JButton)save.get(panel);
+        saveButton.addPropertyChangeListener("enabled",e -> {
+          if (Boolean.TRUE.equals(e.getNewValue())) {
+            if (ready.getCount() > 0) {
+              ready.countDown();
+              SwingUtilities.invokeLater(() -> saveButton.doClick(0));
+            } else {
+              saved.countDown();
+            }
+          }
+        });
+        ((JButton)create.get(panel)).doClick(0);
+      } catch (ReflectiveOperationException ex) {
+        throw new AssertionError(ex);
+      }
+    });
+    if (!ready.await(60,java.util.concurrent.TimeUnit.SECONDS)
+        || !saved.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Movie not saved");
+    byte[] data = java.nio.file.Files.readAllBytes(target.toPath());
+    String atoms = new String(data,java.nio.charset.StandardCharsets.ISO_8859_1);
+    if (!atoms.contains("moov") || !atoms.contains("mdat")) throw new AssertionError("Incomplete movie");
+    int frames = 0;
+    for (int i=0; i+1<data.length; i++) {
+      if (data[i]==(byte)0xff && data[i+1]==(byte)0xd8) {
+        var image = ImageIO.read(new java.io.ByteArrayInputStream(data,i,data.length-i));
+        if (image == null || image.getWidth()!=video.getWidth() || image.getHeight()!=video.getHeight())
+          throw new AssertionError("Invalid movie frame");
+        frames++;
+      }
+    }
+    if (frames<2) throw new AssertionError("Missing camera movement");
+    System.out.println("Saved and decoded " + frames + " frames at " + video.getWidth() + "x" + video.getHeight());
   }
 
   static void checkOverflow() {
@@ -315,6 +430,37 @@ public class ScreenReview {
     System.exit(0);
   }
 
+  // Use a realized, hidden frame to exercise larger and smaller work areas
+  // independently of the attached monitor. This checks layout, not GPU output.
+  static void checkLayouts() {
+    frame.pack();
+    double scale = frame.getGraphicsConfiguration().getDefaultTransform().getScaleX();
+    for (int[] display : new int[][]{{1366,768},{1920,1080},{2560,1440},{3840,2160}}) {
+      int width = (int)Math.floor(display[0]/scale);
+      int height = (int)Math.floor(display[1]/scale) - 48;
+      if (width < 1200 || height < 660) continue;
+      frame.setSize(width,height);
+      frame.validate();
+      for (var view : List.of(ctrl.getFurnitureCatalogController().getView(),
+                             ctrl.getFurnitureController().getView(),
+                             ctrl.getPlanController().getView(),
+                             ctrl.getHomeController3D().getView())) {
+        JComponent c = (JComponent)view;
+        Rectangle visible = c.getVisibleRect();
+        if (visible.width <= 0 || visible.height <= 0)
+          throw new AssertionError("Hidden " + c.getClass().getSimpleName() + " at " + frame.getSize());
+      }
+      var bar = WelcomeTest.find(frame,JToolBar.class,null);
+      if (bar.getHeight() == 0 || bar.getWidth() > pane.getWidth()) throw new AssertionError("Toolbar size");
+      for (var c : bar.getComponents()) {
+        if (c.getWidth() > 0 && !bar.contains(c.getX()+c.getWidth()-1,c.getY()))
+          throw new AssertionError("Toolbar clipping at " + frame.getSize());
+      }
+      System.out.println("Layout passed " + display[0] + "x" + display[1] + " at " + scale
+          + " (" + width + "x" + height + " logical work area)");
+    }
+  }
+
   static void watchForFailures() {
     Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
       System.err.println("Uncaught exception on " + thread.getName());
@@ -354,11 +500,19 @@ public class ScreenReview {
         pane = (HomePane)ctrl.getView();
         frame = new JFrame("Studio");
         frame.setContentPane(pane);
+        if (args[1].equals("layouts")) {
+          checkLayouts();
+          return;
+        }
         frame.setSize(1180,760);
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         ctrl.getPlanController().setScale(.35f);
       });
+      if (args[1].equals("layouts")) {
+        finish();
+        return;
+      }
       Thread.sleep(1900);
       SwingUtilities.invokeAndWait(() -> {
         Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
@@ -372,6 +526,14 @@ public class ScreenReview {
       shot(frame,"editor");
       shot((Component)plan.getView(),"plan");
       shot((Component)ctrl.getFurnitureCatalogController().getView(),"catalog");
+      if (args[1].equals("video")) {
+        checkMovie();
+        finish();
+      }
+      if (args[1].equals("wizards")) {
+        checkProjectDialogs();
+        finish();
+      }
       if (args[1].equals("batch")) {
         checkBatchPhotos();
         finish();
@@ -415,7 +577,7 @@ public class ScreenReview {
           frame.toFront();
         });
         Thread.sleep(1200);
-        ImageIO.write(new Robot().createScreenCapture(frame.getBounds()),"png",new File(dir,"studio.png"));
+        nativeShot(frame,"studio");
         SwingUtilities.invokeAndWait(() -> {
           frame.setAlwaysOnTop(false);
           ctrl.detachView(viewport);
@@ -497,11 +659,7 @@ public class ScreenReview {
       check("editingLabels",()->select(new com.eteks.sweethome3d.model.Label("Studio",10,10),plan::modifySelectedLabels));
       check("pageSetup",ctrl::setupPage);
       check("printPreview",ctrl::previewPrint);
-      check("examples",pane::showNewHomeFromExampleDialog);
-      check("about",ctrl::about);
-      check("importingFurnitureStep1",ctrl::importFurniture);
-      check("importingTextureStep1",ctrl::importTexture);
-      check("importingBackgroundStep1",ctrl::importBackgroundImage);
+      checkProjectDialogs();
       check("creatingPhotos",ctrl::createPhoto);
       check("creatingPhotosAtPointsOfView",ctrl::createPhotos);
       check("creatingVideos",ctrl::createVideo);

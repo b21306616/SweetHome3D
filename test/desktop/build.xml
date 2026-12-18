@@ -1,5 +1,5 @@
 <project name="DesktopChecks" basedir="../.." default="test">
-  <property name="jar" location="install/Arwana3DHomeDesign-7.6.3.jar"/>
+  <property name="jar" location="install/Arwana3DHomeDesign-7.6.4.jar"/>
   <property name="dest" location="${basedir}/out/desktop"/>
   <target name="test">
     <fail message="Run ant jarExecutable first."><condition><not><available file="${jar}"/></not></condition></fail>

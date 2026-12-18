@@ -468,7 +468,7 @@ public class PhotosPanel extends JPanel implements DialogView {
       if (currentPhotosPanel != null) {
         currentPhotosPanel.close();
       }
-      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this),
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this,(Component)parentView),
           JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION,
           null, new Object [] {this.startStopButton, this.closeButton}, this.startStopButton);
       final JDialog dialog = optionPane.createDialog(SwingUtilities.getRootPane((Component)parentView), this.dialogTitle);
@@ -478,46 +478,11 @@ public class PhotosPanel extends JPanel implements DialogView {
       dialog.setModal(false);
 
       Component homeRoot = SwingUtilities.getRoot((Component)parentView);
-      Point dialogLocation = null;
       if (homeRoot != null) {
-        // Restore location if it exists
         Number x = this.home.getNumericProperty(PHOTOS_DIALOG_X_VISUAL_PROPERTY);
         Number y = this.home.getNumericProperty(PHOTOS_DIALOG_Y_VISUAL_PROPERTY);
 
-        int windowRightBorder = homeRoot.getX() + homeRoot.getWidth();
-        Dimension screenSize = getToolkit().getScreenSize();
-        Insets screenInsets = getToolkit().getScreenInsets(getGraphicsConfiguration());
-        int screenRightBorder = screenSize.width - screenInsets.right;
-        // Check dialog isn't too high
-        int screenHeight = screenSize.height - screenInsets.top - screenInsets.bottom;
-        if (OperatingSystem.isLinux() && screenHeight == screenSize.height) {
-          // Let's consider that under Linux at least an horizontal bar exists
-          screenHeight -= 30;
-        }
-        int screenBottomBorder = screenSize.height - screenInsets.bottom;
-        int dialogWidth = dialog.getWidth();
-        if (dialog.getHeight() > screenHeight) {
-          dialog.setSize(dialogWidth, screenHeight);
-        }
-        int dialogHeight = dialog.getHeight();
-        if (x != null && y != null
-            && x.intValue() + dialogWidth <= screenRightBorder
-            && y.intValue() + dialogHeight <= screenBottomBorder) {
-          dialogLocation = new Point(x.intValue(), y.intValue());
-        } else if (screenRightBorder - windowRightBorder > dialogWidth / 2
-                   || dialogHeight == screenHeight) {
-          // If there some space left at the right of the window,
-          // move the dialog to the right of window
-          dialogLocation = new Point(Math.min(windowRightBorder + 5, screenRightBorder - dialogWidth),
-              Math.max(Math.min(homeRoot.getY(), screenSize.height - dialogHeight - screenInsets.bottom), screenInsets.top));
-        }
-      }
-      if (dialogLocation != null
-          && SwingTools.isRectangleVisibleAtScreen(new Rectangle(dialogLocation, dialog.getSize()))) {
-        dialog.setLocationByPlatform(false);
-        dialog.setLocation(dialogLocation);
-      } else {
-        dialog.setLocationByPlatform(true);
+        StudioTheme.placeMediaDialog(dialog,homeRoot,x,y,null,null);
       }
 
       dialog.addWindowListener(new WindowAdapter() {

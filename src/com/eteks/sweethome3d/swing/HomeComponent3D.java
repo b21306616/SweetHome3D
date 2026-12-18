@@ -58,8 +58,6 @@ import java.awt.geom.GeneralPath;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.awt.image.FilteredImageSource;
-import java.awt.image.RGBImageFilter;
 import java.awt.print.PageFormat;
 import java.awt.print.Printable;
 import java.beans.PropertyChangeEvent;
@@ -252,7 +250,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
   private JComponent                               navigationPanel;
   private ComponentListener                        navigationPanelListener;
-  private BufferedImage                            navigationPanelImage;
+  private volatile BufferedImage                   navigationPanelImage;
   private Area                                     lightScopeOutsideWallsAreaCache;
 
   /**
@@ -569,6 +567,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
           // No support for navigation panel under Mac OS X Tiger
           // (too unstable, may crash system at 3D view resizing)
           this.navigationPanel = createNavigationPanel(this.home, preferences, controller);
+          this.component3D.addPropertyChangeListener("graphicsConfiguration",
+              e -> EventQueue.invokeLater(this::updateNavigationPanelImage));
           setNavigationPanelVisible(preferences.isNavigationPanelVisible() && isVisible());
           preferences.addPropertyChangeListener(UserPreferences.Property.NAVIGATION_PANEL_VISIBLE,
               preferencesChangeListener);
@@ -714,23 +714,16 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
             // Manage auto repeat button with mouse listener
           }
         });
-      // Create a darker press icon
-      setPressedIcon(new ImageIcon(createImage(new FilteredImageSource(
-          ((ImageIcon)getIcon()).getImage().getSource(),
-          new RGBImageFilter() {
-            {
-              canFilterIndexColorModel = true;
-            }
-
-            public int filterRGB (int x, int y, int rgb) {
-              // Return darker color
-              int alpha = rgb & 0xFF000000;
-              int darkerRed = ((rgb & 0xFF0000) >> 1) & 0xFF0000;
-              int darkerGreen  = ((rgb & 0x00FF00) >> 1) & 0x00FF00;
-              int darkerBlue  = (rgb & 0x0000FF) >> 1;
-              return alpha | darkerRed | darkerGreen | darkerBlue;
-            }
-          }))));
+      // Preserve all resolution variants while providing pressed feedback.
+      setPressedIcon(new javax.swing.Icon() {
+        public int getIconWidth() { return getIcon().getIconWidth(); }
+        public int getIconHeight() { return getIcon().getIconHeight(); }
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+          g.setColor(new Color(0xA3E1D9));
+          g.fillRoundRect(x,y,getIconWidth(),getIconHeight(),6,6);
+          getIcon().paintIcon(c,g,x,y);
+        }
+      });
 
       // Track shift key press
       addMouseMotionListener(new MouseMotionAdapter() {
@@ -833,25 +826,16 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       imageSize.add(componentBounds.x + componentBounds.width,
           componentBounds.y + componentBounds.height);
       if (!imageSize.isEmpty()) {
-        BufferedImage updatedImage = this.navigationPanelImage;
-        // Consider that no navigation panel image is available
-        // while it's updated
-        this.navigationPanelImage = null;
-        Graphics2D g2D;
-        if (updatedImage == null
-            || updatedImage.getWidth() != imageSize.width
-            || updatedImage.getHeight() != imageSize.height) {
-          updatedImage = new BufferedImage(
-              imageSize.width, imageSize.height, BufferedImage.TYPE_INT_ARGB);
-          g2D = (Graphics2D)updatedImage.getGraphics();
-        } else {
-          // Clear image
-          g2D = (Graphics2D)updatedImage.getGraphics();
-          Composite oldComposite = g2D.getComposite();
-          g2D.setComposite(AlphaComposite.getInstance(AlphaComposite.CLEAR, 0));
-          g2D.fill(new Rectangle2D.Double(0, 0, imageSize.width, imageSize.height));
-          g2D.setComposite(oldComposite);
-        }
+        // J3DGraphics2D composites in framebuffer pixels. JCanvas3D
+        // instead composites via Swing, whose Graphics already has a transform.
+        Point2d pixels = this.component3D instanceof Canvas3D
+            ? scalePoint(imageSize.width,imageSize.height)
+            : new Point2d(imageSize.width,imageSize.height);
+        BufferedImage updatedImage = new BufferedImage(
+            Math.max(1,(int)Math.round(pixels.x)), Math.max(1,(int)Math.round(pixels.y)),
+            BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2D = updatedImage.createGraphics();
+        g2D.scale(pixels.x / imageSize.width,pixels.y / imageSize.height);
         this.navigationPanel.paintAll(g2D);
         g2D.dispose();
         // Navigation panel image ready to be displayed

@@ -135,6 +135,7 @@ public class ScaledImageComponent extends JComponent {
     if (image != null) {
       Graphics2D g2D = (Graphics2D)g;
       g2D.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+      g2D.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
       AffineTransform oldTransform = g2D.getTransform();
       Composite oldComposite = g2D.getComposite();
       Point translation = getImageTranslation();      

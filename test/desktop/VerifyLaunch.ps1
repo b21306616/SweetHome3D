@@ -1,6 +1,6 @@
 # Run in an interactive Windows session. No installed profile or project is opened.
 [CmdletBinding()]
-param([string]$Version = '7.6.3', [switch]$ForwardOnly)
+param([string]$Version = '7.6.4', [switch]$ForwardOnly, [switch]$JarOnly, [string]$CaptureFolder, [string]$InstalledExe)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $profileDir = Join-Path $root ('out\launch-' + [guid]::NewGuid())
@@ -40,6 +40,14 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments, [string]$E
         '-Dcom.eteks.sweethome3d.singleInstance=' + $forward + ' ' +
         '"-Dcom.eteks.sweethome3d.preferencesFolder=' + $profileDir + '" ' +
         '"-Dcom.eteks.sweethome3d.applicationFolders=' + $profileDir + '"'
+    if ($CaptureFolder) {
+        $kind = if ($Launcher -eq $InstalledExe) { 'installed' } elseif ($Launcher.EndsWith('Design.exe')) { 'package' } else { 'jar' }
+        $page = if ($ExpectedTitle.StartsWith('Bienvenue')) { 'welcome' } else { 'editor' }
+        $capture = Join-Path $root "$CaptureFolder/$kind-$page"
+        $captureStart = [DateTime]::UtcNow
+        $start.EnvironmentVariables['JAVA_TOOL_OPTIONS'] += ' "-Darwana.capture=' + $capture + '"'
+    }
+    $timer = [Diagnostics.Stopwatch]::StartNew()
     $app = [System.Diagnostics.Process]::Start($start)
     $messages = $app.StandardError.ReadToEndAsync()
     $editor = $app
@@ -58,6 +66,17 @@ function Test-ArwanaLauncher([string]$Launcher, [string[]]$Arguments, [string]$E
             $editor.Refresh()
             if ($editor.MainWindowTitle -eq $ExpectedTitle) {
                 Write-Output "$Launcher opened $ExpectedTitle without onboarding."
+                Write-Output "Window ready in $($timer.ElapsedMilliseconds) ms. Working set $([math]::Round($editor.WorkingSet64/1MB)) MiB"
+                if ($CaptureFolder -and $ExpectedTitle -notlike 'Sample*') {
+                    # LaunchPreferences writes the diagnostics only after ImageIO closes the PNG.
+                    # Closing on file creation could interrupt a capture on a busy desktop.
+                    for ($i=0; $i -lt 100; $i++) {
+                        $info = Get-Item -LiteralPath "$capture.txt" -ErrorAction SilentlyContinue
+                        if ($info -and $info.Length -gt 0 -and $info.LastWriteTimeUtc -ge $captureStart) { break }
+                        Start-Sleep -Milliseconds 100
+                    }
+                    if ($i -eq 100 -or !(Test-Path -LiteralPath "$capture.png")) { throw "Missing capture $capture" }
+                }
                 if (!$forward) { return }
                 if (!(Test-Path -LiteralPath "$profileDir/port")) { throw 'Missing isolated activation port' }
                 $name = 'Sample room # 1.sh3d'
@@ -104,6 +123,9 @@ foreach ($title in 'Sans titre - Arwana 3D Home Design', 'Bienvenue - Arwana 3D 
     if (!$ForwardOnly) {
         Test-ArwanaLauncher (Get-Command java.exe).Source @('-jar',"install\Arwana3DHomeDesign-$Version.jar") $title
     }
-    Test-ArwanaLauncher (Join-Path $root 'install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe') @() $title
+    if (!$JarOnly) {
+        Test-ArwanaLauncher (Join-Path $root 'install\windows\build\Arwana 3D Home Design\Arwana 3D Home Design.exe') @() $title
+    }
+    if ($InstalledExe) { Test-ArwanaLauncher $InstalledExe @() $title }
     if ($ForwardOnly) { break }
 }

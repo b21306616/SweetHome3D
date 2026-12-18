@@ -697,7 +697,8 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
       // Can't access to properties
     }
     this.object3dFactory = object3dFactory;
-    // Set JComponent default properties
+    // Keep the document fallback independent of the surrounding UI.
+    setFont(StudioTheme.documentFont(getFont()));
     setOpaque(true);
     // Add listeners
     addModelListeners(home, preferences, controller);
@@ -727,8 +728,9 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
         "resources/cursors/panning32x32.png", "Panning cursor", Cursor.HAND_CURSOR);
     this.duplicationCursor = DragSource.DefaultCopyDrop;
     this.patternImagesCache = new HashMap<TextureImage, BufferedImage>();
-    // Install default colors using same colors as a text field
-    super.setForeground(UIManager.getColor("TextField.foreground"));
+    // Keep the document's patterned fills independent of the UI palette.
+    super.setForeground(StudioTheme.hasDocumentStyle()
+        ? StudioTheme.DOCUMENT_INK : UIManager.getColor("TextField.foreground"));
     super.setBackground(UIManager.getColor("TextField.background"));
   }
 
@@ -2816,7 +2818,13 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
 
       g2D.fill(new Rectangle2D.Float(xMin, yMin, xMax - xMin, yMax - yMin));
     } else {
-      paintGridLines(g2D, gridScale, xMin, xMax, yMin, yMax, gridSize, mainGridSize);
+      Graphics2D grid = (Graphics2D)g2D.create();
+      // Snap only the helper grid. Model geometry and exported coordinates
+      // retain fractional precision at every zoom level.
+      grid.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_NORMALIZE);
+      grid.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_OFF);
+      paintGridLines(grid, gridScale, xMin, xMax, yMin, yMax, gridSize, mainGridSize);
+      grid.dispose();
     }
   }
 
@@ -2827,7 +2835,7 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
   private void paintGridLines(Graphics2D g2D, float gridScale,
                               float xMin, float xMax, float yMin, float yMax,
                               float gridSize, float mainGridSize) {
-    g2D.setColor(new Color(0xDCE6E6));
+    g2D.setColor(new Color(0xE9EEF2));
     g2D.setStroke(new BasicStroke(0.5f / gridScale));
     // Draw vertical lines
     for (double x = (int)(xMin / gridSize) * gridSize; x < xMax; x += gridSize) {
@@ -6452,7 +6460,7 @@ public class PlanComponent extends JComponent implements PlanView, Scrollable, P
           insets.top + (MARGIN - planBounds.getMinY()) * scale);
       g2D.scale(scale, scale);
       g2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      g2D.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+      StudioImages.textHints(g2D);
       // Paint component contents
       paintRuler(g2D, getScale());
       g2D.dispose();

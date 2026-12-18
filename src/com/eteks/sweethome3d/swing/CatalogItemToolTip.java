@@ -273,8 +273,11 @@ public class CatalogItemToolTip extends JToolTip {
               // Create ImageIcon from imageData to keep GIF animation if any
               ImageIcon imageIcon = new ImageIcon(imageData);
               if (imageHeight != height) {
-                imageIcon.setImage(imageIcon.getImage().getScaledInstance(width, height,
-                    reader.getNumImages(true) > 1 ? Image.SCALE_DEFAULT : Image.SCALE_SMOOTH));
+                boolean animated = reader.getNumImages(true) > 1;
+                Image source = imageIcon.getImage();
+                Image base = source.getScaledInstance(width,height,animated ? Image.SCALE_DEFAULT : Image.SCALE_SMOOTH);
+                imageIcon.setImage(animated || imageHeight <= height ? base
+                    : new java.awt.image.BaseMultiResolutionImage(base,source));
               }
               this.itemIconLabel.setIcon(imageIcon);
             }

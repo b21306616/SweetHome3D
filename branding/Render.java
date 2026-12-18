@@ -57,7 +57,7 @@ class Render {
   }
 
   static void windows() throws IOException {
-    int[] sizes = {16,24,32,48,64,128,256};
+    int[] sizes = {16,20,24,28,32,40,48,64,96,128,256};
     ByteBuffer dir = ByteBuffer.allocate(6+16*sizes.length).order(ByteOrder.LITTLE_ENDIAN);
     dir.putShort((short)0).putShort((short)1).putShort((short)sizes.length);
     ByteArrayOutputStream data = new ByteArrayOutputStream();

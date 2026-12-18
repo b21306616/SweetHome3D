@@ -92,6 +92,36 @@ final class BrandingTest {
         require(!file.matches(".*/(RemoteConfig|FullVersionSlide|ToolbarButton).*\\.class"), file);
       }
       require(pages >= 516, "Missing Help pages");
+      imageSize(jar,"resources/interior.png",1774,887);
+      var sheet = new Properties();
+      try (var stream = jar.getInputStream(jar.getJarEntry(ROOT+"swing/resources/hd/icons.properties"))) {
+        sheet.load(stream);
+      }
+      int actions = 0;
+      for (String name : sheet.stringPropertyNames()) {
+        var original = jar.getJarEntry(ROOT+"swing/resources/actions/"+name);
+        if (original == null) continue;
+        actions++;
+        var icon = com.eteks.sweethome3d.swing.SwingTools.getScaledImageIcon(
+            SweetHome3D.class.getResource("swing/resources/actions/"+name));
+        require(icon.getImage() instanceof java.awt.image.MultiResolutionImage,"Missing variants "+name);
+        var multi = (java.awt.image.MultiResolutionImage)icon.getImage();
+        require(multi.getResolutionVariants().size() == 7,"Resolution count "+name);
+        for (int scale : new int[]{100,125,150,175,200,250,300}) {
+          int size = icon.getIconWidth()*scale/100;
+          var tile = (java.awt.image.BufferedImage)multi.getResolutionVariant(size,size);
+          require(tile.getWidth()==size && tile.getHeight()==size,"Device size "+name);
+          boolean ink = false;
+          for (int y=0; y<size && !ink; y++) {
+            for (int x=0; x<size; x++) if ((tile.getRGB(x,y)>>>24)>0) { ink=true; break; }
+          }
+          require(ink,"Blank asset "+name);
+        }
+      }
+      require(actions==125,"Expected 125 action glyphs");
+      for (int percent : new int[]{100,125,150,175,200,250,300}) {
+        imageSize(jar,"swing/resources/hd/"+percent+".png",240*percent/100,240*percent/100);
+      }
       imageSize(jar, "resources/splashScreen.jpg", 600, 300);
       imageSize(jar, "resources/splashScreen@2x.jpg", 1200, 600);
       imageSize(jar, "resources/frameIcon.png", 16, 16);

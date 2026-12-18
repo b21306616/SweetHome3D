@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arwana 3D Home Design · Interface review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px "Segoe UI",sans-serif;background:#f6f8fa;color:#1f2328}
+header,nav,main{padding:0 clamp(18px,4vw,80px)}header{background:#12324b;color:white;display:flex;align-items:center;gap:14px;min-height:64px}header b{font-size:17px;font-weight:600}header span{margin-left:auto;color:#c8d9df}
+nav{background:white;border-bottom:1px solid #d0d7de;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:15px}
+button,select{background:#fff;font:inherit;border:1px solid #b7c4cb;border-radius:7px;padding:8px 14px;color:inherit;cursor:pointer}button:hover{background:#eef8f7}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #14a89a}
+button[aria-pressed=true]{background:#087d73;border-color:#087d73;color:white}nav div{display:flex;gap:6px;margin-left:auto}
+h1{font-size:clamp(24px,3vw,34px);font-weight:350;color:#12324b;margin:26px 0 8px}small,p{color:#59636e}
+#pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(540px,100%),1fr));gap:24px;align-items:start}
+figure{margin:16px 0;min-width:0}figcaption{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;font-weight:600}small{font-weight:400}
+a{color:#087d73}img{display:block;max-width:100%;height:auto;margin:0 auto;box-shadow:0 5px 18px #15334515;cursor:zoom-in}
+footer{border-top:1px solid #d0d7de;margin-top:24px;padding:14px 0 24px;line-height:1.6;color:#59636e} @media(max-width:760px){header span{display:none}nav div{margin-left:0}select{max-width:67%}}
+</style>
+<header><svg width="33" height="33" viewBox="0 0 100 100" aria-hidden="true"><path d="M2 92 50 6 98 92H78L50 41 22 92Z" fill="white"/><path d="M50 6 98 92H78L50 41ZM30 92 50 57 69 92H57L50 80 43 92Z" fill="#38d5bc"/></svg><b>Arwana 3D Home Design</b><span>Windows 11 &nbsp; / &nbsp; 125% display scale</span></header>
+<nav aria-label="Window comparison">
+<button aria-label="Previous window" id="prev">&#8592;</button>
+<select id="windowName" aria-label="Window"></select>
+<button aria-label="Next window" id="next">&#8594;</button>
+<div><button data-mode="before">Before</button><button data-mode="both" aria-pressed="true">Compare</button><button data-mode="after">After</button></div>
+</nav>
+<main>
+<h1 id="title"></h1>
+<p id="caption"></p>
+<section id="pictures" aria-live="polite"></section>
+<footer>Open either image to inspect it at full resolution. The splash was painted directly from each application window at device scale. Other captures show test windows on the desktop. The Studio test project runs with an isolated controller, so some commands are unavailable. The last two comparisons show both launch methods with the same French profile.</footer>
+</main>
+<script>
+const groups = {"Startup":{"splash":"Splash screen","welcome":"Welcome","tour1":"Tour · Walls","tour2":"Tour · Furniture","tour3":"Tour · 3D view","tour4":"Tour · Rendering"},"Workspace":{"studio":"Studio editor","empty":"New project","compact":"Compact editor","detached":"Detached 3D view","editingPreferences":"Preferences"},"Properties":{"editingFurniture":"Furniture","editingRooms":"Rooms","editingWalls":"Walls","editingLevels":"Levels","editingLabels":"Labels","editingDimensions":"Dimensions","editingPolylines":"Polylines","editingCompass":"Compass","editing3DView":"3D settings","editingVirtualVisitor":"Virtual visitor","ColorButton":"Color picker","TextureChoiceComponent":"Textures","ModelMaterialsComponent":"Materials"},"Import":{"furniture1":"Furniture · File","furniture2":"Furniture · Orientation","furniture3":"Furniture · Properties","furniture4":"Furniture · Icon","texture1":"Texture · File","texture2":"Texture · Properties","background1":"Background · File","background2":"Background · Scale","background3":"Background · Origin"},"Rendering":{"camera":"Save viewpoint","cameras":"Delete viewpoints","creatingPhotos":"Create photo","creatingPhotosAtPointsOfView":"Batch photos","creatingVideos":"Create video"},"Documents":{"examples":"Project examples","open":"Open","save":"Save","pageSetup":"Page setup","printPreview":"Print preview","savePrompt":"Save confirmation","progress":"Progress","error":"Error","help":"Help","about":"About"}};
+groups['Launch methods \u00b7 7.6.4'] = {'launcher-welcome':'Welcome in French','launcher-editor':'Editor in French'};
+const picker = document.querySelector('#windowName'), pictures = document.querySelector('#pictures');
+for (const [name,items] of Object.entries(groups)) {
+ const section=document.createElement('optgroup');
+ section.label=name;
+ for (const [key,label] of Object.entries(items)) section.append(new Option(label,key));
+ picker.append(section);
+}
+let mode='both';
+function render() {
+ const current=picker.selectedOptions[0];
+ const launch=current.value.startsWith('launcher-');
+ const left=launch?'Standalone JAR':'Before', right=launch?'Windows EXE':'After';
+ for (const button of document.querySelectorAll('[data-mode]')) {
+   if (button.dataset.mode!=='both') button.textContent=button.dataset.mode==='before'?left:right;
+ }
+ document.querySelector('#title').textContent=current.text;
+ document.querySelector('#caption').textContent=current.parentElement.label+'  /  '+(picker.selectedIndex+1)+' of '+picker.length;
+ pictures.replaceChildren();
+ for (const v of ['before','after']) {
+   if (mode!='both' && mode!=v) continue;
+   const fig=document.createElement('figure'), label=document.createElement('figcaption'), size=document.createElement('small');
+   const first=v==='before';
+   label.textContent=launch ? (first?left:right)+'  ·  7.6.4' : first?'Before  ·  7.6.3':'After  ·  7.6.4';
+   label.append(size);
+   const link=document.createElement('a'), img=new Image();
+   img.alt=current.text+' '+(first?left:right);
+   img.onload=()=>size.textContent=img.naturalWidth+' × '+img.naturalHeight+' px';
+   link.href=img.src=launch
+     ? 'launch/'+(first?'jar-':'package-')+current.value.slice(9)+'.png'
+     : v+'/'+current.value+'.png';
+   link.target='_blank';link.rel='noopener';link.append(img);fig.append(label,link);pictures.append(fig);
+ }
+}
+function move(n){picker.selectedIndex=(picker.selectedIndex+n+picker.length)%picker.length;render()}
+document.querySelector('#prev').onclick=()=>move(-1);
+document.querySelector('#next').onclick=()=>move(1);
+picker.onchange=render;
+for(const b of document.querySelectorAll('[data-mode]')) b.onclick=()=>{
+ mode=b.dataset.mode;
+ for(const el of document.querySelectorAll('[data-mode]'))el.setAttribute('aria-pressed',el===b);
+ render();
+};
+picker.selectedIndex=0;
+render();
+</script>
+</html>

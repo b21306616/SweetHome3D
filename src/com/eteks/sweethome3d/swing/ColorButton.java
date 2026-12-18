@@ -190,6 +190,15 @@ public class ColorButton extends JButton {
             colorDialog.pack();
           }
         }
+        // The system chooser has its own buttons. Keep them outside the
+        // scroll viewport on short monitors.
+        javax.swing.JComponent fitted = StudioTheme.fit(colorChooser,getParent());
+        if (fitted != colorChooser) {
+          colorDialog.getContentPane().add(fitted,java.awt.BorderLayout.CENTER);
+          colorDialog.pack();
+          colorDialog.setLocationRelativeTo(getParent());
+        }
+        StudioTheme.constrainToWorkArea(colorDialog,getParent());
         colorDialog.setVisible(true);
       }
     });

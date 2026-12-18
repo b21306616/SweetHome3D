@@ -780,7 +780,14 @@ public class FileContentManager implements ContentManager {
     if (isDirectory(contentType)) {
       fileChooser = new DirectoryChooser(this.preferences);
     } else {
-      fileChooser = new JFileChooser();
+      fileChooser = new JFileChooser() {
+        @Override
+        protected JDialog createDialog(Component parent) {
+          JDialog dialog = super.createDialog(parent);
+          StudioTheme.constrainToWorkArea(dialog,parent);
+          return dialog;
+        }
+      };
       if (!save
           && contentType == ContentType.IMAGE) {
         // Add a preview component when the file chooser is used to select an image
@@ -1158,11 +1165,12 @@ public class FileContentManager implements ContentManager {
         options = new Object [] {createDirectoryButton, approveButton, cancelOption};
       }
       // Display chooser in a resizable dialog
-      final JOptionPane optionPane = new JOptionPane(SwingTools.createScrollPane(this.directoriesTree),
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(SwingTools.createScrollPane(this.directoriesTree),parent),
           JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, approveButton);
       final JDialog dialog = optionPane.createDialog(SwingUtilities.getRootPane(parent), getDialogTitle());
       dialog.setResizable(true);
       dialog.pack();
+      StudioTheme.constrainToWorkArea(dialog,parent);
       if (this.directoriesTree.getSelectionCount() > 0) {
         this.directoriesTree.scrollPathToVisible(this.directoriesTree.getSelectionPath());
         boolean validDirectory = ((DirectoryNode)this.directoriesTree.getSelectionPath().getLastPathComponent()).isWritable();

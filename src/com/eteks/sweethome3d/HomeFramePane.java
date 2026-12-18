@@ -101,11 +101,7 @@ public class HomeFramePane extends JRootPane implements View {
   public void displayView() {
     final JFrame homeFrame = new JFrameWithRootPane(this);
     // Update frame image and title
-    List<Image> frameImages = new ArrayList<Image>(3);
-    frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon.png")).getImage());
-    frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon32x32.png")).getImage());
-    frameImages.add(new ImageIcon(HomeFramePane.class.getResource("resources/frameIcon128x128.png")).getImage());
-    homeFrame.setIconImages(frameImages);
+    homeFrame.setIconImages(com.eteks.sweethome3d.swing.StudioImages.windowIcons());
     updateFrameTitle(homeFrame, this.home, this.application);
     // Change component orientation
     applyComponentOrientation(ComponentOrientation.getOrientation(Locale.getDefault()));

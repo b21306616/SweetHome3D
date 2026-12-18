@@ -32,6 +32,7 @@ import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridBagLayout;
@@ -444,13 +445,20 @@ public class SwingTools {
                                       int optionType, int messageType,
                                       Object[] options, Object initialValue,
                                       final JComponent focusedComponent) {
+    return showOptionDialog(parentComponent,message,title,optionType,messageType,options,initialValue,focusedComponent,null);
+  }
+
+  static int showOptionDialog(Component parentComponent, Object message, String title,
+                              int optionType, int messageType, Object[] options, Object initialValue,
+                              JComponent focusedComponent, javax.swing.Icon icon) {
    if (message instanceof JComponent component) {
-     message = StudioTheme.fit(component);
+     message = StudioTheme.fit(component,parentComponent);
    }
    JOptionPane optionPane = new JOptionPane(message,
-       messageType, optionType, null, options, initialValue);
+       messageType, optionType, icon, options, initialValue);
    parentComponent = getDialogParent(parentComponent);
    final JDialog dialog = optionPane.createDialog(parentComponent, title);
+   StudioTheme.constrainToWorkArea(dialog,parentComponent);
    dialog.applyComponentOrientation(parentComponent != null
        ? parentComponent.getComponentOrientation()
        : ComponentOrientation.getOrientation(Locale.getDefault()));
@@ -618,29 +626,40 @@ public class SwingTools {
   }
 
   public static void showSplashScreenWindow(URL imageUrl, String version) {
-    final ImageIcon image = getImageIcon(imageUrl);
-    // Try to find an image scale without getResolutionScale()
-    // because look and feel is probably not set yet
-    Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
-    final float scale = OperatingSystem.isMacOSX() || OperatingSystem.isJavaVersionGreaterOrEqual("1.9")
-        ? 1f
-        : (float)Math.min(2, Math.max(1, Math.min(screenSize.getWidth() / 4 / image.getIconWidth(), screenSize.getHeight() / 4 / image.getIconHeight())));
+    boolean branded = imageUrl.toString().endsWith("/splashScreen.jpg");
+    Image image = branded ? StudioImages.interior() : getImageIcon(imageUrl).getImage();
+    Rectangle area = StudioTheme.workArea(null);
+    int width = branded ? 640 : image.getWidth(null);
+    int height = branded ? 320 : image.getHeight(null);
+    double fit = Math.min(1,Math.min((area.width-32d)/width,(area.height-32d)/height));
     final Window splashScreenWindow = new Window(new Frame()) {
-        @Override
-        public void paint(Graphics g) {
-          ((Graphics2D)g).scale(scale, scale);
-          image.paintIcon(this, g, 0, 0);
-          g.setColor(new Color(0x596B79));
-          g.setFont(new Font("Dialog", Font.PLAIN, 12));
-          g.drawString(version, 36, 264);
-          int width = image.getIconWidth();
-          int x = (int)((System.nanoTime() / 3000000L) % (width + 140)) - 140;
-          g.setColor(new Color(0x14A89A));
-          g.fillRect(x, image.getIconHeight() - 3, 140, 3);
+      public void update(Graphics g) { paint(g); }
+      public void paint(Graphics graphics) {
+        Graphics2D g = (Graphics2D)graphics.create();
+        g.scale(fit,fit);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(image,0,0,width,height,null);
+        if (branded) {
+          StudioImages.mark(g,36,40,64);
+          StudioImages.textHints(g);
+          g.setColor(StudioTheme.INK);
+          g.setFont(new Font("Segoe UI Semibold",Font.PLAIN,42));
+          g.drawString("Arwana",36,160);
+          g.setFont(new Font("Segoe UI",Font.PLAIN,22));
+          g.drawString("3D Home Design",38,195);
+          g.setColor(StudioTheme.MUTED);
+          g.setFont(new Font("Segoe UI",Font.PLAIN,14));
+          g.drawString(version,39,278);
+          g.setColor(new Color(0xDAF0ED));
+          g.fillRect(0,height-4,width,4);
+          int x = (int)((System.nanoTime()/2800000L)%(width+160))-160;
+          g.setColor(StudioTheme.TEAL);
+          g.fillRect(x,height-4,160,4);
         }
-      };
-
-    splashScreenWindow.setSize((int)(image.getIconWidth() * scale), (int)(image.getIconHeight() * scale));
+        g.dispose();
+      }
+    };
+    splashScreenWindow.setSize((int)(width*fit),(int)(height*fit));
     splashScreenWindow.setLocationRelativeTo(null);
     splashScreenWindow.setVisible(true);
 
@@ -654,7 +673,7 @@ public class SwingTools {
           return;
         }
       }
-      splashScreenWindow.repaint();
+      splashScreenWindow.repaint(0,splashScreenWindow.getHeight()-5,splashScreenWindow.getWidth(),5);
     }).start();
   }
 
@@ -985,6 +1004,10 @@ public class SwingTools {
    * Updates Swing components default size according to resolution scale.
    */
   static void updateComponentDefaults() {
+    // StudioTheme has already incorporated the user font multiplier. Java
+    // supplies the independent per-monitor graphics transform.
+    if (UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLightLaf
+        && System.getProperty("swing.defaultlaf") == null) return;
     if (defaultResolutionScale == null) {
       try {
         defaultResolutionScale = 1f;
@@ -1152,7 +1175,8 @@ public class SwingTools {
     try {
       String resolutionScaleProperty = System.getProperty("com.eteks.sweethome3d.resolutionScale");
       if (resolutionScaleProperty != null) {
-        return Float.parseFloat(resolutionScaleProperty.trim());
+        float value = Float.parseFloat(resolutionScaleProperty.trim());
+        return Float.isFinite(value) && value > 0 ? value : 1f;
       }
     } catch (SecurityException ex) {
     } catch (NumberFormatException ex) {
@@ -1165,6 +1189,8 @@ public class SwingTools {
    * Returns an image icon scaled according to the value returned by {@link #getResolutionScale()}.
    */
   public static ImageIcon getScaledImageIcon(URL imageUrl) {
+    ImageIcon vector = StudioImages.bundled(imageUrl);
+    if (vector != null) return vector;
     float resolutionScale = getResolutionScale();
     if (resolutionScale == 1) {
       return getImageIcon(imageUrl);
@@ -1200,19 +1226,12 @@ public class SwingTools {
    * Returns the image icon matching the given URL, possibly managing a multi resolution when possible.
    */
   private static ImageIcon getImageIcon(URL imageUrl) {
-    if (OperatingSystem.isJavaVersionGreaterOrEqual("1.9")
-        && !OperatingSystem.isMacOSX()) {
-      Image image2x = getImageAtScale(imageUrl, 2);
-      if (image2x != null) {
-        // Instantiate Java 9 BaseMultiResolutionImage class by reflection
-        // (under Mac OS X, it's the default behavior)
-        try {
-          return new ImageIcon((Image)Class.forName("java.awt.image.BaseMultiResolutionImage").getConstructor(Image[].class).
-              newInstance((Object)new Image[] {ImageIO.read(imageUrl), image2x}));
-        } catch (IOException ex) {
-        } catch (Exception ex) {
-          ex.printStackTrace();
-        }
+    BufferedImage large = getImageAtScale(imageUrl, 2);
+    if (large != null) {
+      try {
+        return new ImageIcon(new java.awt.image.BaseMultiResolutionImage(ImageIO.read(imageUrl),large));
+      } catch (IOException ex) {
+        // Let ImageIcon handle formats unknown to ImageIO.
       }
     }
     return new ImageIcon(imageUrl);

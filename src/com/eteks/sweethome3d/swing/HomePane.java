@@ -3067,8 +3067,7 @@ public class HomePane extends JRootPane implements HomeView {
     StudioPane panel = new StudioPane();
     panel.setMinimumSize(new Dimension());
     JPanel header = new JPanel(new BorderLayout());
-    header.setBorder(BorderFactory.createEmptyBorder(3,12,3,8));
-    JLabel label = StudioTheme.heading(title(key),13);
+    JLabel label = StudioTheme.heading(title(key),16);
     paneTitles.put(key,label);
     header.add(label);
     JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING,3,0));
@@ -3098,7 +3097,10 @@ public class HomePane extends JRootPane implements HomeView {
       });
     }
     header.add(buttons, BorderLayout.LINE_END);
-    header.setPreferredSize(new Dimension(130,34));
+    header.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(0,0,1,0,StudioTheme.LINE),
+        BorderFactory.createEmptyBorder(4,12,4,8)));
+    header.setPreferredSize(new Dimension(130,Math.max(38,header.getPreferredSize().height)));
     panel.add(header, BorderLayout.NORTH);
     panel.add(content);
     return panel;
@@ -3115,7 +3117,7 @@ public class HomePane extends JRootPane implements HomeView {
     }
     button.putClientProperty("JButton.buttonType","toolBarButton");
     button.setFocusable(false);
-    button.setPreferredSize(new Dimension(29,27));
+    button.setPreferredSize(new Dimension(Math.max(32,button.getPreferredSize().width),Math.max(28,button.getPreferredSize().height)));
     button.getAccessibleContext().setAccessibleName((String)action.getValue(Action.NAME));
     button.addPropertyChangeListener("ToolTipText", event ->
         button.getAccessibleContext().setAccessibleName((String)event.getNewValue()));
@@ -4449,14 +4451,15 @@ public class HomePane extends JRootPane implements HomeView {
     homeExamplesList.setVisibleRowCount(3);
     homeExamplesList.setBackground(StudioTheme.CANVAS);
     final int iconWidth = (int)(192 * SwingTools.getResolutionScale());
-    homeExamplesList.setFixedCellWidth(iconWidth + 8);
+    homeExamplesList.setFixedCellWidth(iconWidth + 24);
     homeExamplesList.setCellRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
                                                       boolean cellHasFocus) {
           HomeDescriptor home = (HomeDescriptor)value;
           super.getListCellRendererComponent(list, home.getName(), index, isSelected, cellHasFocus);
-          setIcon(IconManager.getInstance().getIcon(home.getIcon(), iconWidth * 3 / 4, homeExamplesList));
+          setIcon(IconManager.getInstance().getIcon(home.getIcon(), iconWidth / 2, homeExamplesList));
+          setFont(StudioTheme.type("Segoe UI Semibold",14));
           setIconTextGap(8);
           setBackground(isSelected ? new Color(0xDDF5F1) : Color.WHITE);
           setHorizontalAlignment(CENTER);
@@ -4484,9 +4487,9 @@ public class HomePane extends JRootPane implements HomeView {
         GridBagConstraints.BOTH, new Insets(0, 0, 0, 0), 0, 0));
 
     Object [] options = {useSelectedHome, cancel};
-    int option = JOptionPane.showOptionDialog(this, StudioTheme.fit(panel), title,
+    int option = SwingTools.showOptionDialog(this, panel, title,
         JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE,
-        null, options, useSelectedHome);
+        options, useSelectedHome, null, null);
     switch (option) {
       // Convert showOptionDialog answer to SaveAnswer enum constants
       case JOptionPane.YES_OPTION :
@@ -4780,16 +4783,15 @@ public class HomePane extends JRootPane implements HomeView {
     updateTimer.start();
 
     String title = this.preferences.getLocalizedString(HomePane.class, "about.title");
-    Icon   icon  = new ImageIcon(HomePane.class.getResource(
-        this.preferences.getLocalizedString(HomePane.class, "about.icon")));
+    Icon icon = StudioImages.logo(92);
     try {
       String close = this.preferences.getLocalizedString(HomePane.class, "about.close");
       String showLibraries = this.preferences.getLocalizedString(HomePane.class, "about.showLibraries");
       List<Library> libraries = this.preferences.getLibraries();
       if (!libraries.isEmpty()) {
-        int option = JOptionPane.showOptionDialog(this, messagePane, title,
+        int option = SwingTools.showOptionDialog(this, messagePane, title,
               JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE,
-              icon, new Object [] {close, showLibraries}, close);
+              new Object [] {close, showLibraries}, close, null, icon);
         updateTimer.stop();
         if (option == JOptionPane.NO_OPTION) {
           showLibrariesDialog(libraries);
@@ -4801,7 +4803,8 @@ public class HomePane extends JRootPane implements HomeView {
     } catch (IllegalArgumentException ex) {
       // Unknown about.close or about.libraries libraries
     }
-    JOptionPane.showMessageDialog(this, messagePane, title, JOptionPane.INFORMATION_MESSAGE, icon);
+    SwingTools.showOptionDialog(this, messagePane, title, JOptionPane.DEFAULT_OPTION,
+        JOptionPane.INFORMATION_MESSAGE, null, null, null, icon);
     updateTimer.stop();
   }
 
@@ -5193,7 +5196,7 @@ public class HomePane extends JRootPane implements HomeView {
   public Callable<Void> showPrintDialog() {
     PageFormat pageFormat = HomePrintableComponent.getPageFormat(this.home.getPrint());
     final PrinterJob printerJob = PrinterJob.getPrinterJob();
-    printerJob.setPrintable(new HomePrintableComponent(this.home, this.controller, getFont()), pageFormat);
+    printerJob.setPrintable(new HomePrintableComponent(this.home, this.controller, StudioTheme.documentFont(getFont())), pageFormat);
     String jobName = this.preferences.getLocalizedString(HomePane.class, "print.jobName");
     if (this.home.getName() != null) {
       jobName += " - " + this.controller.getContentManager().getPresentationName(
@@ -5301,7 +5304,7 @@ public class HomePane extends JRootPane implements HomeView {
     boolean printInterrupted = false;
     try {
       outputStream = new FileOutputStream(pdfFile);
-      new HomePDFPrinter(this.home, this.preferences, this.controller, getFont())
+      new HomePDFPrinter(this.home, this.preferences, this.controller, StudioTheme.documentFont(getFont()))
           .write(outputStream);
     } catch (InterruptedIOException ex) {
       printInterrupted = true;

@@ -5,7 +5,7 @@ import javax.swing.*;
 
 /** Retain the original buttons, toggle models and plugin callbacks in the overflow menu. */
 final class StudioToolBar extends UnfocusableToolBar {
-  private final JButton more = new JButton("\u2022\u2022\u2022");
+  private final JButton more = new JButton(StudioImages.action("more.png"));
 
   void translate(com.eteks.sweethome3d.model.UserPreferences prefs) {
     String label = prefs.getLocalizedString(com.eteks.sweethome3d.WelcomePane.class,"more");

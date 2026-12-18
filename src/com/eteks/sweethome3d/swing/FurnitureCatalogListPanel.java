@@ -590,11 +590,15 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
     int size = model.getSize();
     int extentWidth = ((JViewport)this.catalogFurnitureList.getParent()).getExtentSize().width;
     ListCellRenderer<? super CatalogPieceOfFurniture> cellRenderer = this.catalogFurnitureList.getCellRenderer();
-    // Search max width and height
+    // Measuring 1,688 rows with the live renderer also decodes every single
+    // thumbnail. Measure one representative cell and only variable HTML captions.
     int maxCellWidth = 1;
     int maxCellHeight = 0;
     for (int i = 0; i < size; i++) {
-      Dimension cellPreferredSize = cellRenderer.getListCellRendererComponent(this.catalogFurnitureList, model.getElementAt(i),
+      var item = model.getElementAt(i);
+      if (i != 0 && cellRenderer instanceof CatalogCellRenderer && item.getInformation() == null
+          && model.getElementAt(0).getInformation() == null) continue;
+      Dimension cellPreferredSize = cellRenderer.getListCellRendererComponent(this.catalogFurnitureList, item,
           i, this.catalogFurnitureList.isSelectedIndex(i), false).getPreferredSize();
       maxCellWidth = Math.max(maxCellWidth, cellPreferredSize.width);
       maxCellHeight = Math.max(maxCellHeight, cellPreferredSize.height);
@@ -728,7 +732,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
       this.nameLabel = new DefaultListCellRenderer() {
           @Override
           public Dimension getPreferredSize() {
-            return new Dimension(Math.max(iconHeight, Math.round(DEFAULT_ICON_HEIGHT * SwingTools.getResolutionScale()) * 3 / 2) + 5, super.getPreferredSize().height);
+            return new Dimension(Math.max(iconHeight, Math.round(DEFAULT_ICON_HEIGHT * SwingTools.getResolutionScale()) * 7 / 4) + 5, super.getPreferredSize().height);
           }
         };
       this.nameLabel.setHorizontalTextPosition(JLabel.CENTER);
@@ -736,7 +740,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
       this.nameLabel.setHorizontalAlignment(JLabel.CENTER);
       this.nameLabel.setText("-");
       this.nameLabel.setIcon(IconManager.getInstance().getWaitIcon(iconHeight));
-      this.defaultFont = UIManager.getFont("ToolTip.font");
+      this.defaultFont = StudioTheme.secondaryFont();
       this.modifiablePieceFont = new Font(this.defaultFont.getFontName(), Font.ITALIC, this.defaultFont.getSize());
       this.nameLabel.setFont(this.defaultFont);
 
@@ -763,7 +767,7 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
           value, index, isSelected, cellHasFocus);
       this.nameLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(6,2,6,2));
       this.nameLabel.setIconTextGap(6);
-      this.nameLabel.setText(" " + piece.getName() + " ");
+      this.nameLabel.setText(piece.getName());
       this.nameLabel.setIcon(getLabelIcon(list, piece.getIcon()));
       this.nameLabel.setFont(piece.isModifiable()
           ? this.modifiablePieceFont : this.defaultFont);
@@ -810,13 +814,6 @@ public class FurnitureCatalogListPanel extends JPanel implements View {
       return IconManager.getInstance().getIcon(content, this.iconHeight, list);
     }
 
-    @Override
-    protected void paintChildren(Graphics g) {
-      // Force text anti aliasing on texts
-      ((Graphics2D)g).setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-          RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-      super.paintChildren(g);
-    }
   }
 
   /**

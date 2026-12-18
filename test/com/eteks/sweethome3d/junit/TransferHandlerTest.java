@@ -91,18 +91,14 @@ public class TransferHandlerTest extends ComponentTestFixture {
     // Check Cut, Copy, Paste and Delete actions are disable
     assertActionsEnabled(controller, false, false, false, false);
 
-    // 2. Select the first piece of furniture in catalog
-    tester.invokeAndWait(new Runnable() {
-      public void run() {
-        catalogTree.expandRow(0);
-        catalogTree.addSelectionInterval(1, 1);
-      }
-    });
+    // 2. Drag the original bathtub fixture, regardless of catalog ordering.
+    tester.invokeAndWait(() -> TestUtilities.selectPiece(catalogTree, "eTeks#bath"));
+    tester.waitForIdle();
     // Check only Copy action is enabled
     assertActionsEnabled(controller, false, true, false, false);
 
     // 3. Drag and drop selected piece in tree to point (120, 120) in plan component
-    Rectangle selectedRowBounds = catalogTree.getRowBounds(1);
+    Rectangle selectedRowBounds = catalogTree.getPathBounds(catalogTree.getSelectionPath());
     tester.actionDrag(catalogTree, new ComponentLocation(
         new Point(selectedRowBounds.x, selectedRowBounds.y)));
     tester.actionDrop(planComponent, new ComponentLocation(

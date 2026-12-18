@@ -1,15 +1,15 @@
-body { color: #172D3C; background-color: #FFFFFF; }
+body { color: #1F2328; background-color: #FFFFFF; }
 h1, h2, h3 { color: #12324B; }
 p  {
 	font-size: 14px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: none;
 	margin-bottom: 7px;
 }
 
 td  {
 	font-size: 14px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: none;
 }
 	
@@ -25,38 +25,38 @@ ol  {
 	
 li  {
 	font-size: 14px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 }
 	
 a  {
 	color: #087D73;
 	font-size: 14px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: none;
 }
 	
 a:hover  {
 	color: #087D73;
 	font-size: 14px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: underline;
 }
 	
 h1   {
 	font-size: 28px;
-	font-family: "Inter", "Segoe UI", sans-serif;
-	margin-bottom: -12px
+	font-family: "Segoe UI", "Inter", sans-serif;
+	margin-bottom: 4px
 }
 
 h3  {
 	font-size: 16px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	margin-bottom: 24px
 }
 
 .plist  {
 	font-size: 14px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: none;
 	margin-bottom: 0px;
 }
@@ -64,14 +64,14 @@ h3  {
 .bread  {
 	color: #087D73;
 	font-size: 12px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: none
 }
 	
 .bread:hover {
 	color: #087D73;
 	font-size: 12px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	text-decoration: underline
 }
 
@@ -111,13 +111,13 @@ h3  {
 #helpheader   { 
 	position: absolute; 
 	font-size: 12px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	margin-top: 2px; 
 	margin-left: 5px
 }
 
 #topic {
 	font-size: 16px;
-	font-family: "Inter", "Segoe UI", sans-serif;
+	font-family: "Segoe UI", "Inter", sans-serif;
 	font-weight: bold;
 }

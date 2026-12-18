@@ -535,8 +535,7 @@ public class HelpPane extends JRootPane implements HelpView {
           }
         };
       // Update frame image and title
-      this.frame.setIconImage(new ImageIcon(HelpPane.class.getResource(
-          this.preferences.getLocalizedString(HelpPane.class, "helpFrame.icon"))).getImage());
+      this.frame.setIconImages(StudioImages.windowIcons());
       this.frame.setTitle(this.preferences.getLocalizedString(HelpPane.class, "helpFrame.title"));
       this.frame.applyComponentOrientation(ComponentOrientation.getOrientation(Locale.getDefault()));
       this.helpEditorPane.setComponentOrientation("RTL".equals(this.preferences.getLocalizedString(HelpPane.class, "helpEditorPane.textOrientation"))
@@ -557,13 +556,12 @@ public class HelpPane extends JRootPane implements HelpView {
    * Computes <code>frame</code> size and location to fit into screen.
    */
   private void computeFrameBounds(JFrame frame) {
-    frame.setLocationByPlatform(true);
-    Dimension screenSize = getToolkit().getScreenSize();
-    Insets screenInsets = getToolkit().getScreenInsets(getGraphicsConfiguration());
-    screenSize.width -= screenInsets.left + screenInsets.right;
-    screenSize.height -= screenInsets.top + screenInsets.bottom;
-    frame.setSize(Math.min(2 * screenSize.width / 3, Math.round(800 * SwingTools.getResolutionScale())),
-        screenSize.height * 4 / 5);
+    java.awt.Window owner = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+    java.awt.Rectangle area = StudioTheme.workArea(owner);
+    frame.setSize(Math.min(area.width, Math.round(840 * SwingTools.getResolutionScale())),
+        Math.min(area.height, Math.max(480,area.height * 4 / 5)));
+    frame.setLocationRelativeTo(owner);
+    StudioTheme.constrainToWorkArea(frame,owner);
   }
 
   /**

@@ -1,11 +1,13 @@
 # Interactive Windows session. Run the desktop Ant checks first to extract the runtime and compile tests.
 [CmdletBinding()]
 param(
-    [string]$Jar = "install/Arwana3DHomeDesign-7.6.3.jar",
-    [ValidateSet('batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','recent','direct','recovery','broken')]
-    [string[]]$Scenarios = @('tour','example','direct','recent','broken','recovery','capture','toolbar','session','batch','details','files','after'),
-    [ValidateSet('1','1.25','1.5','2')]
-    [string[]]$Scales = @('1')
+    [string]$Jar = "install/Arwana3DHomeDesign-7.6.4.jar",
+    [ValidateSet('layouts','wizards','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','recent','direct','recovery','broken')]
+    [string[]]$Scenarios = @('tour','example','direct','recent','broken','recovery','capture','toolbar','session','batch','video','details','files','after'),
+    [ValidateSet('1','1.25','1.5','1.75','2','2.5','3')]
+    [string[]]$Scales = @('1'),
+    [switch]$ObserveBounds,
+    [string]$Output = 'out/ui'
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Resolve-Path (Join-Path $PSScriptRoot '../..'))
@@ -21,9 +23,9 @@ try {
             } else {
                 'ScreenReview'
             }
-            $folder = "out/ui-$scenario-$scale"
+            $folder = "$Output-$scenario-$scale"
             $profile = (New-Item -ItemType Directory -Path "out/review-$([guid]::NewGuid())").FullName
-            java "-Djava.util.prefs.PreferencesFactory=LaunchPreferences" "-Dcom.eteks.sweethome3d.preferencesFolder=$profile" `
+            java "-Darwana.review.observeBounds=$($ObserveBounds.IsPresent)" "-Djava.util.prefs.PreferencesFactory=LaunchPreferences" "-Dcom.eteks.sweethome3d.preferencesFolder=$profile" `
                 "-Dcom.eteks.sweethome3d.applicationFolders=$profile" --enable-native-access=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED `
                 --add-opens=java.desktop/sun.awt=ALL-UNNAMED "-Dsun.java2d.uiScale=$scale" `
                 "-Djogamp.gluegen.UseTempJarCache=false" "-Duser.home=$PWD/out/desktop" `

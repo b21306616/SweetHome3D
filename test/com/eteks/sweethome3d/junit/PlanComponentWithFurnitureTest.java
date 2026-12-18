@@ -92,11 +92,10 @@ public class PlanComponentWithFurnitureTest extends ComponentTestFixture {
 
     // 3. Use SELECTION mode
     tester.actionClick(frame.selectButton);
-    // Select the first piece in catalog tree
+    // The rotation and resize handles below are those of the original 100 x 54 cm wardrobe.
     JTree catalogTree = (JTree)
         frame.homeController.getFurnitureCatalogController().getView();
-    catalogTree.expandRow(0);
-    catalogTree.addSelectionInterval(1, 1);
+    tester.invokeAndWait(() -> TestUtilities.selectPiece(catalogTree, "eTeks#wardrobe"));
     // Click on Add furniture button
     tester.actionClick(frame.addButton);
     // Check home contains one selected piece

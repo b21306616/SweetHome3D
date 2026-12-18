@@ -131,7 +131,6 @@ import com.eteks.sweethome3d.model.SelectionEvent;
 import com.eteks.sweethome3d.model.SelectionListener;
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.OperatingSystem;
-import com.eteks.sweethome3d.tools.ResourceURLContent;
 import com.eteks.sweethome3d.viewcontroller.FurnitureController;
 import com.eteks.sweethome3d.viewcontroller.FurnitureView;
 
@@ -882,6 +881,10 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
     // with printable renderers for each column
     DefaultTableColumnModel printableColumnModel = new DefaultTableColumnModel();
     TableColumnModel columnModel = getColumnModel();
+    // FlatLaf scales cell padding with the UI font. Print in the document's
+    // original units, independently of the desktop font or focus border.
+    final boolean documentStyle = StudioTheme.hasDocumentStyle();
+    final javax.swing.border.Border printPadding = BorderFactory.createEmptyBorder(2,3,2,3);
     final DefaultTableCellRenderer defaultRenderer = new DefaultTableCellRenderer();
     defaultRenderer.setHorizontalAlignment(DefaultTableCellRenderer.CENTER);
     TableCellRenderer printableHeaderRenderer = new TableCellRenderer() {
@@ -897,7 +900,7 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
           headerRendererLabel.setForeground(Color.BLACK);
           headerRendererLabel.setBorder(BorderFactory.createCompoundBorder(
               BorderFactory.createLineBorder(Color.BLACK),
-              headerRendererLabel.getBorder()));
+              documentStyle ? printPadding : headerRendererLabel.getBorder()));
           return headerRendererLabel;
         }
       };
@@ -918,6 +921,9 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
               // Prefer a x sign for boolean values instead of check boxes
               rendererComponent = defaultRenderer.getTableCellRendererComponent(table,
                   ((JCheckBox)rendererComponent).isSelected() ? "x" : "", false, false, row, column);
+            }
+            if (documentStyle && rendererComponent instanceof JComponent cell) {
+              cell.setBorder(printPadding);
             }
             rendererComponent.setBackground(Color.WHITE);
             rendererComponent.setForeground(Color.BLACK);
@@ -944,20 +950,41 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
     if (EventQueue.isDispatchThread()) {
       TableColumnModel oldColumnModel = getColumnModel();
       Color oldGridColor = getGridColor();
-      setColumnModel(printableColumnModel);
-      if (OperatingSystem.isWindows()) {
-        // Add 3 pixels to columns to get a correct rendering
-        updateTableColumnsWidth(null, 3);
-      } else {
-        updateTableColumnsWidth(null, 0);
+      Font screenFont = getFont();
+      Font headerFont = getTableHeader().getFont();
+      int rowHeight = getRowHeight();
+      int rowMargin = getRowMargin();
+      java.awt.Dimension headerSize = getTableHeader().getSize();
+      Color headerColor = getTableHeader().getBackground();
+      Color screenColor = getForeground();
+      try {
+        setColumnModel(printableColumnModel);
+        Font printFont = StudioTheme.documentFont(screenFont);
+        if (StudioTheme.hasDocumentStyle()) {
+          setFont(printFont);
+          getTableHeader().setFont(printFont);
+          setRowHeight(28);
+          setRowMargin(0);
+          setForeground(StudioTheme.DOCUMENT_INK);
+          getTableHeader().setBackground(new Color(0xF5F6F4));
+        }
+        updateTableColumnsWidth(null, OperatingSystem.isWindows() ? 3 : 0);
+        if (StudioTheme.hasDocumentStyle()) {
+          getTableHeader().setSize(printableColumnModel.getTotalColumnWidth(),30);
+        }
+        setGridColor(gridColor);
+        return getPrintable(PrintMode.FIT_WIDTH, null, null).print(g,pageFormat,pageIndex);
+      } finally {
+        setFont(screenFont);
+        getTableHeader().setFont(headerFont);
+        setRowHeight(rowHeight);
+        setRowMargin(rowMargin);
+        setForeground(screenColor);
+        getTableHeader().setBackground(headerColor);
+        getTableHeader().setSize(headerSize);
+        setColumnModel(oldColumnModel);
+        setGridColor(oldGridColor);
       }
-      setGridColor(gridColor);
-      Printable printable = getPrintable(PrintMode.FIT_WIDTH, null, null);
-      int pageExists = printable.print(g, pageFormat, pageIndex);
-      // Restore column model and grid color to their previous values
-      setColumnModel(oldColumnModel);
-      setGridColor(oldGridColor);
-      return pageExists;
     } else {
       // Print synchronously table in Event Dispatch Thread
       // The best solution should be to be able to print out of Event Dispatch Thread
@@ -2321,8 +2348,8 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
       // Return a table renderer that displays the icon matching current sort
       return new TableCellRenderer() {
           private TableCellRenderer headerRenderer;
-          private ImageIcon ascendingSortIcon = new ImageIcon(FurnitureTable.class.getResource("resources/ascending.png"));
-          private ImageIcon descendingSortIcon = new ImageIcon(FurnitureTable.class.getResource("resources/descending.png"));
+          private ImageIcon ascendingSortIcon = StudioImages.action("ascending.png");
+          private ImageIcon descendingSortIcon = StudioImages.action("descending.png");
 
           public Component getTableCellRendererComponent(JTable table,
                Object value, boolean isSelected, boolean hasFocus, int row, int column) {
@@ -2358,8 +2385,10 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
    * A renderer for furniture name able to display grouped furniture and its child pieces.
    */
   private static class TreeTableNameCellRenderer implements TableCellRenderer {
-    private static final ResourceURLContent GROUP_ICON_CONTENT =
-        new ResourceURLContent(FurnitureTable.class, "resources/groupIcon.png");
+    private static Icon furnitureIcon(HomePieceOfFurniture piece, JTable table) {
+      if (piece instanceof HomeFurnitureGroup) return StudioImages.action("group.png");
+      return IconManager.getInstance().getIcon(piece.getIcon(),table.getRowHeight()-table.getRowMargin(),table);
+    }
     private PanelWithInformationIcon groupRendererComponent;
     private JTree                    nameRendererTree;
     private int                      renderedRow;
@@ -2370,9 +2399,7 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
     public Component getTableCellRendererComponent(JTable table,
          Object value, boolean isSelected, boolean hasFocus,
          int row, int column) {
-      if (this.defaultFont == null) {
-        this.defaultFont = table.getFont();
-      }
+      this.defaultFont = table.getFont();
       HomePieceOfFurniture piece = (HomePieceOfFurniture)value;
       boolean containsGroup = false;
       if (piece != null) {
@@ -2413,15 +2440,13 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
         String pieceName = piece != null  ? piece.getName()  : null;
         this.nameRendererLabel.getTableCellRendererComponent(table,
               pieceName, isSelected, hasFocus, row, column);
+        if (StudioTheme.hasDocumentStyle()) {
+          // FlatLaf also scales the gap between the thumbnail and its name.
+          this.nameRendererLabel.setIconTextGap(StudioTheme.isDocumentFont(this.defaultFont)
+              ? com.formdev.flatlaf.util.UIScale.unscale(4) : 4);
+        }
         if (piece != null) {
-          Content iconContent;
-          if (piece instanceof HomeFurnitureGroup) {
-            iconContent = GROUP_ICON_CONTENT;
-          } else {
-            iconContent = piece.getIcon();
-          }
-          this.nameRendererLabel.setIcon(IconManager.getInstance().getIcon(
-              iconContent, table.getRowHeight() - table.getRowMargin(), table));
+          this.nameRendererLabel.setIcon(furnitureIcon(piece,table));
 
           this.noGroupRendererComponent.setInformationIconVisible(piece.getInformation() != null);
         } else {
@@ -2450,13 +2475,7 @@ public class FurnitureTable extends JTable implements FurnitureView, Printable {
                 HomePieceOfFurniture piece = (HomePieceOfFurniture)value;
                 // Don't use hasFocus in the overridden implementation to avoid focus ring
                 super.getTreeCellRendererComponent(tree, piece.getName(), isSelected, expanded, leaf, row, false);
-                Content iconContent;
-                if (piece instanceof HomeFurnitureGroup) {
-                  iconContent = GROUP_ICON_CONTENT;
-                } else {
-                  iconContent = piece.getIcon();
-                }
-                setIcon(IconManager.getInstance().getIcon(iconContent, table.getRowHeight() - table.getRowMargin(), table));
+                setIcon(furnitureIcon(piece,table));
                 setHorizontalAlignment(LEFT); // Required for correct display in right to left orientation
                 setBackgroundSelectionColor(table.getSelectionBackground());
                 setBackgroundNonSelectionColor(table.getBackground());

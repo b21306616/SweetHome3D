@@ -1,5 +1,7 @@
 # Arwana desktop review
 
+For version 7.6.4 see the [HD interface review](HD-7.6.4.md) and [window comparisons](screens/HD/index.html).
+
 Windows 11 x64 · Java 25 · FlatLaf 3.8 · Arwana 7.6.2 · 15 December 2026
 
 Compare the [previous interface](screens/Before.png) with the [redesigned interface](screens/After.png). The sheets show the same Studio example and comparable dialogs. They record the design review during development. For the packaged build, see the full-size [Welcome](screens/Welcome.png) and [editor](screens/Editor.png) captures.

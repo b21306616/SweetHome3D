@@ -120,7 +120,7 @@ public class PhotoPanel extends JPanel implements DialogView {
   private final Object3DFactory    object3dFactory;
   private final PhotoController    controller;
   private ScaledImageComponent     photoComponent;
-  private JLabel                   animatedWaitLabel;
+  private JPanel                   waitPanel;
   private PhotoSizeAndQualityPanel sizeAndQualityPanel;
   private Component                advancedComponentsSeparator;
   private JLabel                   dateLabel;
@@ -274,7 +274,11 @@ public class PhotoPanel extends JPanel implements DialogView {
         });
     }
 
-    this.animatedWaitLabel = new JLabel(new ImageIcon(PhotoPanel.class.getResource("resources/animatedWait.gif")));
+    this.waitPanel = new JPanel(new GridBagLayout());
+    javax.swing.JProgressBar activity = new javax.swing.JProgressBar();
+    activity.setIndeterminate(true);
+    activity.setPreferredSize(new Dimension(160,6));
+    this.waitPanel.add(activity);
 
     // Create size and quality panel
     this.sizeAndQualityPanel = new PhotoSizeAndQualityPanel(home, preferences, controller);
@@ -564,11 +568,11 @@ public class PhotoPanel extends JPanel implements DialogView {
     int labelAlignment = OperatingSystem.isMacOSX()
         ? JLabel.TRAILING
         : JLabel.LEADING;
-    // Add animatedWaitLabel and photoComponent to a card panel
+    // Add waitPanel and photoComponent to a card panel
     this.photoCardLayout = new CardLayout();
     this.photoPanel = new JPanel(this.photoCardLayout);
     photoPanel.add(this.photoComponent, PHOTO_CARD);
-    photoPanel.add(this.animatedWaitLabel, WAIT_CARD);
+    photoPanel.add(this.waitPanel, WAIT_CARD);
     int standardGap = Math.round(5 * SwingTools.getResolutionScale());
     // First row
     add(this.photoPanel, new GridBagConstraints(
@@ -685,7 +689,7 @@ public class PhotoPanel extends JPanel implements DialogView {
       if (currentPhotoPanel != null) {
         currentPhotoPanel.close();
       }
-      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this),
+      final JOptionPane optionPane = new JOptionPane(StudioTheme.fit(this,(Component)parentView),
           JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION,
           null, new Object [] {this.createButton, this.saveButton, this.closeButton}, this.createButton);
       final JDialog dialog = optionPane.createDialog(SwingUtilities.getRootPane((Component)parentView), this.dialogTitle);
@@ -695,52 +699,13 @@ public class PhotoPanel extends JPanel implements DialogView {
       dialog.setModal(false);
 
       Component homeRoot = SwingUtilities.getRoot((Component)parentView);
-      Point dialogLocation = null;
       if (homeRoot != null) {
-        // Restore location if it exists
         Number x = this.home.getNumericProperty(PHOTO_DIALOG_X_VISUAL_PROPERTY);
         Number y = this.home.getNumericProperty(PHOTO_DIALOG_Y_VISUAL_PROPERTY);
         Number width = this.home.getNumericProperty(PHOTO_DIALOG_WIDTH_VISUAL_PROPERTY);
         Number height = this.home.getNumericProperty(PHOTO_DIALOG_HEIGHT_VISUAL_PROPERTY);
 
-        int windowRightBorder = homeRoot.getX() + homeRoot.getWidth();
-        Dimension screenSize = getToolkit().getScreenSize();
-        Insets screenInsets = getToolkit().getScreenInsets(getGraphicsConfiguration());
-        int screenRightBorder = screenSize.width - screenInsets.right;
-        // Check dialog isn't too large
-        int screenWidth = screenSize.width - screenInsets.left - screenInsets.right;
-        int screenHeight = screenSize.height - screenInsets.top - screenInsets.bottom;
-        if (OperatingSystem.isLinux() && screenHeight == screenSize.height) {
-          // Let's consider that under Linux at least an horizontal bar exists
-          screenHeight -= 30;
-        }
-        int screenBottomBorder = screenSize.height - screenInsets.bottom;
-        int dialogWidth = width != null
-            ? Math.min(width.intValue(), screenWidth)
-            : dialog.getWidth();
-        int dialogHeight = height != null
-            ? Math.min(height.intValue(), screenHeight)
-            : dialog.getHeight();
-        dialog.setSize(dialogWidth, dialogHeight);
-
-        if (x != null && y != null
-            && x.intValue() + dialogWidth <= screenRightBorder
-            && y.intValue() + dialogHeight <= screenBottomBorder) {
-          dialogLocation = new Point(x.intValue(), y.intValue());
-        } else if (screenRightBorder - windowRightBorder > dialogWidth / 2
-                   || dialogHeight == screenHeight) {
-          // If there some space left at the right of the window,
-          // move the dialog to the right of window
-          dialogLocation = new Point(Math.min(windowRightBorder + 5, screenRightBorder - dialogWidth),
-              Math.max(Math.min(homeRoot.getY(), screenSize.height - dialogHeight - screenInsets.bottom), screenInsets.top));
-        }
-      }
-      if (dialogLocation != null
-          && SwingTools.isRectangleVisibleAtScreen(new Rectangle(dialogLocation, dialog.getSize()))) {
-        dialog.setLocationByPlatform(false);
-        dialog.setLocation(dialogLocation);
-      } else {
-        dialog.setLocationByPlatform(true);
+        StudioTheme.placeMediaDialog(dialog,homeRoot,x,y,width,height);
       }
 
       dialog.addWindowListener(new WindowAdapter() {

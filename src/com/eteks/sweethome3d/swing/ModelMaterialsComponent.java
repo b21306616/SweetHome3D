@@ -652,7 +652,8 @@ public class ModelMaterialsComponent extends JButton implements View {
       dialog.setResizable(true);
       // Pack again because resize decorations may have changed dialog preferred size
       dialog.pack();
-      dialog.setMinimumSize(getPreferredSize());
+      StudioTheme.constrainToWorkArea(dialog,parentComponent);
+      dialog.setMinimumSize(dialog.getSize());
       this.controller.getTextureController().addPropertyChangeListener(
           TextureChoiceController.Property.TEXTURE, this.textureChangeListener);
       // Add a listener that transfer focus to focusable field of texture panel when dialog is shown

@@ -1,6 +1,6 @@
 # Read-only inspection of the actual MSI generated for the Windows installer.
 [CmdletBinding()]
-param([string]$Version = '7.6.3')
+param([string]$Version = '7.6.4')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $image = Join-Path $root "install\windows\build\Arwana 3D Home Design"

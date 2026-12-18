@@ -33,7 +33,7 @@ class OnboardingDialog extends JDialog {
   private final UserPreferences preferences;
   private final JButton next = new JButton();
   private final JButton back = new JButton();
-  private final JLabel title = StudioTheme.heading("", 23);
+  private final JLabel title = StudioTheme.heading("", 24);
   private final JLabel number = StudioTheme.heading("", 14);
   private final JTextArea description = new JTextArea(4,32);
   private final JProgressBar progress = new JProgressBar(0,4);
@@ -44,7 +44,7 @@ class OnboardingDialog extends JDialog {
       double scale = Math.min((getWidth()-24d)/image.getWidth(null),(getHeight()-24d)/image.getHeight(null));
       int width = (int)(image.getWidth(null)*scale);
       int height = (int)(image.getHeight(null)*scale);
-      ((Graphics2D)g).setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+      ((Graphics2D)g).setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
       g.drawImage(image, (getWidth()-width)/2, (getHeight()-height)/2, width, height, null);
     }
   };
@@ -59,7 +59,9 @@ class OnboardingDialog extends JDialog {
     art.setBackground(Color.WHITE);
     add(art);
     JPanel body = new JPanel(new BorderLayout(0,10));
-    body.setBorder(BorderFactory.createEmptyBorder(16,24,16,24));
+    body.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createMatteBorder(1,0,0,0,StudioTheme.LINE),
+        BorderFactory.createEmptyBorder(18,28,20,28)));
     JPanel heading = new JPanel(new BorderLayout());
     heading.add(title);
     number.setForeground(StudioTheme.TEAL);
@@ -70,9 +72,12 @@ class OnboardingDialog extends JDialog {
     description.setEditable(false);
     description.setFocusable(false);
     description.setOpaque(false);
-    description.setFont(UIManager.getFont("Label.font").deriveFont(Font.PLAIN,15f));
+    description.setFont(StudioTheme.type("Segoe UI",15));
     description.setForeground(StudioTheme.MUTED);
-    body.add(description);
+    JScrollPane copy = new JScrollPane(description,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+        JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+    copy.setBorder(BorderFactory.createEmptyBorder());
+    body.add(copy);
     JPanel footer = new JPanel(new BorderLayout());
     JButton skip = new JButton(text("skip"));
     skip.addActionListener(e -> dispose());
@@ -87,14 +92,15 @@ class OnboardingDialog extends JDialog {
     footer.add(actions,BorderLayout.LINE_END);
     body.add(footer,BorderLayout.SOUTH);
     add(body,BorderLayout.SOUTH);
+    progress.setPreferredSize(new Dimension(80,5));
     add(progress,BorderLayout.NORTH);
     getRootPane().setDefaultButton(next);
     key("ESCAPE", skip);
     key("LEFT", back);
     key("RIGHT", next);
     display(0);
-    Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-    setSize(Math.min(780,screen.width),Math.min(630,screen.height));
+    Rectangle screen = StudioTheme.workArea(owner);
+    setSize(Math.min(820,screen.width),Math.min(660,screen.height));
     setMinimumSize(new Dimension(Math.min(540,screen.width),Math.min(420,screen.height)));
     setLocationRelativeTo(owner != null && owner.getWidth() > 0 ? owner : null);
   }
@@ -116,6 +122,7 @@ class OnboardingDialog extends JDialog {
     String key = SLIDES[index];
     title.setText(preferences.getLocalizedString(OnboardingDialog.class,key + "_title"));
     description.setText(preferences.getLocalizedString(OnboardingDialog.class,key + "_description"));
+    description.setCaretPosition(0);
     next.requestFocusInWindow();
     number.setText((index + 1) + " / " + SLIDES.length);
     progress.setValue(index+1);

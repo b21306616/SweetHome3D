@@ -85,7 +85,8 @@ public class WizardPane extends JOptionPane implements DialogView {
     }
     setInitialValue(this.nextFinishOptionButton);
 
-    // Update wizard pane content and icon
+    // Measure the fixed progress row before sizing the scrollable step.
+    showProgress(controller);
     updateStepView(controller);
     controller.addPropertyChangeListener(WizardController.Property.STEP_VIEW,
         new PropertyChangeListener() {
@@ -95,7 +96,6 @@ public class WizardPane extends JOptionPane implements DialogView {
         });
 
     StudioTheme.primary(this.nextFinishOptionButton);
-    showProgress(controller);
   }
 
   private void createOptionButtons(UserPreferences preferences,
@@ -187,7 +187,9 @@ public class WizardPane extends JOptionPane implements DialogView {
     // Add new step view
     View stepView = controller.getStepView();
     if (stepView  != null) {
-      messagePanel.add(StudioTheme.fit((JComponent)stepView), BorderLayout.CENTER);
+      Component header = ((BorderLayout)messagePanel.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+      int height = header.isVisible() ? header.getPreferredSize().height : 0;
+      messagePanel.add(StudioTheme.fit((JComponent)stepView,this.dialog,height), BorderLayout.CENTER);
     }
     if (this.dialog != null && !this.controller.isResizable()) {
       this.dialog.pack();
@@ -201,7 +203,7 @@ public class WizardPane extends JOptionPane implements DialogView {
     JPanel message = (JPanel)getMessage();
     javax.swing.JProgressBar progress = new javax.swing.JProgressBar();
     progress.setPreferredSize(new java.awt.Dimension(80,5));
-    JLabel caption = StudioTheme.heading("",14);
+    JLabel caption = StudioTheme.heading("",19);
     JPanel header = new JPanel(new BorderLayout(12,0));
     header.setBorder(javax.swing.BorderFactory.createEmptyBorder(0,0,14,0));
     header.add(caption, BorderLayout.LINE_START);
@@ -270,9 +272,12 @@ public class WizardPane extends JOptionPane implements DialogView {
         });
     }
 
-    // Pack again because resize decorations may have changed dialog preferred size
+    // The owner's monitor may differ from the default screen used at construction.
+    updateStepView(this.controller);
     this.dialog.pack();
-    this.dialog.setMinimumSize(getSize());
+    this.dialog.setLocationRelativeTo((Component)parentView);
+    StudioTheme.constrainToWorkArea(this.dialog,(Component)parentView);
+    this.dialog.setMinimumSize(this.dialog.getSize());
     this.dialog.setVisible(true);
     this.dialog.dispose();
   }

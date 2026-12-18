@@ -37,7 +37,6 @@ import com.eteks.sweethome3d.io.DefaultUserPreferences;
 import com.eteks.sweethome3d.model.CatalogPieceOfFurniture;
 import com.eteks.sweethome3d.model.CollectionEvent;
 import com.eteks.sweethome3d.model.CollectionListener;
-import com.eteks.sweethome3d.model.FurnitureCategory;
 import com.eteks.sweethome3d.model.Home;
 import com.eteks.sweethome3d.model.HomeFurnitureGroup;
 import com.eteks.sweethome3d.model.HomePieceOfFurniture;
@@ -306,17 +305,7 @@ public class PlanControllerTest extends TestCase {
     PlanController planController =
         new PlanController(home, preferences, viewFactory, null, undoSupport);
 
-    CatalogPieceOfFurniture box = null;
-    for (FurnitureCategory category : preferences.getFurnitureCatalog().getCategories()) {
-      if ("Miscellaneous".equals(category.getName())) {
-        for (CatalogPieceOfFurniture piece : category.getFurniture()) {
-          if ("Box".equals(piece.getName())) {
-            box = piece;
-            break;
-          }
-        }
-      }
-    }
+    CatalogPieceOfFurniture box = TestUtilities.findPiece(preferences.getFurnitureCatalog(), "eTeks#texturableBox");
     assertNotNull("Couldn't find box", box);
     // 1. Add two boxes to plan
     HomePieceOfFurniture box1 = new HomePieceOfFurniture(box);

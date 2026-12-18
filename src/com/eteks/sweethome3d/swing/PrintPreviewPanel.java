@@ -133,7 +133,7 @@ public class PrintPreviewPanel extends JPanel implements DialogView {
    * Creates and initializes components.
    */
   private void createComponents(Home home, HomeController homeController) {
-    this.printableComponent = new HomePrintableComponent(home, homeController, getFont());
+    this.printableComponent = new HomePrintableComponent(home, homeController, StudioTheme.documentFont(getFont()));
     this.printableComponent.setBorder(BorderFactory.createCompoundBorder(
         new AbstractBorder() {
           @Override
@@ -253,7 +253,8 @@ public class PrintPreviewPanel extends JPanel implements DialogView {
     dialog.setResizable(true);
     // Pack again because resize decorations may have changed dialog preferred size
     dialog.pack();
-    dialog.setMinimumSize(dialog.getPreferredSize());
+    StudioTheme.constrainToWorkArea(dialog,(JComponent)parentView);
+    dialog.setMinimumSize(dialog.getSize());
 
     List<Selectable> selectedItems = this.home.getSelectedItems();
     // Ensure to print 3D view image without selection
