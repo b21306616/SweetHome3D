@@ -1,7 +1,7 @@
 # Interactive Windows session. Run the desktop Ant checks first to extract the runtime and compile tests.
 [CmdletBinding()]
 param(
-    [string]$Jar = "install/Arwana3DHomeDesign-7.6.2.jar",
+    [string]$Jar = "install/Arwana3DHomeDesign-7.6.3.jar",
     [ValidateSet('batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','recent','direct','recovery','broken')]
     [string[]]$Scenarios = @('tour','example','direct','recent','broken','recovery','capture','toolbar','session','batch','details','files','after'),
     [ValidateSet('1','1.25','1.5','2')]

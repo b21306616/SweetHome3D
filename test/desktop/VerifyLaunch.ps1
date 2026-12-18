@@ -1,6 +1,6 @@
 # Run in an interactive Windows session. No installed profile or project is opened.
 [CmdletBinding()]
-param([string]$Version = '7.6.2', [switch]$ForwardOnly)
+param([string]$Version = '7.6.3', [switch]$ForwardOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $profileDir = Join-Path $root ('out\launch-' + [guid]::NewGuid())

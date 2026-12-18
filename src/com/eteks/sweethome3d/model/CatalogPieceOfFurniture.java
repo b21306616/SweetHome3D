@@ -77,12 +77,14 @@ public class CatalogPieceOfFurniture implements Comparable<CatalogPieceOfFurnitu
   private FurnitureCategory          category;
   private byte []                    filterCollationKey;
 
-  private static final Collator               COMPARATOR;
+  // Sort localized labels in full, but keep searches insensitive to case and accents.
+  private static final Collator NAME_COMPARATOR = Collator.getInstance();
+  private static final Collator FILTER_COMPARATOR;
   private static final Map<String, byte [][]> recentFilters;
 
   static {
-    COMPARATOR = Collator.getInstance();
-    COMPARATOR.setStrength(Collator.PRIMARY);
+    FILTER_COMPARATOR = Collator.getInstance();
+    FILTER_COMPARATOR.setStrength(Collator.PRIMARY);
     recentFilters = Collections.synchronizedMap(new WeakHashMap<String, byte[][]>());
   }
 
@@ -1235,7 +1237,7 @@ public class CatalogPieceOfFurniture implements Comparable<CatalogPieceOfFurnitu
    * Compares the names of this piece and the one in parameter.
    */
   public int compareTo(CatalogPieceOfFurniture piece) {
-    int nameComparison = COMPARATOR.compare(this.name, piece.name);
+    int nameComparison = NAME_COMPARATOR.compare(this.name, piece.name);
     if (nameComparison != 0) {
       return nameComparison;
     } else {
@@ -1281,7 +1283,7 @@ public class CatalogPieceOfFurniture implements Comparable<CatalogPieceOfFurnitu
       List<byte []> filterCriteriaCollationKeys = new ArrayList<byte []>(filterCriteria.length);
       for (String criterion : filterCriteria) {
         if (criterion.length() > 0) {
-          filterCriteriaCollationKeys.add(COMPARATOR.getCollationKey(criterion).toByteArray());
+          filterCriteriaCollationKeys.add(FILTER_COMPARATOR.getCollationKey(criterion).toByteArray());
         }
       }
       if (filterCriteriaCollationKeys.size() == 0) {
@@ -1307,7 +1309,7 @@ public class CatalogPieceOfFurniture implements Comparable<CatalogPieceOfFurnitu
         }
         search.append(criterion);
       }
-      this.filterCollationKey = COMPARATOR.getCollationKey(search.toString()).toByteArray();
+      this.filterCollationKey = FILTER_COMPARATOR.getCollationKey(search.toString()).toByteArray();
     }
     return this.filterCollationKey;
   }

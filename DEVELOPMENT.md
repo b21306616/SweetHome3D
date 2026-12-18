@@ -18,7 +18,7 @@ ant -projecthelp
 ant build
 ant application
 ant jarExecutable
-java -jar .\install\Arwana3DHomeDesign-7.6.2.jar
+java -jar .\install\Arwana3DHomeDesign-7.6.3.jar
 ~~~
 
 Each build target includes its prerequisites. Use `ant` alone for the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show a four-slide offline tutorial. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
@@ -40,9 +40,9 @@ Keep the entire application directory together. The launcher uses its private Ja
 ant windowsInstaller
 ~~~
 
-The unsigned installer at `install/Arwana3DHomeDesign-7.6.2-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses an **Arwana 3D Home Design** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
+The unsigned installer at `install/Arwana3DHomeDesign-7.6.3-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses an **Arwana 3D Home Design** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
 
-Version 7.6.2 uses the previous JDK 25 development installer's upgrade ID. An in-place upgrade still needs a disposable VM test. The JAR and EXE share the same per-user profile. Keep the existing profile path, package names and file associations stable so upgrades can reuse settings, libraries and recovery files. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
+Version 7.6.3 uses the previous JDK 25 development installer's upgrade ID. An in-place upgrade still needs a disposable VM test. The JAR and EXE share the same per-user profile. Keep the existing profile path, package names and file associations stable so upgrades can reuse settings, libraries and recovery files. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
 
 ## Verification and troubleshooting
 
@@ -76,7 +76,7 @@ Use a disposable VM per Windows build. Snapshot before each scenario. Leave the 
 1. Record the default handlers for the six extensions. Put a copy of a sample home in a writable folder with spaces and Unicode in its name.
 2. Install the current package as administrator. As a standard user, check the Start menu shortcut, open the home via Explorer and open another project while the first remains open. Verify forwarding to the same editor process. Check the original default handlers.
 3. Uninstall and check the application folder, menu entry and six Open with registrations are removed. Verify the documents and user profile survive. Revert the snapshot.
-4. Install the archived 7.6.1 Java 25 development package. Change a preference, save an edited project copy and exit. Install 7.6.2 over it. Check the upgrade ID has one registered product and the preference and file survive. Repeat the launch, file activation and removal checks.
+4. Install the archived 7.6.2 Java 25 development package. Change a preference, save an edited project copy and exit. Install 7.6.3 over it. Check the upgrade ID has one registered product and the preference and file survive. Repeat the launch, file activation and removal checks.
 
 ### Troubleshooting
 
@@ -84,6 +84,8 @@ If the build reports missing tools, check JAVA_HOME, the MSVC x64 workload, and 
 
 ## Project files
 
+- Keep the eight `.sh3f` and two `.sh3t` archives in `catalogs/` intact. The Ant `furniture` and `textures` targets preserve asset paths and place each library's catalog, translations and notices under `catalogs/<type>/<name>/` in the JAR. The Windows image also exposes the notices under `app/licenses/catalogs/`.
+- The catalog readers load the original defaults, then imported libraries, then the bundled additions. The first item per ID wins within each catalog. When changing libraries, update the archive list in `build.xml`, the corresponding reader and the expected counts in `test/desktop/CatalogTest.java`. The desktop checks compare the packaged files and item IDs against the originals and exercise import priority, removal, translation and save/reopen.
 - Application code, translations, offline help, furniture, textures and sample designs live in `src/`. Some resources load by name at runtime. Project recovery checks the bytes of every file in a multipart furniture model. Even changing an export comment can prevent a match with an older design.
 - The desktop uses FlatLaf 3.8. Edit the [theme defaults](src/com/eteks/sweethome3d/swing/studio/FlatLightLaf.properties) or supply `-Dswing.defaultlaf=<class>` before `-jar` to test another look and feel. When updating the bundled FlatLaf JAR, keep the classes, notices and Windows x64 native library. Run the desktop checks after updating.
 - Follow the [artwork instructions](branding/README.md) to regenerate logos, splash screens and action icons. Ordinary builds use the checked-in artwork.

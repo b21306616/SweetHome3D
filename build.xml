@@ -5,7 +5,7 @@
 -->
 <project basedir="." default="jarExecutable" name="Arwana 3D Home Design">
   <!-- Current version of Arwana 3D Home Design -->
-  <property name="version" value="7.6.2"/>
+  <property name="version" value="7.6.3"/>
 
   <target name="build" description="Builds the Java 25 desktop application classes and resources">
     <fail message="Build on Windows with JAVA_HOME set to an x64 JDK 25.">
@@ -69,24 +69,46 @@
     </exec>
   </target>
 
+  <!-- Libraries use absolute asset paths and identical root filenames. Keep model
+       directories intact and isolate each catalog, its translations and license. -->
   <target name="furniture"
           description="Builds build/Furniture.jar that contains the furniture files">
     <mkdir dir="build"/>
-    <zip destfile="build/Furniture.jar" basedir="src">
+    <zip destfile="build/Furniture.jar" basedir="src" duplicate="fail">
       <include name="com/eteks/sweethome3d/io/*FurnitureCatalog*.properties"/>
       <include name="com/eteks/sweethome3d/io/resources/**"/>
       <exclude name="com/eteks/sweethome3d/io/resources/textures/**"/>
       <exclude name="com/eteks/sweethome3d/io/resources/patterns/**"/>
       <exclude name="com/eteks/sweethome3d/io/resources/examples/**"/>
+      <zipfileset src="catalogs/BlendSwap-CC-0.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/BlendSwap-CC-0.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/BlendSwap-CC-0"/>
+      <zipfileset src="catalogs/BlendSwap-CC-BY.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/BlendSwap-CC-BY.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/BlendSwap-CC-BY"/>
+      <zipfileset src="catalogs/Contributions.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/Contributions.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/Contributions"/>
+      <zipfileset src="catalogs/KatorLegaz.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/KatorLegaz.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/KatorLegaz"/>
+      <zipfileset src="catalogs/LucaPresidente.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/LucaPresidente.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/LucaPresidente"/>
+      <zipfileset src="catalogs/Reallusion.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/Reallusion.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/Reallusion"/>
+      <zipfileset src="catalogs/Scopia.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/Scopia.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/Scopia"/>
+      <zipfileset src="catalogs/Trees.sh3f" includes="*/**/*"/>
+      <zipfileset src="catalogs/Trees.sh3f" includes="*.properties,LICENSE.TXT" prefix="catalogs/furniture/Trees"/>
     </zip>
   </target>
 
   <target name="textures"
           description="Builds build/Textures.jar that contains the textures files">
     <mkdir dir="build"/>
-    <zip destfile="build/Textures.jar" basedir="src">
+    <zip destfile="build/Textures.jar" basedir="src" duplicate="fail">
       <include name="com/eteks/sweethome3d/io/*TexturesCatalog*.properties"/>
       <include name="com/eteks/sweethome3d/io/resources/textures/**"/>
+      <zipfileset src="catalogs/Contributions.sh3t" includes="*/**/*"/>
+      <zipfileset src="catalogs/Contributions.sh3t" includes="*.properties,LICENSE.TXT" prefix="catalogs/textures/Contributions"/>
+      <zipfileset src="catalogs/eTeksScopia.sh3t" includes="*/**/*"/>
+      <zipfileset src="catalogs/eTeksScopia.sh3t" includes="*.properties,LICENSE.TXT" prefix="catalogs/textures/eTeksScopia"/>
     </zip>
   </target>
 
@@ -178,6 +200,9 @@
     <copy todir="${windows.build}/input/licenses">
       <fileset dir="." includes="LICENSE.TXT,COPYING.TXT,THIRDPARTY-LICENSE-*"/>
     </copy>
+    <unzip src="install/Arwana3DHomeDesign-${version}.jar" dest="${windows.build}/input/licenses">
+      <patternset includes="catalogs/**/LICENSE.TXT"/>
+    </unzip>
     <exec executable="${java.home}/bin/jpackage.exe" failonerror="true">
       <arg line="--type app-image --name"/><arg value="Arwana 3D Home Design"/>
       <arg value="--dest"/><arg path="${windows.build}"/>
@@ -224,6 +249,8 @@
         <include name="*.TXT"/>
         <include name="THIRDPARTY-LICENSE-*.HTML"/>
         <include name="*-diff.zip"/>
+        <include name="catalogs/*.sh3f"/>
+        <include name="catalogs/*.sh3t"/>
         <include name="src/**"/>
         <include name="include/**"/>
         <include name="test/**"/>

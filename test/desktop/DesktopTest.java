@@ -33,6 +33,7 @@ public class DesktopTest {
       checkNotifications();
       com.eteks.sweethome3d.swing.MediaOutputTest.check();
       LibraryTest.check();
+      CatalogTest.check();
       checkHome();
       checkRenderer(false);
       checkRenderer(true);
