@@ -25,30 +25,22 @@ import java.awt.event.*;
 import javax.swing.*;
 import com.eteks.sweethome3d.WelcomePane;
 import com.eteks.sweethome3d.model.UserPreferences;
+import com.eteks.sweethome3d.swing.HomePane;
 import com.eteks.sweethome3d.swing.StudioTheme;
+import com.eteks.sweethome3d.viewcontroller.HomeView.ActionType;
 
 /** The same offline tour is available from the editor and the project picker. */
 class OnboardingDialog extends JDialog {
-  private static final String[] SLIDES = {"PRECISE","EXHAUSTIVE","ACCESSIBLE","ACCURATE"};
+  private static final TutorialLesson[] LESSONS = TutorialLesson.values();
   private final UserPreferences preferences;
+  private final HomePane[] editors = new HomePane[LESSONS.length];
+  private final JPanel practice = new JPanel(new BorderLayout());
   private final JButton next = new JButton();
   private final JButton back = new JButton();
-  private final JLabel title = StudioTheme.heading("", 24);
+  private final JLabel title = StudioTheme.heading("", 20);
   private final JLabel number = StudioTheme.heading("", 14);
-  private final JTextArea description = new JTextArea(4,32);
-  private final JProgressBar progress = new JProgressBar(0,4);
-  private final JPanel art = new JPanel() {
-    protected void paintComponent(Graphics g) {
-      super.paintComponent(g);
-      if (image == null) return;
-      double scale = Math.min((getWidth()-24d)/image.getWidth(null),(getHeight()-24d)/image.getHeight(null));
-      int width = (int)(image.getWidth(null)*scale);
-      int height = (int)(image.getHeight(null)*scale);
-      ((Graphics2D)g).setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-      g.drawImage(image, (getWidth()-width)/2, (getHeight()-height)/2, width, height, null);
-    }
-  };
-  private Image image;
+  private final JTextArea description = new JTextArea(2,32);
+  private final JProgressBar progress = new JProgressBar(0,LESSONS.length);
   private int slide;
 
   OnboardingDialog(Window owner, UserPreferences preferences) {
@@ -56,12 +48,11 @@ class OnboardingDialog extends JDialog {
     this.preferences = preferences;
     setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     setLayout(new BorderLayout());
-    art.setBackground(Color.WHITE);
-    add(art);
-    JPanel body = new JPanel(new BorderLayout(0,10));
+    add(practice);
+    JPanel body = new JPanel(new BorderLayout(0,6));
     body.setBorder(BorderFactory.createCompoundBorder(
         BorderFactory.createMatteBorder(1,0,0,0,StudioTheme.LINE),
-        BorderFactory.createEmptyBorder(18,28,20,28)));
+        BorderFactory.createEmptyBorder(10,20,12,20)));
     JPanel heading = new JPanel(new BorderLayout());
     heading.add(title);
     number.setForeground(StudioTheme.TEAL);
@@ -72,7 +63,7 @@ class OnboardingDialog extends JDialog {
     description.setEditable(false);
     description.setFocusable(false);
     description.setOpaque(false);
-    description.setFont(StudioTheme.type("Segoe UI",15));
+    description.setFont(StudioTheme.type("Segoe UI",14));
     description.setForeground(StudioTheme.MUTED);
     JScrollPane copy = new JScrollPane(description,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
         JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -81,7 +72,25 @@ class OnboardingDialog extends JDialog {
     JPanel footer = new JPanel(new BorderLayout());
     JButton skip = new JButton(text("skip"));
     skip.addActionListener(e -> dispose());
-    footer.add(skip,BorderLayout.LINE_START);
+    JButton reset = new JButton(lessonText("reset"));
+    reset.addActionListener(e -> {
+      editors[slide] = null;
+      display(slide);
+    });
+    JPanel secondary = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
+    secondary.add(skip);
+    secondary.add(reset);
+    footer.add(secondary,BorderLayout.LINE_START);
+    JLabel note = new JLabel(lessonText("temporary")) {
+      @Override protected void paintComponent(Graphics g) {
+        if (getWidth() >= getPreferredSize().width) super.paintComponent(g);
+      }
+    };
+    note.setBorder(BorderFactory.createEmptyBorder(0,6,0,6));
+    note.setForeground(StudioTheme.MUTED);
+    note.setFont(StudioTheme.secondaryFont());
+    reset.setToolTipText(note.getText());
+    footer.add(note,BorderLayout.CENTER);
     JPanel actions = new JPanel(new GridLayout(1,2,8,0));
     back.setText(text("back"));
     back.addActionListener(e -> display(slide-1));
@@ -94,41 +103,64 @@ class OnboardingDialog extends JDialog {
     add(body,BorderLayout.SOUTH);
     progress.setPreferredSize(new Dimension(80,5));
     add(progress,BorderLayout.NORTH);
-    getRootPane().setDefaultButton(next);
+    // Keep Enter available for exact wall lengths and editing fields in the embedded editor.
+    key("ENTER", next);
     key("ESCAPE", skip);
     key("LEFT", back);
     key("RIGHT", next);
+    addWindowListener(new WindowAdapter() {
+      @Override public void windowOpened(WindowEvent event) {
+        next.requestFocusInWindow();
+      }
+    });
     display(0);
     Rectangle screen = StudioTheme.workArea(owner);
-    setSize(Math.min(820,screen.width),Math.min(660,screen.height));
-    setMinimumSize(new Dimension(Math.min(540,screen.width),Math.min(420,screen.height)));
+    setSize(Math.min(1090,screen.width),Math.min(810,screen.height));
+    setMinimumSize(new Dimension(Math.min(720,screen.width),Math.min(540,screen.height)));
     setLocationRelativeTo(owner != null && owner.getWidth() > 0 ? owner : null);
   }
 
   private void key(String key,JButton button) {
-    getRootPane().registerKeyboardAction(e -> button.doClick(),KeyStroke.getKeyStroke(key),JComponent.WHEN_IN_FOCUSED_WINDOW);
+    getRootPane().registerKeyboardAction(e -> {
+      Component focus = getFocusOwner();
+      if ("ENTER".equals(key) && focus instanceof AbstractButton focused) focused.doClick();
+      else if (focus == null || !SwingUtilities.isDescendingFrom(focus, practice)) button.doClick();
+    },KeyStroke.getKeyStroke(key),JComponent.WHEN_IN_FOCUSED_WINDOW);
   }
 
   private String text(String key) {
     return preferences.getLocalizedString(WelcomePane.class,key);
   }
 
+  private String lessonText(String key) {
+    return preferences.getLocalizedString(OnboardingDialog.class, key);
+  }
+
   private void display(int index) {
-    if (index >= SLIDES.length) {
+    if (index >= LESSONS.length) {
       dispose();
       return;
     }
+    // Photo and video tools are modeless children. Close them before unmounting their 3D view.
+    for (Window child : getOwnedWindows()) {
+      if (child instanceof JDialog && child.isDisplayable()) child.dispose();
+    }
+    practice.removeAll();
     slide = index;
-    String key = SLIDES[index];
-    title.setText(preferences.getLocalizedString(OnboardingDialog.class,key + "_title"));
-    description.setText(preferences.getLocalizedString(OnboardingDialog.class,key + "_description"));
+    TutorialLesson lesson = LESSONS[index];
+    if (editors[index] == null) editors[index] = lesson.createEditor(preferences);
+    HomePane editor = editors[index];
+    practice.add(editor);
+    practice.revalidate();
+    practice.repaint();
+    title.setText(lessonText(lesson.name() + "_title"));
+    boolean unavailable = lesson.usesCamera() && editor.getActionMap().get(ActionType.VIEW_FROM_TOP) == null;
+    description.setText(lessonText(unavailable ? "no3D" : lesson.name() + "_description"));
     description.setCaretPosition(0);
     next.requestFocusInWindow();
-    number.setText((index + 1) + " / " + SLIDES.length);
+    number.setText((index + 1) + " / " + LESSONS.length);
     progress.setValue(index+1);
     back.setEnabled(index>0);
-    next.setText(text(index==SLIDES.length-1 ? "start" : "next"));
-    image = new ImageIcon(getClass().getResource("resources/onboarding/" + (index+1) + ".png")).getImage();
-    art.repaint();
+    next.setText(text(index==LESSONS.length-1 ? "start" : "next"));
   }
 }

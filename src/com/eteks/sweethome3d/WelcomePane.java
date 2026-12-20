@@ -99,14 +99,14 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     frame.getRootPane().setDefaultButton(create);
     add(hero,BorderLayout.NORTH);
 
-    JPanel body = new JPanel(new BorderLayout(24,16));
+    boolean newProfile = prefs.getRecentHomes().isEmpty();
+    JPanel body = new JPanel(newProfile ? new BorderLayout(24,16) : new GridLayout(1,2,24,0));
     body.setBackground(StudioTheme.CANVAS);
     JPanel files = section(text("recent"));
     empty = new JLabel(text("empty"));
     empty.setForeground(StudioTheme.MUTED);
     recent.setOpaque(false);
     recent.add(empty);
-    boolean newProfile = prefs.getRecentHomes().isEmpty();
     if (newProfile) {
       files.add(empty);
       body.add(files,BorderLayout.NORTH);
@@ -118,42 +118,35 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
       body.add(files);
     }
     JPanel examples = section(text("examples"));
-    int listWidth = 342;
-    for (HomeDescriptor example : prefs.getHomeExamples()) {
-      listWidth = Math.max(listWidth,getFontMetrics(getFont()).stringWidth(example.getName())+150);
-    }
-    final int examplesWidth = listWidth;
     if (!prefs.getHomeExamples().isEmpty()) {
       JPanel cards = new JPanel(new GridLayout(0,1,12,12)) {
         public void doLayout() {
-          ((GridLayout)getLayout()).setColumns(columns(getWidth(),newProfile));
+          ((GridLayout)getLayout()).setColumns(columns(getWidth()));
           super.doLayout();
         }
       };
       cards.setOpaque(false);
       for (HomeDescriptor example : prefs.getHomeExamples()) {
         if (example.getContent() instanceof URLContent url) {
-          JButton button = new JButton(example.getName());
-          button.setIcon(IconManager.getInstance().getIcon(example.getIcon(),newProfile ? 82 : 64,button));
+          JButton button = new ExampleButton(example.getName());
+          button.setIcon(IconManager.getInstance().getIcon(example.getIcon(),82,button));
           button.setFont(StudioTheme.type("Segoe UI",14));
           button.setMargin(new Insets(4,6,4,6));
-          button.setHorizontalTextPosition(newProfile ? SwingConstants.CENTER : SwingConstants.TRAILING);
-          button.setVerticalTextPosition(newProfile ? SwingConstants.BOTTOM : SwingConstants.CENTER);
-          button.setHorizontalAlignment(newProfile ? SwingConstants.CENTER : SwingConstants.LEADING);
-          button.setIconTextGap(10);
+          button.setHorizontalTextPosition(SwingConstants.CENTER);
+          button.setVerticalTextPosition(SwingConstants.BOTTOM);
+          button.setIconTextGap(6);
           button.setToolTipText(example.getName());
           button.addActionListener(e -> controller().newHomeFromExample(url.getURL().toString()));
           // Keep the original text for accessibility, keyboard search and project selection.
-          button.setPreferredSize(new Dimension(150,newProfile ? 132 : 92));
+          button.setPreferredSize(new Dimension(150,132));
           cards.add(button);
         }
       }
       JPanel gallery = new JPanel(new BorderLayout()) {
         public Dimension getPreferredSize() {
-          int count = columns(getWidth(),newProfile);
+          int count = columns(getWidth());
           int rows = (cards.getComponentCount()+count-1)/count;
-          int cellHeight = Math.max(newProfile ? 134 : 94,
-              (newProfile ? 114 : 74)+getFontMetrics(getFont()).getHeight());
+          int cellHeight = Math.max(146,104+2*getFontMetrics(getFont()).getHeight());
           return new Dimension(10,Math.max(0,rows*(cellHeight+12)-12));
         }
       };
@@ -163,8 +156,7 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
         public void componentResized(ComponentEvent e) { gallery.revalidate(); }
       });
       examples.add(scroll(gallery));
-      if (!newProfile) examples.setPreferredSize(new Dimension(342,300));
-      body.add(examples,newProfile ? BorderLayout.CENTER : BorderLayout.LINE_END);
+      body.add(examples);
     }
     add(body);
     JPanel footer = new JPanel(new BorderLayout());
@@ -203,7 +195,6 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
         brand.setVisible(!tiny);
         greeting.setVisible(frame.getHeight() >= 392);
         if (newProfile && examples.getParent() != null) files.setVisible(!small);
-        if (!newProfile) examples.setPreferredSize(new Dimension(Math.min(examplesWidth,frame.getWidth()/2),300));
         int gap = frame.getHeight() < 392 ? 2 : small ? 8 : 20;
         int side = frame.getWidth() < 750 ? 16 : 32;
         hero.setBorder(BorderFactory.createEmptyBorder(gap,side,gap,side));
@@ -226,14 +217,46 @@ public final class WelcomePane extends JPanel implements com.eteks.sweethome3d.v
     if (!newProfile) loadRecent();
   }
 
-  private int columns(int width,boolean grid) {
-    if (!grid) return 1;
-    FontMetrics metrics = getFontMetrics(getFont());
-    int minimum = 218;
-    for (HomeDescriptor example : prefs.getHomeExamples()) {
-      minimum = Math.max(minimum,metrics.stringWidth(example.getName())+36);
+  private static int columns(int width) {
+    // Count the gaps as well as the cards. A long translation mustn't collapse the whole grid.
+    return Math.max(1,(width+12)/(192+12));
+  }
+
+  /** Wrap long captions without changing the button text used by accessibility and keyboard search. */
+  private static final class ExampleButton extends JButton {
+    ExampleButton(String name) {
+      super(name);
     }
-    return Math.max(1,width/minimum);
+
+    @Override public void setBounds(int x, int y, int width, int height) {
+      if (getWidth() != width) {
+        String name = getText();
+        FontMetrics metrics = getFontMetrics(getFont());
+        int available = width - getInsets().left - getInsets().right;
+        String caption = name;
+        if (metrics.stringWidth(name) > available) {
+          int split = -1;
+          int best = Integer.MAX_VALUE;
+          for (int i = name.indexOf(' '); i >= 0; i = name.indexOf(' ', i+1)) {
+            int longest = Math.max(metrics.stringWidth(name.substring(0,i)), metrics.stringWidth(name.substring(i+1)));
+            if (longest < best) {
+              best = longest;
+              split = i;
+            }
+          }
+          if (split > 0) {
+            caption = "<html><center>" + escape(name.substring(0,split)) + "<br>"
+                + escape(name.substring(split+1)) + "</center></html>";
+          }
+        }
+        javax.swing.plaf.basic.BasicHTML.updateRenderer(this, caption);
+      }
+      super.setBounds(x,y,width,height);
+    }
+
+    private static String escape(String text) {
+      return text.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+    }
   }
 
   private String text(String name) {

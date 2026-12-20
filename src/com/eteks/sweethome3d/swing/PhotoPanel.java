@@ -143,7 +143,8 @@ public class PhotoPanel extends JPanel implements DialogView {
   private JButton                  saveButton;
   private JButton                  closeButton;
 
-  private static PhotoPanel        currentPhotoPanel; // Support only one photo panel opened at a time
+  // All document windows share preferences. A tutorial has its own independent render.
+  private static final java.util.Map<UserPreferences, PhotoPanel> openPanels = new java.util.IdentityHashMap<>();
   private volatile AbstractPhotoRenderer photoRenderer;
 
   public PhotoPanel(Home home,
@@ -683,6 +684,7 @@ public class PhotoPanel extends JPanel implements DialogView {
    * Displays this panel in a non modal dialog.
    */
   public void displayView(View parentView) {
+    PhotoPanel currentPhotoPanel = openPanels.get(this.preferences);
     if (currentPhotoPanel == this) {
       SwingUtilities.getWindowAncestor(PhotoPanel.this).toFront();
     } else {
@@ -711,7 +713,7 @@ public class PhotoPanel extends JPanel implements DialogView {
       dialog.addWindowListener(new WindowAdapter() {
           public void windowClosed(WindowEvent ev) {
             stopPhotoCreation(false);
-            currentPhotoPanel = null;
+            openPanels.remove(preferences, PhotoPanel.this);
           }
         });
 
@@ -740,7 +742,7 @@ public class PhotoPanel extends JPanel implements DialogView {
         });
       dialog.setResizable(true);
       dialog.setVisible(true);
-      currentPhotoPanel = this;
+      openPanels.put(this.preferences, this);
     }
   }
 

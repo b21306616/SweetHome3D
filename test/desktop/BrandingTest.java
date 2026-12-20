@@ -127,6 +127,24 @@ final class BrandingTest {
       imageSize(jar, "resources/frameIcon.png", 16, 16);
       imageSize(jar, "resources/frameIcon32x32.png", 32, 32);
       imageSize(jar, "resources/frameIcon128x128.png", 128, 128);
+      String tutorial = "com/sm/sweethome3d/sourceforge/";
+      for (String suffix : new String[]{"","_de","_es","_fr","_it","_pt"}) {
+        Properties lessons = new Properties();
+        try (var in = jar.getInputStream(jar.getJarEntry(tutorial + "package" + suffix + ".properties"))) {
+          lessons.load(in);
+        }
+        for (String lesson : new String[]{"WALLS","OPENINGS","ROOM","FURNITURE","EXPLORE","PHOTO","VIDEO"}) {
+          for (String field : new String[]{"_title","_description"}) {
+            String key = "OnboardingDialog." + lesson + field;
+            require(!lessons.getProperty(key,"").isBlank(),suffix + " " + key);
+          }
+        }
+        for (String key : new String[]{"reset","temporary","no3D"}) {
+          require(!lessons.getProperty("OnboardingDialog." + key,"").isBlank(),suffix + " " + key);
+        }
+      }
+      require(jar.stream().noneMatch(entry -> entry.getName().startsWith(tutorial + "resources/onboarding/")),
+          "Obsolete tutorial art packaged");
       var prefs = new DefaultUserPreferences();
       require(!prefs.isCheckUpdatesEnabled(), "Update default");
       for (String lang : prefs.getSupportedLanguages()) {

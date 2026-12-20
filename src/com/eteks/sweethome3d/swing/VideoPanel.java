@@ -210,7 +210,8 @@ public class VideoPanel extends JPanel implements DialogView {
   private JButton               saveButton;
   private JButton               closeButton;
 
-  private static VideoPanel     currentVideoPanel; // Support only one video panel opened at a time
+  // All document windows share preferences. A tutorial has its own independent render.
+  private static final java.util.Map<UserPreferences, VideoPanel> openPanels = new java.util.IdentityHashMap<>();
 
   /**
    * Creates a video panel with default object 3D factory.
@@ -1085,6 +1086,7 @@ public class VideoPanel extends JPanel implements DialogView {
    * Displays this panel in a non modal dialog.
    */
   public void displayView(View parentView) {
+    VideoPanel currentVideoPanel = openPanels.get(this.preferences);
     if (currentVideoPanel == this) {
       SwingUtilities.getWindowAncestor(VideoPanel.this).toFront();
     } else {
@@ -1119,7 +1121,7 @@ public class VideoPanel extends JPanel implements DialogView {
           if (videoFile != null) {
             videoFile.delete();
           }
-          currentVideoPanel = null;
+          openPanels.remove(preferences, VideoPanel.this);
         }
       });
 
@@ -1149,7 +1151,7 @@ public class VideoPanel extends JPanel implements DialogView {
         });
       dialog.setResizable(true);
       dialog.setVisible(true);
-      currentVideoPanel = this;
+      openPanels.put(this.preferences, this);
     }
   }
 

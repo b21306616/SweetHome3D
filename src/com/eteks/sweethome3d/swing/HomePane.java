@@ -252,6 +252,7 @@ public class HomePane extends JRootPane implements HomeView {
   private final Home            home;
   private final UserPreferences preferences;
   private final HomeController  controller;
+  private final boolean         practice;
   private JComponent            lastFocusedComponent;
   private PlanController.Mode   previousPlanControllerMode;
   private TransferHandler       catalogTransferHandler;
@@ -270,9 +271,16 @@ public class HomePane extends JRootPane implements HomeView {
    */
   public HomePane(Home home, UserPreferences preferences,
                   final HomeController controller) {
+    this(home, preferences, controller, null);
+  }
+
+  /** Embeds the same editor with a limited set of tools when a tutorial supplies them. */
+  public HomePane(Home home, UserPreferences preferences, HomeController controller,
+                  List<ActionType> practiceTools) {
     this.home = home;
     this.preferences = preferences;
     this.controller = controller;
+    this.practice = practiceTools != null;
 
     if (!Boolean.getBoolean("com.eteks.sweethome3d.j3d.useOffScreen3DView")) {
       JPopupMenu.setDefaultLightWeightPopupEnabled(false);
@@ -291,12 +299,14 @@ public class HomePane extends JRootPane implements HomeView {
     addPlanControllerListener(controller.getPlanController());
     addFocusListener();
     updateFocusTraversalPolicy();
-    addClipboardListener();
-    JMenuBar homeMenuBar = createMenuBar(home, preferences, controller);
-    setJMenuBar(homeMenuBar);
+    if (!this.practice) {
+      addClipboardListener();
+      setJMenuBar(createMenuBar(home, preferences, controller));
+    }
     addHomeListeners(home, controller);
     Container contentPane = getContentPane();
-    contentPane.add(createToolBar(home, preferences), BorderLayout.NORTH);
+    contentPane.add(this.practice ? createPracticeToolBar(practiceTools) : createToolBar(home, preferences),
+        BorderLayout.NORTH);
     contentPane.add(createMainPane(home, preferences, controller));
     if (OperatingSystem.isMacOSXLeopardOrSuperior()) {
       // Under Mac OS X 10.5, add some dummy labels at left and right borders
@@ -307,7 +317,9 @@ public class HomePane extends JRootPane implements HomeView {
       contentPane.add(new JLabel(), BorderLayout.EAST);
     }
 
-    disableMenuItemsDuringDragAndDrop(controller.getPlanController().getView(), homeMenuBar);
+    if (!this.practice) {
+      disableMenuItemsDuringDragAndDrop(controller.getPlanController().getView(), getJMenuBar());
+    }
     // Change component orientation
     applyComponentOrientation(ComponentOrientation.getOrientation(Locale.getDefault()));
   }
@@ -743,6 +755,7 @@ public class HomePane extends JRootPane implements HomeView {
           }
         });
 
+    if (this.practice) return;
     // Retrieve menu bar now because it moves to parent's view under macOS
     final JMenuBar menuBar = getJMenuBar();
     home.addPropertyChangeListener(Home.Property.FURNITURE_ADDITIONAL_PROPERTIES,
@@ -2570,6 +2583,27 @@ public class HomePane extends JRootPane implements HomeView {
    */
   private final StudioToolBar studioToolBar = new StudioToolBar();
 
+  private JToolBar createPracticeToolBar(List<ActionType> tools) {
+    for (ActionType type : tools) {
+      Action action = getActionMap().get(type);
+      if (action == null) continue; // 3D may have been disabled at startup.
+      AbstractButton button;
+      if (action.getValue(ResourceAction.TOGGLE_BUTTON_MODEL) instanceof JToggleButton.ToggleButtonModel model) {
+        button = new JToggleButton(new ResourceAction.ButtonAction(action));
+        button.setModel(model);
+      } else {
+        button = new JButton(new ResourceAction.ButtonAction(action));
+      }
+      button.putClientProperty("studio.action", action);
+      this.studioToolBar.add(button);
+    }
+    this.studioToolBar.addSeparator();
+    addActionToToolBar(ActionType.UNDO, this.studioToolBar);
+    addActionToToolBar(ActionType.REDO, this.studioToolBar);
+    this.studioToolBar.finish(this.preferences);
+    return this.studioToolBar;
+  }
+
   private JToolBar createToolBar(Home home, UserPreferences preferences) {
     final StudioToolBar toolBar = this.studioToolBar;
     addActionToToolBar(ActionType.NEW_HOME, toolBar);
@@ -3080,7 +3114,7 @@ public class HomePane extends JRootPane implements HomeView {
       buttons.add(paneButton(ActionType.ZOOM_OUT));
       buttons.add(scale);
       buttons.add(paneButton(ActionType.ZOOM_IN));
-    } else if ("camera".equals(key)) {
+    } else if ("camera".equals(key) && !this.practice) {
       buttons.add(paneButton(ActionType.VIEW_FROM_TOP));
       buttons.add(paneButton(ActionType.VIEW_FROM_OBSERVER));
       AbstractButton dock = paneButton(ActionType.DETACH_3D_VIEW);
@@ -3258,7 +3292,7 @@ public class HomePane extends JRootPane implements HomeView {
       catalogViewPopup.addSeparator();
       addActionToPopupMenu(ActionType.IMPORT_FURNITURE, catalogViewPopup);
       SwingTools.hideDisabledMenuItems(catalogViewPopup);
-      catalogView.setComponentPopupMenu(catalogViewPopup);
+      if (!this.practice) catalogView.setComponentPopupMenu(catalogViewPopup);
 
       preferences.addPropertyChangeListener(UserPreferences.Property.FURNITURE_CATALOG_VIEWED_IN_TREE,
           new FurnitureCatalogViewChangeListener(this, catalogView));
@@ -3295,7 +3329,7 @@ public class HomePane extends JRootPane implements HomeView {
       furnitureViewPopup.addSeparator();
       addActionToPopupMenu(ActionType.EXPORT_TO_CSV, furnitureViewPopup);
       SwingTools.hideDisabledMenuItems(furnitureViewPopup);
-      furnitureView.setComponentPopupMenu(furnitureViewPopup);
+      if (!this.practice) furnitureView.setComponentPopupMenu(furnitureViewPopup);
 
       if (furnitureView instanceof Scrollable) {
         // Set default traversal keys of furniture view
@@ -3325,7 +3359,7 @@ public class HomePane extends JRootPane implements HomeView {
               controller.setHomeProperty(FURNITURE_VIEWPORT_Y_VISUAL_PROPERTY, String.valueOf(viewport.getViewPosition().y));
             }
           });
-        ((JViewport)furnitureView.getParent()).setComponentPopupMenu(furnitureViewPopup);
+        if (!this.practice) ((JViewport)furnitureView.getParent()).setComponentPopupMenu(furnitureViewPopup);
 
         if (OperatingSystem.isMacOSXHighSierraOrSuperior()
             && !OperatingSystem.isJavaVersionGreaterOrEqual("1.7")) {
@@ -3519,7 +3553,7 @@ public class HomePane extends JRootPane implements HomeView {
         updateRoomActions(addRoomPointMenuItem, deleteRoomPointMenuItem, recomputeRoomPointsMenuItem,
             controller.getPlanController(), preferences);
       }
-      planView.setComponentPopupMenu(planViewPopup);
+      if (!this.practice) planView.setComponentPopupMenu(planViewPopup);
 
       final JScrollPane planScrollPane;
       if (planView instanceof Scrollable) {
@@ -3634,7 +3668,7 @@ public class HomePane extends JRootPane implements HomeView {
         // Add a popup listener to manage SELECT_OBJECT and TOGGLE_SELECTION actions according to picked point
         updatePickingActions(selectObjectMenuItem, controller.getHomeController3D(), controller.getPlanController(), preferences);
       }
-      view3D.setComponentPopupMenu(view3DPopup);
+      if (!this.practice) view3D.setComponentPopupMenu(view3DPopup);
 
       if (view3D instanceof Scrollable) {
         view3D = SwingTools.createScrollPane(view3D);

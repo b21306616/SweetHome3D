@@ -21,7 +21,7 @@ ant jarExecutable
 java -jar .\install\Arwana3DHomeDesign-7.6.4.jar
 ~~~
 
-Each build target includes its prerequisites. Use `ant` alone for the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show a four-slide offline tutorial. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
+Each build target includes its prerequisites. Use `ant` alone for the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show seven interactive offline lessons. Each uses a temporary home that survives Back and Next until the tutorial closes or the lesson is reset. Photos and videos can be saved explicitly. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
 
 ## Windows packaging
 

@@ -60,8 +60,8 @@ public class DefaultUserPreferences extends UserPreferences {
    * @param readCatalogs          if <code>false</code> furniture and texture catalog won't be read
    * @param localizedPreferences  preferences used to read localized resource files
    */
-  DefaultUserPreferences(boolean readCatalogs,
-                         UserPreferences localizedPreferences) {
+  protected DefaultUserPreferences(boolean readCatalogs,
+                                   UserPreferences localizedPreferences) {
     if (localizedPreferences == null) {
       localizedPreferences = this;
     } else {

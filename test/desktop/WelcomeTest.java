@@ -6,7 +6,12 @@ import java.nio.file.Files;
 import java.util.Locale;
 import javax.swing.*;
 import com.eteks.sweethome3d.SweetHome3D;
+import com.eteks.sweethome3d.swing.FurnitureCatalogListPanel;
+import com.eteks.sweethome3d.swing.HomeComponent3D;
+import com.eteks.sweethome3d.swing.HomePane;
 import com.eteks.sweethome3d.swing.PlanComponent;
+import com.eteks.sweethome3d.swing.SwingTools;
+import com.eteks.sweethome3d.viewcontroller.HomeView.ActionType;
 
 /** Startup smoke test. Always uses a fresh profile, separate from the developer's files. */
 public class WelcomeTest {
@@ -65,6 +70,111 @@ public class WelcomeTest {
     });
     // The plan listener updates the menu on the next event queue turn.
     SwingUtilities.invokeAndWait(() -> {});
+  }
+
+  private static void clickPlan(PlanComponent plan, int x, int y, int clicks) {
+    Point point = new Point(plan.convertXModelToScreen(x), plan.convertYModelToScreen(y));
+    SwingUtilities.convertPointFromScreen(point,plan);
+    if (!plan.getVisibleRect().contains(point)) throw new AssertionError("Practice target off screen");
+    plan.dispatchEvent(new MouseEvent(plan,MouseEvent.MOUSE_MOVED,System.currentTimeMillis(),0,
+        point.x,point.y,0,false));
+    for (int n=1;n<=clicks;n++) {
+      for (int type : new int[]{MouseEvent.MOUSE_PRESSED,MouseEvent.MOUSE_RELEASED,MouseEvent.MOUSE_CLICKED}) {
+        plan.dispatchEvent(new MouseEvent(plan,type,System.currentTimeMillis(),
+            type==MouseEvent.MOUSE_PRESSED ? MouseEvent.BUTTON1_DOWN_MASK : 0,
+            point.x,point.y,n,false,MouseEvent.BUTTON1));
+      }
+    }
+  }
+
+  private static void practiceEdit(Window tour,int step) throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      var editor = find(tour,HomePane.class,null);
+      var plan = find(editor,PlanComponent.class,null);
+      if (step==1) {
+        clickPlan(plan,60,60,1);
+        clickPlan(plan,280,60,2);
+      } else if (step==3) {
+        clickPlan(plan,350,200,2);
+      } else {
+        var catalog = find(editor,FurnitureCatalogListPanel.class,null);
+        var list = find(catalog,JList.class,null);
+        if (list.getModel().getSize()==0 || list.getTransferHandler()==null || plan.getTransferHandler()==null)
+          throw new AssertionError("Missing catalog transfer support");
+        list.setSelectedIndex(0);
+        // Exercise both transfer handlers without touching the system clipboard.
+        var clipboard = new java.awt.datatransfer.Clipboard("practice");
+        list.getTransferHandler().exportToClipboard(list,clipboard,TransferHandler.COPY);
+        if (!plan.getTransferHandler().importData(plan,clipboard.getContents(null)))
+          throw new AssertionError("Could not transfer catalog item");
+      }
+      if (!editor.getActionMap().get(ActionType.UNDO).isEnabled())
+        throw new AssertionError("Practice edit failed at step " + step);
+    });
+  }
+
+  private static void render(Window tour,Window media,boolean video) throws Exception {
+    var ready = new java.util.concurrent.CountDownLatch(1);
+    SwingUtilities.invokeAndWait(() -> {
+      if (video) {
+        var record = SwingTools.findChildren(((JDialog)media).getRootPane(),JButton.class).stream()
+            .filter(b -> "Add current camera location to animation".equals(b.getToolTipText())).findFirst().orElseThrow();
+        record.doClick(0);
+        var camera = find(tour,HomeComponent3D.class,null);
+        Object forward = camera.getInputMap().get(KeyStroke.getKeyStroke("UP"));
+        camera.getActionMap().get(forward).actionPerformed(new java.awt.event.ActionEvent(camera,0,"forward"));
+        record.doClick(0);
+      }
+      find(media,JButton.class,"Save...").addPropertyChangeListener("enabled",e -> {
+        if (Boolean.TRUE.equals(e.getNewValue())) ready.countDown();
+      });
+      var create = find(media,JButton.class,"Create");
+      if (!create.isEnabled()) throw new AssertionError("Cannot start rendering");
+      create.doClick(0);
+    });
+    if (!ready.await(60,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("No rendered output");
+  }
+
+  private static void checkGrid(Window welcome, boolean recent) throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      JButton first = find(welcome, JButton.class, "Studio");
+      JButton second = find(welcome, JButton.class, "1-Bedroom apartment");
+      if (first == null || second == null || first.getY() != second.getY()
+          || first.getX() == second.getX() || first.getVisibleRect().height != first.getHeight()) {
+        throw new AssertionError("Expected a visible row of example cards");
+      }
+      if (recent) {
+        JScrollPane gallery = (JScrollPane)SwingUtilities.getAncestorOfClass(JScrollPane.class, first);
+        Container sections = gallery.getParent().getParent();
+        if (sections.getComponentCount() != 2 || sections.getComponent(0).getWidth() != sections.getComponent(1).getWidth()) {
+          throw new AssertionError("Welcome sections should have equal widths");
+        }
+      }
+    });
+  }
+
+  private static void checkEditorReplay(JFrame editor) throws Exception {
+    // Open a regular photo window first. The tutorial mustn't take it over or close it.
+    SwingUtilities.invokeLater(() -> command(editor,"Create photo...").doClick(0));
+    Window original = waitFor("Create photo");
+    SwingUtilities.invokeLater(() -> command(editor,"View tutorial").doClick(0));
+    Window tour = waitFor("View tutorial");
+    click(tour,"Create walls");
+    practiceEdit(tour,1);
+    for (int step=1;step<6;step++) click(tour,"Next");
+    click(tour,"Create photo...");
+    SwingUtilities.invokeAndWait(() -> {
+      boolean ownPhoto = java.util.Arrays.stream(tour.getOwnedWindows())
+          .anyMatch(w -> w instanceof JDialog d && d.isShowing() && "Create photo".equals(d.getTitle()));
+      if (!ownPhoto || !original.isShowing()) throw new AssertionError("Render windows aren't independent");
+    });
+    click(tour,"Skip");
+    SwingUtilities.invokeAndWait(() -> {
+      if (!original.isShowing() || find(editor,HomePane.class,null).getActionMap().get(ActionType.UNDO).isEnabled()) {
+        throw new AssertionError("Tutorial affected the document");
+      }
+      original.dispose();
+    });
   }
 
   /** Exercise the real frame, including commands added after the HomePane was built. */
@@ -135,6 +245,8 @@ public class WelcomeTest {
       Thread.sleep(2500);
     } else {
       var welcome=waitFor("Welcome");
+      checkGrid(welcome,true);
+      ScreenReview.shot(welcome,"welcome-recent");
       if ("example".equals(scenario)) {
         click(welcome,"Open project");
         var chooser=waitFor("Open");
@@ -209,19 +321,45 @@ public class WelcomeTest {
       SweetHome3D.main(new String[0]);
       var tour=waitFor("View tutorial");
       if (!UIManager.getLookAndFeel().getName().contains("FlatLaf")) throw new AssertionError("Missing theme");
-      for (int i=1;i<=4;i++) {
+      for (int i=1;i<=7;i++) {
+        int step = i;
+        SwingUtilities.invokeAndWait(() -> {
+          JProgressBar progress = find(tour,JProgressBar.class,null);
+          if (progress.getMaximum()!=7 || progress.getValue()!=step || find(tour,HomePane.class,null)==null
+              || (step<5 ? find(tour,PlanComponent.class,null) : find(tour,HomeComponent3D.class,null))
+                  .getVisibleRect().isEmpty()) {
+            throw new AssertionError("Missing practice editor at step " + step);
+          }
+        });
         ScreenReview.shot(tour,"tour"+i);
-        if (i==2) { click(tour,"Back"); click(tour,"Next"); }
-        click(tour,i==4?"Get started":"Next");
+        if (i==1) {
+          click(tour,"Create walls");
+          practiceEdit(tour,i);
+          var original = find(tour,HomePane.class,null);
+          click(tour,"Next");
+          click(tour,"Back");
+          if (original!=find(tour,HomePane.class,null)) throw new AssertionError("Lost practice on Back");
+          click(tour,"Reset lesson");
+          if (original==find(tour,HomePane.class,null)) throw new AssertionError("Reset kept old editor");
+        } else if (i<=4) {
+          if (i==3) click(tour,"Create rooms");
+          practiceEdit(tour,i);
+        } else if (i==5) {
+          click(tour,"Virtual visit");
+          click(tour,"Aerial view");
+        } else if (i>=6) {
+          String tool = i==6 ? "Create photo" : "Create video";
+          click(tour,tool+"...");
+          Window media = waitFor(tool);
+          if (media.getOwner()!=tour) throw new AssertionError("Wrong render window owner");
+          render(tour,media,i==7);
+          ScreenReview.shot(media,"practice-"+i);
+        }
+        click(tour,i==7?"Get started":"Next");
       }
       var welcome=waitFor("Welcome");
+      checkGrid(welcome,false);
       ScreenReview.shot(welcome,"welcome");
-      SwingUtilities.invokeAndWait(() -> {
-        var example = find(welcome, JButton.class, "Studio");
-        if (example == null || example.getVisibleRect().height < example.getHeight()) {
-          throw new AssertionError("First example is clipped at " + welcome.getSize());
-        }
-      });
       click(welcome,"View tutorial");
       click(waitFor("View tutorial"),"Skip");
       click(welcome,"Show Welcome on startup");
@@ -232,6 +370,7 @@ public class WelcomeTest {
       var editor=(JFrame)waitFor("Untitled");
       if (welcome.isShowing()) throw new AssertionError("Welcome still visible");
       ScreenReview.shot(editor,"empty");
+      checkEditorReplay(editor);
       SwingUtilities.invokeLater(() -> editor.getJMenuBar().getMenu(0).getItem(0).doClick());
       var again=waitFor("Welcome");
       SwingUtilities.invokeLater(() -> again.dispatchEvent(new java.awt.event.WindowEvent(again,java.awt.event.WindowEvent.WINDOW_CLOSING)));
