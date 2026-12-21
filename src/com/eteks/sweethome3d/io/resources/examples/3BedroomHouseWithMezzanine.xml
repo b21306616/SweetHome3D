@@ -64,15 +64,15 @@
   <pieceOfFurniture level='level0' catalogId='eTeks#dishwasher' name='Dishwasher' creator='eTeks' model='com/eteks/sweethome3d/io/resources/dishwasher.obj' icon='com/eteks/sweethome3d/io/resources/dishwasher.png' x='306.01843' y='43.558037' width='60.0' depth='65.0' height='85.0' modelSize='6737'/>
   <pieceOfFurniture level='level0' catalogId='eTeks#kitchenCabinet' name='Kitchen cabinet' creator='eTeks' model='com/eteks/sweethome3d/io/resources/kitchenCabinet.obj' icon='com/eteks/sweethome3d/io/resources/kitchenCabinet.png' x='366.01843' y='43.058037' width='60.0' depth='64.0' height='85.0' modelMirrored='true' modelSize='10991' movable='false'/>
   <light level='level0' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='169.34053' y='222.28583' elevation='190.0' width='60.0' depth='60.0' height='60.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF685C52'/>
   </light>
   <light level='level0' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='299.6396' y='183.71281' elevation='170.0' width='80.0' depth='80.0' height='80.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF685C52'/>
   </light>
   <light level='level0' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='429.9388' y='222.28583' elevation='190.0' width='60.0' depth='60.0' height='60.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF685C52'/>
   </light>
   <doorOrWindow level='level0' catalogId='eTeks#fixedWindow85x123' name='Fixed window' creator='eTeks' model='com/eteks/sweethome3d/io/resources/fixedWindow85x123.obj' icon='com/eteks/sweethome3d/io/resources/fixedWindow85x123.png' x='-1.3000004' y='624.5622' elevation='10.0' angle='4.712389' width='60.0' depth='26.00075' height='220.0' modelSize='2198' movable='false' dropOnTopElevation='-0.0074626864' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
@@ -278,7 +278,7 @@
     <material name='white' color='FF97877C' shininess='0.0859375'/>
   </light>
   <light level='level0' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='1180.8944' y='270.9167' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
   </light>
   <doorOrWindow level='level0' catalogId='eTeks#fixedWindow85x123' name='Fixed window' creator='eTeks' model='com/eteks/sweethome3d/io/resources/fixedWindow85x123.obj' icon='com/eteks/sweethome3d/io/resources/fixedWindow85x123.png' x='1395.5' y='418.85034' elevation='120.0' angle='4.712389' width='60.0' depth='26.00075' height='360.0' modelSize='2198' movable='false' dropOnTopElevation='-0.0074626864' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true' boundToWall='false'>
     <material name='white' color='FF97877C'/>
@@ -307,7 +307,7 @@
     <material name='flyellow' color='FF9E0400'/>
   </pieceOfFurniture>
   <light level='level1' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='1029.8579' y='479.04138' elevation='185.0' width='60.0' depth='60.0' height='65.0' color='FF791614' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
   </light>
   <pieceOfFurniture level='level1' catalogId='eTeks#wardrobe' name='Wardrobe' creator='eTeks' model='com/eteks/sweethome3d/io/resources/wardrobe.obj' icon='com/eteks/sweethome3d/io/resources/wardrobe.png' x='957.72864' y='231.81421' width='139.0' depth='59.0' height='206.0' modelSize='22284'/>
   <pieceOfFurniture level='level1' catalogId='eTeks#bed90x190' name='Bed 90x190' creator='eTeks' model='com/eteks/sweethome3d/io/resources/bed90x190.obj' icon='com/eteks/sweethome3d/io/resources/bed90x190.png' x='888.3263' y='597.56067' width='108.0' depth='208.0' height='70.0' modelSize='11692' dropOnTopElevation='0.6857143'>
@@ -395,7 +395,7 @@
     <material name='amber' color='FF000263'/>
   </pieceOfFurniture>
   <light level='level1' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='1029.8579' y='844.0414' elevation='185.0' width='60.0' depth='60.0' height='65.0' color='FFA86126' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
   </light>
   <pieceOfFurniture level='level1' catalogId='eTeks#slidingDoors' name='Sliding doors' creator='eTeks' model='com/eteks/sweethome3d/io/resources/slidingDoors.obj' icon='com/eteks/sweethome3d/io/resources/slidingDoors.png' x='502.97845' y='55.382385' width='178.0' depth='8.0' height='250.0' color='FF9E0400' shininess='0.0' modelSize='6651' movable='false'/>
   <light level='level1' catalogId='eTeks#workLamp' name='Work lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/workLamp.obj' icon='com/eteks/sweethome3d/io/resources/workLamp.png' x='34.215218' y='206.95868' elevation='50.0' angle='3.926991' width='12.0' depth='29.5' height='49.3' color='FF97877C' modelSize='26784' dropOnTopElevation='-0.020283977' power='0.5'>
@@ -424,7 +424,7 @@
     <material name='white' color='FF97877C'/>
     <material name='yellowbrt' color='FFC3C2C2'/>
   </doorOrWindow>
-  <doorOrWindow level='level0' catalogId='eTeks#frontDoor' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='903.48035' y='93.954346' angle='1.5707964' width='101.5' depth='23.0' height='208.5' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true' boundToWall='false'>
+  <doorOrWindow level='level0' catalogId='eTeks#frontDoor' movable='false' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='903.48035' y='93.954346' angle='1.5707964' width='101.5' depth='23.0' height='208.5' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true' boundToWall='false'>
     <sash xAxis='0.049261082' yAxis='0.7826087' width='0.9014778' startAngle='0.0' endAngle='-1.5707964'/>
   </doorOrWindow>
   <pieceOfFurniture level='level1' catalogId='eTeks#kitchenUpperCabinet' name='Kitchen upper cabinet' creator='eTeks' model='com/eteks/sweethome3d/io/resources/kitchenUpperCabinet.obj' icon='com/eteks/sweethome3d/io/resources/kitchenUpperCabinet.png' x='1076.6205' y='730.2107' elevation='145.0' width='60.0' depth='40.3' height='86.200005' modelSize='11464'>

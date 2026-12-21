@@ -991,6 +991,11 @@ public class PlanController extends FurnitureController implements Controller {
     }
   }
 
+  /** True when the current base plan lock protects this item from editing. */
+  public boolean isItemLocked(Selectable item) {
+    return this.home.isBasePlanLocked() && isItemPartOfBasePlan(item);
+  }
+
   /**
    * Returns the items among the given list that are not part of the base plan.
    */
@@ -1056,9 +1061,12 @@ public class PlanController extends FurnitureController implements Controller {
 
   /**
    * Returns <code>true</code> if the given <code>item</code> may be moved
-   * in the plan. Default implementation returns <code>true</code>.
+   * in the plan.
    */
   protected boolean isItemMovable(Selectable item) {
+    if (isItemLocked(item)) {
+      return false;
+    }
     if (item instanceof HomePieceOfFurniture) {
       return isPieceOfFurnitureMovable((HomePieceOfFurniture)item);
     } else {
@@ -1068,10 +1076,12 @@ public class PlanController extends FurnitureController implements Controller {
 
   /**
    * Returns <code>true</code> if the given <code>item</code> may be resized.
-   * Default implementation returns <code>false</code> if the given <code>item</code>
-   * is a non resizable piece of furniture.
+   * A new door being dropped can still be fitted to a wall before it's selected.
    */
   protected boolean isItemResizable(Selectable item) {
+    if (isItemLocked(item) && this.home.isItemSelected(item)) {
+      return false;
+    }
     if (item instanceof HomePieceOfFurniture) {
       return ((HomePieceOfFurniture)item).isResizable();
     } else {
@@ -1082,10 +1092,13 @@ public class PlanController extends FurnitureController implements Controller {
   /**
    * Returns <code>true</code> if the given <code>item</code> may be deleted.
    * Default implementation returns <code>true</code> except if the given <code>item</code>
-   * is a camera or a compass or if the given <code>item</code> isn't a
+   * is locked, a camera or a compass or if the given <code>item</code> isn't a
    * {@linkplain #isPieceOfFurnitureDeletable(HomePieceOfFurniture) deletable piece of furniture}.
    */
   protected boolean isItemDeletable(Selectable item) {
+    if (isItemLocked(item)) {
+      return false;
+    }
     if (item instanceof HomePieceOfFurniture) {
       return isPieceOfFurnitureDeletable((HomePieceOfFurniture)item);
     } else {
@@ -6006,6 +6019,10 @@ public class PlanController extends FurnitureController implements Controller {
    * Moves <code>items</code> of (<code>dx</code>, <code>dy</code>) units.
    */
   public void moveItems(List<? extends Selectable> items, float dx, float dy) {
+    doMoveItems(this.home.isBasePlanLocked() ? getItemsNotPartOfBasePlan(items) : items, dx, dy);
+  }
+
+  private void doMoveItems(List<? extends Selectable> items, float dx, float dy) {
     for (Selectable item : items) {
       if (item instanceof Wall) {
         Wall wall = (Wall)item;
@@ -6183,7 +6200,9 @@ public class PlanController extends FurnitureController implements Controller {
    * Selects the given <code>item</code>.
    */
   public void selectItem(Selectable item) {
-    selectItems(Arrays.asList(new Selectable [] {item}));
+    if (item != null && !isItemLocked(item)) {
+      selectItems(Collections.singletonList(item));
+    }
   }
 
   /**
@@ -6194,8 +6213,10 @@ public class PlanController extends FurnitureController implements Controller {
     List<Selectable> selectedItems = new ArrayList<Selectable>(this.home.getSelectedItems());
     if (selectedItems.contains(item)) {
       selectedItems.remove(item);
-    } else {
+    } else if (item != null && !isItemLocked(item)) {
       selectedItems.add(item);
+    } else {
+      return;
     }
     selectItems(selectedItems, this.home.isAllLevelsSelection());
   }
@@ -7026,7 +7047,7 @@ public class PlanController extends FurnitureController implements Controller {
                                   float dx, float dy,
                                   boolean allLevelsSelection) {
     this.home.setAllLevelsSelection(allLevelsSelection);
-    moveItems(Arrays.asList(movedItems), dx, dy);
+    doMoveItems(Arrays.asList(movedItems), dx, dy);
     selectAndShowItems(Arrays.asList(selectedItems), allLevelsSelection);
   }
 
@@ -10282,7 +10303,8 @@ public class PlanController extends FurnitureController implements Controller {
     public void moveMouse(float x, float y) {
       List<Selectable> draggedItemsFeedback = new ArrayList<Selectable>(draggedItems);
       // Update in plan view the location of the feedback of the dragged items
-      moveItems(draggedItems, x - this.xLastMouseMove, y - this.yLastMouseMove);
+      // These are preview copies. They don't belong to the locked home yet.
+      doMoveItems(draggedItems, x - this.xLastMouseMove, y - this.yLastMouseMove);
       if (this.draggedPieceOfFurniture != null
           && preferences.isMagnetismEnabled()) {
         // Reset to default piece values and adjust piece of furniture location, angle and depth
@@ -10711,12 +10733,12 @@ public class PlanController extends FurnitureController implements Controller {
       if (this.wallStartAtEnd != null) {
         this.wallEndAtEnd = null;
         // Select the wall with a free start to display a feedback to user
-        selectItem(this.wallStartAtEnd);
+        selectItems(Collections.singletonList(this.wallStartAtEnd));
       } else {
         this.wallEndAtEnd = getWallEndAt(xEnd, yEnd, this.newWall);
         if (this.wallEndAtEnd != null) {
           // Select the wall with a free end to display a feedback to user
-          selectItem(this.wallEndAtEnd);
+          selectItems(Collections.singletonList(this.wallEndAtEnd));
         } else {
           deselectAll();
         }
@@ -10761,7 +10783,7 @@ public class PlanController extends FurnitureController implements Controller {
             }
           } else {
             getView().deleteToolTipFeedback();
-            selectItem(this.newWall);
+            selectItems(Collections.singletonList(this.newWall));
             endWallCreation();
           }
         }
@@ -11112,7 +11134,7 @@ public class PlanController extends FurnitureController implements Controller {
             && this.newWalls.get(0).getWallAtStart() == null
             && this.newWalls.get(0).containsWallStartAt(this.xLastEnd, this.yLastEnd, 1E-3f)) {
           this.wallStartAtEnd = this.newWalls.get(0);
-          selectItem(this.wallStartAtEnd);
+          selectItems(Collections.singletonList(this.wallStartAtEnd));
         } else {
           this.wallStartAtEnd = null;
           deselectAll();
@@ -12957,7 +12979,7 @@ public class PlanController extends FurnitureController implements Controller {
     }
 
     private void validateDrawnDimensionLine() {
-      selectItem(this.newDimensionLine);
+      selectItems(Collections.singletonList(this.newDimensionLine));
       // Post dimension line creation to undo support
       postCreateDimensionLines(Arrays.asList(new DimensionLine [] {this.newDimensionLine}),
           this.oldSelection, this.oldBasePlanLocked, this.oldAllLevelsSelection);
@@ -14140,7 +14162,7 @@ public class PlanController extends FurnitureController implements Controller {
       // Let's consider that points outside of home will create  by default a room with no ceiling
       Area insideWallsArea = getInsideWallsArea();
       newRoom.setCeilingVisible(insideWallsArea.contains(xStart, yStart));
-      selectItem(newRoom);
+      selectItems(Collections.singletonList(newRoom));
       return newRoom;
     }
 
@@ -14153,7 +14175,7 @@ public class PlanController extends FurnitureController implements Controller {
           float [][] roomPoints = computeRoomPointsAt(x, y);
           if (roomPoints != null) {
             this.newRoom = createRoom(roomPoints);
-            selectItem(this.newRoom);
+            selectItems(Collections.singletonList(this.newRoom));
           }
         }
         validateDrawnRoom();

@@ -86,10 +86,12 @@ import javax.vecmath.Vector4f;
 
 import org.sunflow.PluginRegistry;
 import org.sunflow.SunflowAPI;
+import org.sunflow.core.CameraLens;
 import org.sunflow.core.Display;
 import org.sunflow.core.Instance;
 import org.sunflow.core.ParameterList;
 import org.sunflow.core.ParameterList.InterpolationType;
+import org.sunflow.core.Ray;
 import org.sunflow.core.light.SphereLight;
 import org.sunflow.core.light.SunSkyLight;
 import org.sunflow.core.light.TriangleMeshLight;
@@ -148,6 +150,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
     UI.set(new SilentInterface());
     // Use small triangles for better rendering
     TriangleMesh.setSmallTriangles(true);
+    PluginRegistry.cameraLensPlugins.registerPlugin("clipped_perspective", ClippedPerspectiveLens.class);
     PluginRegistry.lightSourcePlugins.registerPlugin("sphere", SphereLightWithNoRepresentation.class);
     PluginRegistry.lightSourcePlugins.registerPlugin("invisible_triangle_mesh_light", TriangleMeshLightWithNoRepresentation.class); // addition PVR-1.5 (EnkoNyito)
   }
@@ -604,11 +607,13 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
       case NORMAL:
         this.sunflow.parameter("focus.distance", Float.valueOf(getRenderingParameterValue("normalLens.focusDistance")));
         this.sunflow.parameter("lens.radius", Float.valueOf(getRenderingParameterValue("normalLens.radius")));
-        this.sunflow.camera(CAMERA_NAME, "thinlens");
+        this.sunflow.parameter("lens.type", "thinlens");
+        this.sunflow.camera(CAMERA_NAME, "clipped_perspective");
         break;
       case PINHOLE:
       default:
-        this.sunflow.camera(CAMERA_NAME, "pinhole");
+        this.sunflow.parameter("lens.type", "pinhole");
+        this.sunflow.camera(CAMERA_NAME, "clipped_perspective");
         break;
     }
 
@@ -1541,6 +1546,28 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
             }
           });
       }
+    }
+  }
+
+  /** Clips primary rays at the editor's near plane without moving the camera or changing focus. */
+  public static class ClippedPerspectiveLens implements CameraLens {
+    private CameraLens lens;
+
+    public boolean update(ParameterList parameters, SunflowAPI api) {
+      String type = parameters.getString("lens.type", null);
+      if (type != null) {
+        this.lens = PluginRegistry.cameraLensPlugins.createObject(type);
+      }
+      return this.lens != null && this.lens.update(parameters, api);
+    }
+
+    public Ray getRay(float x, float y, int width, int height, double lensX, double lensY, double time) {
+      Ray ray = this.lens.getRay(x, y, width, height, lensX, lensY, time);
+      if (ray != null && ray.dz < 0) {
+        // Lens rays point down the negative Z axis before the camera transform.
+        ray.setMinMax(Component3DManager.FRONT_CLIP_DISTANCE / -ray.dz, ray.getMax());
+      }
+      return ray;
     }
   }
 

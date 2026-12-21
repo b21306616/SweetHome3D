@@ -35,6 +35,7 @@ public class DesktopTest {
       LibraryTest.check();
       CatalogTest.check();
       checkHome();
+      ExampleTest.check();
       checkRenderer(false);
       checkRenderer(true);
       System.out.println("Desktop checks passed.");

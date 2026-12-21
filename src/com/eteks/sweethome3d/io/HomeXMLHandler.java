@@ -636,11 +636,13 @@ public class HomeXMLHandler extends DefaultHandler {
         topCamera.setCamera(camera);
         topCamera.setTime(camera.getTime());
         topCamera.setLens(camera.getLens());
+        topCamera.setRenderer(camera.getRenderer());
       } else if ("observerCamera".equals(attribute)) {
         ObserverCamera observerCamera = this.home.getObserverCamera();
         observerCamera.setCamera(camera);
         observerCamera.setTime(camera.getTime());
         observerCamera.setLens(camera.getLens());
+        observerCamera.setRenderer(camera.getRenderer());
         observerCamera.setFixedSize(((ObserverCamera)camera).isFixedSize());
       } else if ("storedCamera".equals(attribute)) {
         List<Camera> storedCameras = new ArrayList<Camera>(this.home.getStoredCameras());
@@ -1333,6 +1335,8 @@ public class HomeXMLHandler extends DefaultHandler {
     HomeFurnitureGroup furnitureGroup = id != null
         ? new HomeFurnitureGroup(id, furniture, angle, modelMirrored, name)
         : new HomeFurnitureGroup(furniture, angle, modelMirrored, name);
+    // Group membership in the base plan can be edited independently of its children.
+    furnitureGroup.setMovable(!"false".equals(attributes.get("movable")));
     return (HomeFurnitureGroup)resolveObject(furnitureGroup, elementName, attributes);
   }
 

@@ -40,7 +40,7 @@
   </pieceOfFurniture>
   <pieceOfFurniture catalogId='eTeks#texturableCylinder0' name='Carpet' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableCylinder0/texturableCylinder0.obj' icon='com/eteks/sweethome3d/io/resources/cylinder.png' x='329.0465' y='427.32742' width='122.0005' depth='82.0003' height='0.5' color='FFC88A00' shininess='0.0' modelSize='6600'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='323.2852' y='419.73837' elevation='200.0' angle='3.1415927' width='60.00025' depth='60.000168' height='50.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF936100'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#bookcase' name='Bookcase' creator='eTeks' model='com/eteks/sweethome3d/io/resources/bookcase.obj' icon='com/eteks/sweethome3d/io/resources/bookcase.png' x='185.8206' y='435.49808' angle='3.1415927' width='76.0' depth='22.0' height='211.0' color='FF00376B' modelSize='3516' dropOnTopElevation='0.4606635'/>
@@ -117,7 +117,7 @@
     <pieceOfFurniture catalogId='eTeks#texturableBox' name='Box' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableBox/texturableBox.obj' icon='com/eteks/sweethome3d/io/resources/box.png' x='409.04672' y='675.3236' elevation='90.0' angle='4.712389' width='61.0' depth='346.0' height='2.0' color='FF35210B' modelSize='1661'/>
   </furnitureGroup>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='304.71896' y='676.5901' elevation='150.0' width='30.0' depth='30.0' height='100.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FFA53500'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#chest' name='Chest' creator='eTeks' model='com/eteks/sweethome3d/io/resources/chest.obj' icon='com/eteks/sweethome3d/io/resources/chest.png' x='327.42822' y='996.45' angle='2.9486911' width='100.0' depth='55.0' height='80.0' modelSize='52301'>
@@ -148,7 +148,7 @@
   </furnitureGroup>
   <pieceOfFurniture catalogId='eTeks#flatTV' name='Flat TV' creator='eTeks' model='com/eteks/sweethome3d/io/resources/flatTV.obj' icon='com/eteks/sweethome3d/io/resources/flatTV.png' x='328.20563' y='998.5087' elevation='80.0' angle='2.9562304' width='110.0' depth='17.0' height='67.0' modelSize='13041'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='499.8815' y='675.3276' elevation='150.0' width='30.0' depth='30.0' height='100.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FFA53500'/>
   </light>
   <doorOrWindow catalogId='eTeks#doubleHungWindow80x122' name='Double-hung window' creator='eTeks' model='com/eteks/sweethome3d/io/resources/doubleHungWindow80x122.obj' icon='com/eteks/sweethome3d/io/resources/doubleHungWindow80x122.png' x='125.37613' y='1053.5115' elevation='93.0' angle='0.02473116' width='80.0' depth='21.0' height='128.0' modelSize='3426' movable='false' dropOnTopElevation='-0.0078125' wallThickness='0.9259259' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true' boundToWall='false'/>
@@ -190,11 +190,11 @@
   <pieceOfFurniture catalogId='eTeks#texturableCylinder0' name='Pipe' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableCylinder0/texturableCylinder0.obj' icon='com/eteks/sweethome3d/io/resources/cylinder.png' x='152.8206' y='499.18167' angle='3.1415927' width='10.0' depth='10.0' height='250.0' color='FFC88A00' modelSize='6600'/>
   <pieceOfFurniture catalogId='eTeks#hotWaterRadiator' name='Hot water radiator' creator='eTeks' model='com/eteks/sweethome3d/io/resources/hotWaterRadiator.obj' icon='com/eteks/sweethome3d/io/resources/hotWaterRadiator.png' x='389.68753' y='495.18167' elevation='7.0' angle='3.1415927' width='72.0' depth='20.0' height='64.0' modelSize='336022' movable='false'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='209.84131' y='136.92755' elevation='200.0' angle='3.1415927' width='60.0' depth='60.0' height='50.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF406D00' shininess='0.0'/>
   </light>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='74.02823' y='428.59033' elevation='200.0' angle='3.1415927' width='40.0' depth='40.0' height='50.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF97887C'/>
   </light>
   <doorOrWindow catalogId='eTeks#door' name='Door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/door.obj' icon='com/eteks/sweethome3d/io/resources/door.png' x='9.702034' y='740.19214' angle='4.712389' width='91.5' depth='14.5' height='208.5' modelSize='13950' movable='false' dropOnTopElevation='-0.004796163' wallThickness='0.51724136' wallDistance='0.06896552' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true' boundToWall='false'>

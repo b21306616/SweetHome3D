@@ -58,6 +58,12 @@ The first command requires the executable JAR. It checks archived resource paths
 
 Use PowerShell 7 for the scripts. VerifyInstaller also checks the packaged JAR hash, Java version and x64 launcher and JVM. Run the GUI tests one at a time on an unlocked desktop, preferably a test account. Keep the mouse and keyboard idle. The GUI tests use the system clipboard. The [UI review checklist](test/desktop/Studio.md) covers interactive tests, screenshot comparison and known limits.
 
+The desktop checks also load all nine examples, validate the floor plans and pendant lights, and exercise lock, undo and redo. The bow-window apartment checks cover saving and reopening, a near-wall photo with both renderers and the lighting on the hall door. To exercise the lock button and Plan menu in the editor, run the following after the desktop checks. This opens the apartment through Welcome and drags a wall, room, door and window with the base plan locked and unlocked.
+
+~~~powershell
+.\test\desktop\ReviewUI.ps1 -Scenarios exampleLock -Scales 1.25
+~~~
+
 `RunJUnit.ps1` compiles the 27 JUnit classes and launches each with an isolated profile and working directory in `out/junit-*`. Each class has a log and a 180-second timeout. Provide JUnit 4.13.2 and Hamcrest (tested with 3.0) using the JUNIT_JAR and HAMCREST_JAR environment variables or the options below. The script also detects a local VS Code Java extension installation.
 
 ~~~powershell

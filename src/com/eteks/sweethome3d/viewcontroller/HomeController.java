@@ -2059,7 +2059,7 @@ public class HomeController implements Controller {
       }
     } else {
       String id = piece.getCatalogId();
-      if (id != null) {
+      if (id != null && furnitureNames.containsKey(id)) {
         piece.setName(furnitureNames.get(id));
       }
     }

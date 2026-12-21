@@ -223,7 +223,6 @@ import com.eteks.sweethome3d.viewcontroller.PlanController;
 import com.eteks.sweethome3d.viewcontroller.PlanController.Mode;
 import com.eteks.sweethome3d.viewcontroller.PlanView;
 import com.eteks.sweethome3d.viewcontroller.View;
-import com.eteks.sweethome3d.viewcontroller.View3D;
 
 /**
  * The MVC view that edits a home.
@@ -1868,76 +1867,45 @@ public class HomePane extends JRootPane implements HomeView {
   /**
    * Returns Lock / Unlock base plan menu item.
    */
-  private JMenuItem createLockUnlockBasePlanMenuItem(final Home home,
-                                                       final boolean popup) {
-    ActionMap actionMap = getActionMap();
-    final Action unlockBasePlanAction = actionMap.get(ActionType.UNLOCK_BASE_PLAN);
-    final Action lockBasePlanAction = actionMap.get(ActionType.LOCK_BASE_PLAN);
-    if (unlockBasePlanAction != null
-        && unlockBasePlanAction.getValue(Action.NAME) != null
-        && lockBasePlanAction.getValue(Action.NAME) != null) {
-      final JMenuItem lockUnlockBasePlanMenuItem = new JMenuItem(
-          createLockUnlockBasePlanAction(home, popup));
-      // Add a listener to home on basePlanLocked property change to
-      // switch action according to basePlanLocked change
-      home.addPropertyChangeListener(Home.Property.BASE_PLAN_LOCKED,
-          new PropertyChangeListener() {
-            public void propertyChange(PropertyChangeEvent ev) {
-              lockUnlockBasePlanMenuItem.setAction(
-                  createLockUnlockBasePlanAction(home, popup));
-            }
-          });
-      return lockUnlockBasePlanMenuItem;
-    } else {
+  private JMenuItem createLockUnlockBasePlanMenuItem(Home home, boolean popup) {
+    Action lock = getActionMap().get(ActionType.LOCK_BASE_PLAN);
+    Action unlock = getActionMap().get(ActionType.UNLOCK_BASE_PLAN);
+    if (lock == null || unlock == null || lock.getValue(Action.NAME) == null || unlock.getValue(Action.NAME) == null) {
       return null;
     }
-  }
-
-  /**
-   * Returns the action active on Lock / Unlock base plan menu item.
-   */
-  private Action createLockUnlockBasePlanAction(Home home, boolean popup) {
-    ActionType actionType = home.isBasePlanLocked()
-        ? ActionType.UNLOCK_BASE_PLAN
-        : ActionType.LOCK_BASE_PLAN;
-    Action action = getActionMap().get(actionType);
-    return popup
-        ? new ResourceAction.PopupMenuItemAction(action)
-        : new ResourceAction.MenuItemAction(action);
+    // Each decorator subscribes to its action. Reuse both for the lifetime of the menu.
+    Action lockAction = popup ? new ResourceAction.PopupMenuItemAction(lock) : new ResourceAction.MenuItemAction(lock);
+    Action unlockAction = popup ? new ResourceAction.PopupMenuItemAction(unlock) : new ResourceAction.MenuItemAction(unlock);
+    JMenuItem item = new JMenuItem(home.isBasePlanLocked() ? unlockAction : lockAction);
+    home.addPropertyChangeListener(Home.Property.BASE_PLAN_LOCKED,
+        ev -> item.setAction(home.isBasePlanLocked() ? unlockAction : lockAction));
+    return item;
   }
 
   /**
    * Returns Lock / Unlock base plan button.
    */
-  private JComponent createLockUnlockBasePlanButton(final Home home) {
-    ActionMap actionMap = getActionMap();
-    final Action unlockBasePlanAction = actionMap.get(ActionType.UNLOCK_BASE_PLAN);
-    final Action lockBasePlanAction = actionMap.get(ActionType.LOCK_BASE_PLAN);
-    if (unlockBasePlanAction != null
-        && unlockBasePlanAction.getValue(Action.NAME) != null
-        && lockBasePlanAction.getValue(Action.NAME) != null) {
-      final JButton lockUnlockBasePlanButton = new JButton(
-          new ResourceAction.ToolBarAction(home.isBasePlanLocked()
-              ? unlockBasePlanAction
-              : lockBasePlanAction));
-      lockUnlockBasePlanButton.setBorderPainted(false);
-      lockUnlockBasePlanButton.setContentAreaFilled(false);
-      lockUnlockBasePlanButton.setFocusable(false);
-      // Add a listener to home on basePlanLocked property change to
-      // switch action according to basePlanLocked change
-      home.addPropertyChangeListener(Home.Property.BASE_PLAN_LOCKED,
-          new PropertyChangeListener() {
-            public void propertyChange(PropertyChangeEvent ev) {
-              lockUnlockBasePlanButton.setAction(
-                  new ResourceAction.ToolBarAction(home.isBasePlanLocked()
-                      ? unlockBasePlanAction
-                      : lockBasePlanAction));
-            }
-          });
-      return lockUnlockBasePlanButton;
-    } else {
+  private JComponent createLockUnlockBasePlanButton(Home home) {
+    Action lock = getActionMap().get(ActionType.LOCK_BASE_PLAN);
+    Action unlock = getActionMap().get(ActionType.UNLOCK_BASE_PLAN);
+    if (lock == null || unlock == null || lock.getValue(Action.NAME) == null || unlock.getValue(Action.NAME) == null) {
       return null;
     }
+    Action lockAction = new ResourceAction.ToolBarAction(lock);
+    Action unlockAction = new ResourceAction.ToolBarAction(unlock);
+    JToggleButton button = new JToggleButton();
+    button.putClientProperty("JButton.buttonType", "toolBarButton");
+    button.setFocusable(false);
+    button.setMargin(new Insets(0, 0, 0, 0));
+    button.addPropertyChangeListener("ToolTipText", ev ->
+        button.getAccessibleContext().setAccessibleName((String)ev.getNewValue()));
+    Runnable update = () -> {
+      button.setAction(home.isBasePlanLocked() ? unlockAction : lockAction);
+      button.setSelected(home.isBasePlanLocked());
+    };
+    update.run();
+    home.addPropertyChangeListener(Home.Property.BASE_PLAN_LOCKED, ev -> update.run());
+    return button;
   }
 
   /**
@@ -3989,6 +3957,9 @@ public class HomePane extends JRootPane implements HomeView {
         {
           selectObjectMenuItem.addActionListener(new ActionListener() {
               public void actionPerformed(ActionEvent ev) {
+                if (selectableItem == null || planController.isItemLocked(selectableItem)) {
+                  return;
+                }
                 if ((ev.getModifiers() & ActionEvent.SHIFT_MASK) == ActionEvent.SHIFT_MASK) {
                   planController.toggleItemSelection(selectableItem);
                 } else {
@@ -4011,9 +3982,7 @@ public class HomePane extends JRootPane implements HomeView {
           if (mouseLocation != null
               && planController != null
               && !planController.isModificationState()) {
-            this.selectableItem = homeController3D.getView() instanceof View3D
-                ? ((View3D)homeController3D.getView()).getClosestSelectableItemAt(mouseLocation.x, mouseLocation.y)
-                : null;
+            this.selectableItem = homeController3D.getSelectableItemAt(mouseLocation.x, mouseLocation.y);
           } else {
             this.selectableItem = null;
           }

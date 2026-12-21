@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$Jar = "install/Arwana3DHomeDesign-7.6.4.jar",
-    [ValidateSet('layouts','wizards','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','recent','direct','recovery','broken')]
-    [string[]]$Scenarios = @('tour','example','direct','recent','broken','recovery','capture','toolbar','session','batch','video','details','files','after'),
+    [ValidateSet('layouts','wizards','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','exampleLock','recent','direct','recovery','broken')]
+    [string[]]$Scenarios = @('tour','example','exampleLock','direct','recent','broken','recovery','capture','toolbar','session','batch','video','details','files','after'),
     [ValidateSet('1','1.25','1.5','1.75','2','2.5','3')]
     [string[]]$Scales = @('1'),
     [switch]$ObserveBounds,
@@ -18,7 +18,7 @@ try {
     }
     foreach ($scale in $Scales) {
         foreach ($scenario in $Scenarios) {
-            $test = if ($scenario -in @('welcomeLanguages','tour','example','recent','direct','recovery','broken')) {
+            $test = if ($scenario -in @('welcomeLanguages','tour','example','exampleLock','recent','direct','recovery','broken')) {
                 'WelcomeTest'
             } else {
                 'ScreenReview'

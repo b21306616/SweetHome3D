@@ -34,9 +34,9 @@ public class PackageDependenciesTest extends TestCase {
   private static final String TOUR = "com.sm.sweethome3d.sourceforge";
   private static final Map<String, Set<String>> ALLOWED = Map.of(
       ROOT, Set.of("model", "tools", "plugin", "viewcontroller", "io", "swing", "j3d", TOUR,
-          "javax.accessibility", "javax.swing", "javax.swing.border"),
-      TOUR, Set.of(ROOT, "model", "swing", "tools", "javax.swing", "javax.swing.border",
-          "javax.swing.plaf", "javax.swing.plaf.basic"),
+          "javax.accessibility", "javax.swing", "javax.swing.border", "javax.swing.plaf.basic"),
+      // TutorialLesson creates its own preferences and drives a practice editor.
+      TOUR, Set.of(ROOT, "model", "swing", "tools", "io", "viewcontroller", "javax.swing", "javax.swing.border"),
       "model", Set.of(),
       "tools", Set.of("model"),
       "plugin", Set.of("model", "tools", "viewcontroller", "javax.swing.undo"),
@@ -50,7 +50,8 @@ public class PackageDependenciesTest extends TestCase {
           "org.sunflow.core", "org.sunflow.core.light", "org.sunflow.core.primitive", "org.sunflow.image",
           "org.sunflow.math", "org.sunflow.system", "org.sunflow.system.ui"),
       "swing", Set.of(ROOT, "model", "tools", "plugin", "viewcontroller", "j3d", "com.eteks.parser",
-          "com.formdev.flatlaf", "com.lowagie.text", "com.lowagie.text.pdf", "com.sun.j3d.exp.swing",
+          "com.formdev.flatlaf", "com.formdev.flatlaf.util", "com.lowagie.text", "com.lowagie.text.pdf",
+          "com.sun.j3d.exp.swing",
           "com.sun.j3d.utils.geometry", "com.sun.j3d.utils.picking", "com.sun.j3d.utils.universe",
           "javax.accessibility", "javax.imageio", "javax.imageio.metadata", "javax.imageio.stream",
           "javax.media", "javax.media.control", "javax.media.datasink", "javax.media.format", "javax.media.j3d",

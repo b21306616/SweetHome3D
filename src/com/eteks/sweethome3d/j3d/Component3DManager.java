@@ -47,6 +47,9 @@ import com.sun.j3d.utils.universe.ViewingPlatform;
  * @author Emmanuel Puybaret
  */
 public class Component3DManager {
+  /** Default distance in centimeters to the near plane of a perspective view. */
+  public static final float FRONT_CLIP_DISTANCE = 2.5f;
+
   private static final String CHECK_OFF_SCREEN_IMAGE_SUPPORT = "com.eteks.sweethome3d.j3d.checkOffScreenSupport";
 
   private static Component3DManager instance;

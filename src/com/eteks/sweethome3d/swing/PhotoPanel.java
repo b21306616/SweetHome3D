@@ -798,15 +798,16 @@ public class PhotoPanel extends JPanel implements DialogView {
             bestImageHeight = imageHeight;
           }
           if (!this.photoCancelled) {
-            image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-            BufferedImage preview = image;
+            BufferedImage preview = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
             EventQueue.invokeLater(() -> {
               if (!photoCancelled && isDisplayable()) {
                 photoComponent.setImage(preview);
                 photoCardLayout.show(photoPanel, PHOTO_CARD);
               }
             });
-            renderer.render(image, camera, this.photoComponent);
+            renderer.render(preview, camera, this.photoComponent);
+            // A partially rendered preview must never be offered for saving after an exception.
+            image = preview;
           }
         } finally {
           this.photoRenderer = null;
@@ -822,7 +823,7 @@ public class PhotoPanel extends JPanel implements DialogView {
             null);
         image = homeComponent3D.getOffScreenImage(imageWidth, imageHeight);
       }
-    } catch (OutOfMemoryError | IllegalStateException | IOException ex) {
+    } catch (OutOfMemoryError | RuntimeException | IOException ex) {
       image = null;
       if (!this.photoCancelled) ex.printStackTrace();
     } finally {

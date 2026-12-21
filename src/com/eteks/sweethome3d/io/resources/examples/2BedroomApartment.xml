@@ -169,7 +169,7 @@
     <sash xAxis='0.9848485' yAxis='0.7352941' width='0.4810606' startAngle='3.1415927' endAngle='4.712389'/>
   </doorOrWindow>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='664.6344' y='129.1507' elevation='200.0' width='60.0' depth='60.0' height='50.0' color='FF383838' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#kitchenUpperCabinet' name='Kitchen upper cabinet' creator='eTeks' model='com/eteks/sweethome3d/io/resources/kitchenUpperCabinet.obj' icon='com/eteks/sweethome3d/io/resources/kitchenUpperCabinet.png' x='501.42813' y='238.49126' elevation='130.0' angle='4.712389' width='80.0' depth='40.3' height='86.200005' modelSize='11464'>
     <material name='white' color='FF434343'/>
@@ -192,7 +192,7 @@
   <pieceOfFurniture catalogId='eTeks#squareTable' name='Table' creator='eTeks' model='com/eteks/sweethome3d/io/resources/squareTable.obj' icon='com/eteks/sweethome3d/io/resources/squareTable.png' x='348.5625' y='687.1344' angle='1.5707964' width='122.0' depth='65.0' height='74.0' color='FF8B8B8B' modelSize='3045'/>
   <pieceOfFurniture catalogId='eTeks#squareTable' name='Table' creator='eTeks' model='com/eteks/sweethome3d/io/resources/squareTable.obj' icon='com/eteks/sweethome3d/io/resources/squareTable.png' x='399.27814' y='36.0' width='149.0' depth='52.0' height='74.0' color='FF841000' modelSize='3045'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='118.512726' y='373.35144' elevation='200.0' width='60.0' depth='60.0' height='50.0' color='FF91CAAC' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#squareTable' name='Table' creator='eTeks' model='com/eteks/sweethome3d/io/resources/squareTable.obj' icon='com/eteks/sweethome3d/io/resources/squareTable.png' x='543.9531' y='208.52284' angle='3.1415927' width='124.0' depth='77.0' height='74.0' color='FF383838' modelSize='3045'/>
   <doorOrWindow catalogId='eTeks#doubleWindow126x163' name='Double window' creator='eTeks' model='com/eteks/sweethome3d/io/resources/doubleWindow126x163.obj' icon='com/eteks/sweethome3d/io/resources/doubleWindow126x163.png' x='196.8811' y='802.32' elevation='47.0' angle='3.1415927' width='132.0' depth='35.360752' height='174.0' color='FF383838' modelSize='13408' movable='false' dropOnTopElevation='-0.0057471264' wallThickness='0.7352941' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true' boundToWall='false'>
@@ -207,7 +207,7 @@
   <pieceOfFurniture catalogId='eTeks#texturableBox' name='Railing' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableBox/texturableBox.obj' icon='com/eteks/sweethome3d/io/resources/box.png' x='196.64319' y='816.8422' elevation='78.0' width='132.0' depth='3.0' height='3.0' color='FF2C2C2C' modelSize='1661'/>
   <pieceOfFurniture catalogId='eTeks#texturableBox' name='Railing' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableBox/texturableBox.obj' icon='com/eteks/sweethome3d/io/resources/box.png' x='244.64317' y='-12.157776' elevation='100.0' width='132.0' depth='3.0' height='3.0' color='FF2C2C2C' modelSize='1661'/>
   <pieceOfFurniture catalogId='eTeks#texturableBox' name='Railing' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableBox/texturableBox.obj' icon='com/eteks/sweethome3d/io/resources/box.png' x='244.64317' y='-12.157776' elevation='78.0' width='132.0' depth='3.0' height='3.0' color='FF2C2C2C' modelSize='1661'/>
-  <doorOrWindow catalogId='eTeks#frontDoor' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='694.26965' y='489.77777' angle='3.1415927' width='101.5' depth='20.445194' height='208.5' modelMirrored='true' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
+  <doorOrWindow catalogId='eTeks#frontDoor' movable='false' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='694.26965' y='489.77777' angle='3.1415927' width='101.5' depth='20.445194' height='208.5' modelMirrored='true' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
     <sash xAxis='0.049261082' yAxis='0.7826087' width='0.9014778' startAngle='0.0' endAngle='-1.5707964'/>
     <material name='yellowbrt' color='FF554C43'/>
   </doorOrWindow>

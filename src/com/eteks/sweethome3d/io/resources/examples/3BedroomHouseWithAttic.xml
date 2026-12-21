@@ -196,13 +196,13 @@
   <pieceOfFurniture level='level0' catalogId='eTeks#flowers' name='Flowers' creator='eTeks' model='com/eteks/sweethome3d/io/resources/flowers.obj' icon='com/eteks/sweethome3d/io/resources/flowers.png' x='467.1623' y='241.38928' elevation='95.5' angle='4.2098637' width='14.0' depth='12.785124' height='28.52066' modelSize='185791'/>
   <pieceOfFurniture level='level0' catalogId='eTeks#electricRadiator' name='Electric radiator' creator='eTeks' model='com/eteks/sweethome3d/io/resources/electricRadiator.obj' icon='com/eteks/sweethome3d/io/resources/electricRadiator.png' x='631.9508' y='14.0' elevation='20.0' width='55.0' depth='10.0' height='45.0' modelSize='7415' movable='false'/>
   <light level='level0' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='210.70941' y='272.3958' elevation='190.0' width='100.0' depth='100.0' height='60.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF2F9B14' shininess='0.0'/>
   </light>
   <pieceOfFurniture level='level0' catalogId='eTeks#electricRadiator' name='Electric radiator' creator='eTeks' model='com/eteks/sweethome3d/io/resources/electricRadiator.obj' icon='com/eteks/sweethome3d/io/resources/electricRadiator.png' x='169.98749' y='14.0' elevation='20.0' width='55.0' depth='10.0' height='45.0' modelSize='7415' movable='false'/>
   <pieceOfFurniture level='level0' catalogId='eTeks#electricRadiator' name='Electric radiator' creator='eTeks' model='com/eteks/sweethome3d/io/resources/electricRadiator.obj' icon='com/eteks/sweethome3d/io/resources/electricRadiator.png' x='631.90955' y='580.50916' elevation='20.0' angle='3.1415927' width='55.0' depth='10.0' height='45.0' modelSize='7415' movable='false'/>
   <light level='level0' catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='647.8594' y='272.3958' elevation='190.0' width='100.0' depth='100.0' height='60.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF2F9B14' shininess='0.0'/>
   </light>
   <pieceOfFurniture level='level1' catalogId='eTeks#curveStaircase' name='Curve staircase' creator='eTeks' model='com/eteks/sweethome3d/io/resources/curveStaircase.obj' icon='com/eteks/sweethome3d/io/resources/curveStaircase.png' x='372.12585' y='219.2558' width='82.0' depth='237.0' height='362.0' modelMirrored='true' color='FF1B1E3B' modelSize='14114' movable='false' staircaseCutOutShape='M0,0 v1 h1 v-1 z' dropOnTopElevation='-0.002762431'/>
@@ -211,7 +211,7 @@
     <material name='flyellow' color='FF171717'/>
   </pieceOfFurniture>
   <pieceOfFurniture level='level1' catalogId='eTeks#electricRadiator' name='Electric radiator' creator='eTeks' model='com/eteks/sweethome3d/io/resources/electricRadiator.obj' icon='com/eteks/sweethome3d/io/resources/electricRadiator.png' x='206.98447' y='580.5' elevation='20.0' angle='3.1415927' width='37.0' depth='10.0' height='45.0' modelSize='7415' movable='false'/>
-  <doorOrWindow level='level0' catalogId='eTeks#frontDoor' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='419.13278' y='594.8981' angle='3.1415927' width='101.5' depth='33.222973' height='208.5' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
+  <doorOrWindow level='level0' catalogId='eTeks#frontDoor' movable='false' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='419.13278' y='594.8981' angle='3.1415927' width='101.5' depth='33.222973' height='208.5' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
     <sash xAxis='0.049261082' yAxis='0.7826087' width='0.9014778' startAngle='0.0' endAngle='-1.5707964'/>
     <material name='white' color='FF29A3B0'/>
     <material name='yellowbrt' color='FF29A3B0'/>

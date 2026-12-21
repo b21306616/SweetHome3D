@@ -561,26 +561,38 @@ public class FurnitureController implements Controller {
   }
 
   /**
-   * Returns <code>true</code> if the given <code>piece</code> isn't movable.
+   * Fixed furniture and doors or windows belong to the base plan, even in a mixed group.
    */
   protected boolean isPieceOfFurniturePartOfBasePlan(HomePieceOfFurniture piece) {
-    return !piece.isMovable() || piece.isDoorOrWindow();
+    return !piece.isMovable() || containsDoorOrWindow(piece);
+  }
+
+  private static boolean containsDoorOrWindow(HomePieceOfFurniture piece) {
+    if (piece.isDoorOrWindow()) {
+      return true;
+    }
+    if (piece instanceof HomeFurnitureGroup group) {
+      for (HomePieceOfFurniture child : group.getFurniture()) {
+        if (containsDoorOrWindow(child)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
    * Returns <code>true</code> if the given <code>piece</code> may be moved.
-   * Default implementation always returns <code>true</code>.
    */
   protected boolean isPieceOfFurnitureMovable(HomePieceOfFurniture piece) {
-    return true;
+    return !this.home.isBasePlanLocked() || !isPieceOfFurniturePartOfBasePlan(piece);
   }
 
   /**
    * Returns <code>true</code> if the given <code>piece</code> may be deleted.
-   * Default implementation always returns <code>true</code>.
    */
   protected boolean isPieceOfFurnitureDeletable(HomePieceOfFurniture piece) {
-    return true;
+    return !this.home.isBasePlanLocked() || !isPieceOfFurniturePartOfBasePlan(piece);
   }
 
   /**

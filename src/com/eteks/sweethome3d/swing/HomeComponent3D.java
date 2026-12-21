@@ -1184,7 +1184,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       view.setFrontClipDistance(0.001f);
       view.setBackClipDistance(5000);
     } else {
-      double frontClipDistance = 2.5f;
+      double frontClipDistance = Component3DManager.FRONT_CLIP_DISTANCE;
       float frontBackDistanceRatio = 500000; // More than 10 km for a 2.5 cm front distance
       if (Component3DManager.getInstance().getDepthSize() <= 16) {
         // It's recommended to keep ratio between back and front clip distances under 3000 for a 16 bit Z-buffer

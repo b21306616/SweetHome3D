@@ -6,6 +6,10 @@ import java.nio.file.Files;
 import java.util.Locale;
 import javax.swing.*;
 import com.eteks.sweethome3d.SweetHome3D;
+import com.eteks.sweethome3d.model.Home;
+import com.eteks.sweethome3d.model.HomeDoorOrWindow;
+import com.eteks.sweethome3d.model.Room;
+import com.eteks.sweethome3d.model.Wall;
 import com.eteks.sweethome3d.swing.FurnitureCatalogListPanel;
 import com.eteks.sweethome3d.swing.HomeComponent3D;
 import com.eteks.sweethome3d.swing.HomePane;
@@ -85,6 +89,71 @@ public class WelcomeTest {
             point.x,point.y,n,false,MouseEvent.BUTTON1));
       }
     }
+  }
+
+  private static void dragPlan(PlanComponent plan, int x, int y) {
+    Point p = new Point(plan.convertXModelToScreen(x), plan.convertYModelToScreen(y));
+    SwingUtilities.convertPointFromScreen(p, plan);
+    plan.scrollRectToVisible(new Rectangle(p.x - 5, p.y - 5, 40, 40));
+    if (!plan.getVisibleRect().contains(p)) throw new AssertionError("Drag target off screen");
+    for (int type : new int[]{MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_PRESSED,
+        MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
+      if (type == MouseEvent.MOUSE_DRAGGED) p.translate(20, 18);
+      boolean down = type == MouseEvent.MOUSE_PRESSED || type == MouseEvent.MOUSE_DRAGGED;
+      boolean button = type == MouseEvent.MOUSE_PRESSED || type == MouseEvent.MOUSE_RELEASED;
+      plan.dispatchEvent(new MouseEvent(plan, type, System.currentTimeMillis(),
+          down ? MouseEvent.BUTTON1_DOWN_MASK : 0, p.x, p.y, button ? 1 : 0, false,
+          button ? MouseEvent.BUTTON1 : MouseEvent.NOBUTTON));
+    }
+  }
+
+  private static void checkExampleLock(JFrame editor) throws Exception {
+    var field = HomePane.class.getDeclaredField("home");
+    field.setAccessible(true);
+    var pane = find(editor, HomePane.class, null);
+    var home = (Home)field.get(pane);
+    SwingUtilities.invokeAndWait(() -> {
+      var plan = find(editor, PlanComponent.class, null);
+      var scroll = (JScrollPane)SwingUtilities.getAncestorOfClass(JScrollPane.class, plan);
+      var lock = (JToggleButton)scroll.getCorner(JScrollPane.UPPER_LEADING_CORNER);
+      if (!lock.isShowing() || !lock.isEnabled() || home.getName() != null)
+        throw new AssertionError("Missing lock in untitled example");
+      command(editor, "Virtual visit").doClick(0);
+      if (home.getCamera() != home.getObserverCamera()) throw new AssertionError("Expected virtual visit");
+      // The wall beside the hall, the hall floor, a door and a window in the bow-window apartment.
+      int[][] points = {{531, 735}, {440, 740}, {533, 505}, {811, 567}};
+      Class<?>[] kinds = {Wall.class, Room.class, HomeDoorOrWindow.class, HomeDoorOrWindow.class};
+      for (int i = 0; i < points.length; i++) {
+        int x = points[i][0], y = points[i][1];
+        plan.makePointVisible(x, y);
+        clickPlan(plan, x, y, 1);
+        if (home.getSelectedItems().size() != 1 || !kinds[i].isInstance(home.getSelectedItems().getFirst()))
+          throw new AssertionError("Unexpected unlocked target at " + x + ", " + y + ": " + home.getSelectedItems());
+        var target = home.getSelectedItems().getFirst();
+        var original = target.getPoints();
+        var icon = lock.getIcon();
+        lock.doClick(0);
+        if (!home.isBasePlanLocked() || !lock.isSelected() || !home.getSelectedItems().isEmpty() || lock.getIcon() == icon
+            || !"Unlock base plan".equals(lock.getAccessibleContext().getAccessibleName())
+            || !command(editor, "Unlock base plan").isEnabled())
+          throw new AssertionError("Lock button, menu and selection disagree");
+        dragPlan(plan, x, y);
+        if (!home.isBasePlanLocked() || home.isItemSelected(target)
+            || !java.util.Arrays.deepEquals(original, target.getPoints()))
+          throw new AssertionError("Dragged locked " + kinds[i].getSimpleName());
+        if (i % 2 == 0) lock.doClick(0);
+        else command(editor, "Unlock base plan").doClick(0);
+        if (home.isBasePlanLocked() || lock.isSelected() || !command(editor, "Lock base plan").isEnabled())
+          throw new AssertionError("Unlock failed");
+        dragPlan(plan, x, y);
+        if (java.util.Arrays.deepEquals(original, target.getPoints()))
+          throw new AssertionError("Could not drag unlocked " + kinds[i].getSimpleName());
+        pane.getActionMap().get(ActionType.UNDO).actionPerformed(null);
+      }
+      lock.doClick(0);
+    });
+    ScreenReview.shot(editor, "example-locked");
+    System.out.println("Welcome example lock, menu and drag checks passed.");
   }
 
   private static void practiceEdit(Window tour,int step) throws Exception {
@@ -247,15 +316,16 @@ public class WelcomeTest {
       var welcome=waitFor("Welcome");
       checkGrid(welcome,true);
       ScreenReview.shot(welcome,"welcome-recent");
-      if ("example".equals(scenario)) {
+      if ("example".equals(scenario) || "exampleLock".equals(scenario)) {
         click(welcome,"Open project");
         var chooser=waitFor("Open");
         SwingUtilities.invokeAndWait(() -> find(chooser,JFileChooser.class,null).cancelSelection());
         if (!welcome.isShowing()) throw new AssertionError("Cancelled open closed Welcome");
-        click(welcome,"Studio");
-        waitFor("Untitled");
+        click(welcome, "exampleLock".equals(scenario) ? "Apartment with bow window" : "Studio");
+        var editor = (JFrame)waitFor("Untitled");
         Thread.sleep(3000); // Let the preview renderer finish its first frame before JVM shutdown.
         if (welcome.isShowing()) throw new AssertionError("Welcome still showing");
+        if ("exampleLock".equals(scenario)) checkExampleLock(editor);
       } else {
         var row=find(welcome,JButton.class,"");
         if (row==null || row.getToolTipText()==null) throw new AssertionError("No recent file");

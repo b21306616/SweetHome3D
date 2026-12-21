@@ -40,7 +40,7 @@
   <pieceOfFurniture catalogId='eTeks#fridgeFreezer' name='Fridge &amp; Freezer' creator='eTeks' model='com/eteks/sweethome3d/io/resources/fridgeFreezer.obj' icon='com/eteks/sweethome3d/io/resources/fridgeFreezer.png' x='1114.2413' y='670.86273' angle='1.5707964' width='60.0' depth='66.0' height='185.0' modelMirrored='true' color='FFFFEBDD' modelSize='27608'/>
   <pieceOfFurniture catalogId='eTeks#bedsideTable' name='Table' creator='eTeks' model='com/eteks/sweethome3d/io/resources/bedsideTable.obj' icon='com/eteks/sweethome3d/io/resources/bedsideTable.png' x='937.39825' y='835.5975' angle='4.712389' width='89.0' depth='35.5' height='79.5' color='FFFFEBDD' modelSize='2243'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='1017.4155' y='840.66437' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF90633B' shininess='0.0'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#texturableCylinder0' name='Carpet' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableCylinder0/texturableCylinder0.obj' icon='com/eteks/sweethome3d/io/resources/cylinder.png' x='677.51874' y='559.57446' width='133.0' depth='90.99999' height='0.2' color='FF2B4F00' shininess='0.0' modelSize='6600'/>
@@ -99,11 +99,11 @@
     <material name='amber' color='FF520021'/>
   </pieceOfFurniture>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='445.02545' y='530.1691' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FFFFBC8B'/>
   </light>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='445.02545' y='851.68896' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FFFFBC8B'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#chair' name='Chair' creator='eTeks' model='com/eteks/sweethome3d/io/resources/chair.obj' icon='com/eteks/sweethome3d/io/resources/chair.png' x='941.64825' y='768.3367' angle='4.712389' width='40.0' depth='42.0' height='90.0' color='FFFFEBDD' modelSize='3025' dropOnTopElevation='0.5133333'/>
@@ -131,7 +131,7 @@
     <material name='amber' color='FF2B6676'/>
   </pieceOfFurniture>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='699.23755' y='851.689' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF2B6676'/>
   </light>
   <doorOrWindow catalogId='eTeks#doorFrame' name='Door frame' creator='eTeks' model='com/eteks/sweethome3d/io/resources/doorFrame.obj' icon='com/eteks/sweethome3d/io/resources/doorFrame.png' x='530.6497' y='848.6521' angle='4.712389' width='154.0' depth='9.50075' height='208.5' modelSize='1281' movable='false' dropOnTopElevation='-0.004796163' wallThickness='0.7894737' wallDistance='0.10526316' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
@@ -194,7 +194,7 @@
     <material name='white' color='FFFFEBDD'/>
   </doorOrWindow>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='618.2375' y='179.59096' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FFFF9FA4'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#chest' name='Chest' creator='eTeks' model='com/eteks/sweethome3d/io/resources/chest.obj' icon='com/eteks/sweethome3d/io/resources/chest.png' x='444.12506' y='184.04132' angle='4.712389' width='120.0' depth='54.0' height='101.0' color='FF3A7A4F' modelSize='52301'/>
@@ -225,7 +225,7 @@
   <pieceOfFurniture catalogId='eTeks#washbasin' name='Washbasin' creator='eTeks' model='com/eteks/sweethome3d/io/resources/washbasin.obj' icon='com/eteks/sweethome3d/io/resources/washbasin.png' x='369.78662' y='30.5' width='48.0' depth='39.0' height='97.0' modelSize='239991' movable='false' dropOnTopElevation='0.8'/>
   <pieceOfFurniture catalogId='eTeks#hotWaterRadiator' name='Hot water radiator' creator='eTeks' model='com/eteks/sweethome3d/io/resources/hotWaterRadiator.obj' icon='com/eteks/sweethome3d/io/resources/hotWaterRadiator.png' x='18.0' y='218.83673' elevation='5.0' angle='4.712389' width='66.0' depth='16.0' height='61.0' color='FF90633B' modelSize='336022' movable='false'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='164.78531' y='200.60039' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF520021' shininess='0.0'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#bedsideTable' name='Bedside table' creator='eTeks' model='com/eteks/sweethome3d/io/resources/bedsideTable.obj' icon='com/eteks/sweethome3d/io/resources/bedsideTable.png' x='393.12497' y='122.919785' angle='3.1415925' width='29.0' depth='38.0' height='50.0' color='FF1B0300' modelSize='2243'/>
@@ -235,11 +235,11 @@
   </pieceOfFurniture>
   <pieceOfFurniture catalogId='eTeks#plant' name='Plant' creator='eTeks' model='com/eteks/sweethome3d/io/resources/plant.obj' icon='com/eteks/sweethome3d/io/resources/plant.png' x='304.2519' y='743.33234' elevation='60.0' angle='3.1415927' width='45.5' depth='39.0' height='64.0' modelSize='113183' dropOnTopElevation='-0.0121951215'/>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='164.78531' y='600.2036' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF2B6676'/>
   </light>
   <light catalogId='eTeks#pendantLamp' name='Pendant lamp' creator='eTeks' model='com/eteks/sweethome3d/io/resources/pendantLamp.obj' icon='com/eteks/sweethome3d/io/resources/pendantLamp.png' x='164.78531' y='851.68896' elevation='185.0' width='60.0' depth='60.0' height='65.0' modelSize='15723' dropOnTopElevation='-0.0125' power='0.5'>
-    <lightSource x='0.5' y='0.5' z='0.1875' color='00AA9770' diameter='0.16666667'/>
+    <lightSource x='0.5' y='0.5' z='0.125' color='00AA9770' diameter='0.33333334'/>
     <material name='white' color='FF2B6676'/>
   </light>
   <pieceOfFurniture catalogId='eTeks#texturableBox' name='Carpet' creator='eTeks' model='com/eteks/sweethome3d/io/resources/texturableBox/texturableBox.obj' icon='com/eteks/sweethome3d/io/resources/box.png' x='59.446075' y='826.71246' angle='1.60659' width='133.0' depth='66.0' height='0.5' color='FF3F2B14' shininess='0.0' modelSize='1661'/>
@@ -331,7 +331,7 @@
     <material name='yellowbrt' color='FFFFBC8B'/>
   </doorOrWindow>
   <pieceOfFurniture catalogId='eTeks#roundTable' name='Round table' creator='eTeks' model='com/eteks/sweethome3d/io/resources/roundTable.obj' icon='com/eteks/sweethome3d/io/resources/roundTable.png' x='98.95' y='345.55554' width='108.0' depth='114.0' height='74.0' color='FF1B0300' modelSize='8110'/>
-  <doorOrWindow catalogId='eTeks#frontDoor' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='443.00732' y='994.57776' angle='3.1415927' width='101.5' depth='20.445194' height='208.5' modelMirrored='true' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
+  <doorOrWindow catalogId='eTeks#frontDoor' movable='false' name='Front door' creator='eTeks' model='com/eteks/sweethome3d/io/resources/frontDoor.obj' icon='com/eteks/sweethome3d/io/resources/frontDoor.png' x='443.00732' y='994.57776' angle='3.1415927' width='101.5' depth='20.445194' height='208.5' modelMirrored='true' modelSize='23993' wallThickness='0.7826087' cutOutShape='M0,0 v1 h1 v-1 z' wallCutOutOnBothSides='true'>
     <sash xAxis='0.049261082' yAxis='0.7826087' width='0.9014778' startAngle='0.0' endAngle='-1.5707964'/>
     <material name='archwhite' color='FF264A58'/>
     <material name='white' color='FF9B7B5F'/>
@@ -379,7 +379,7 @@
   <wall id='wall8' wallAtStart='wall24' wallAtEnd='wall41' xStart='811.3889' yStart='441.29047' xEnd='811.4' yEnd='628.7' height='250.0' thickness='20.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFF6159'>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0'/>
   </wall>
-  <wall id='wall9' wallAtStart='wall36' wallAtEnd='wall5' xStart='915.89825' yStart='996.8' xEnd='535.49915' yEnd='996.8' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FF2B6676'>
+  <wall id='wall9' wallAtStart='wall35' wallAtEnd='wall5' xStart='915.89825' yStart='996.8' xEnd='535.49915' yEnd='996.8' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FF2B6676'>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0' color='FF90633B'/>
   </wall>
   <wall id='wall10' wallAtStart='wall6' wallAtEnd='wall33' xStart='0.0' yStart='996.8' xEnd='0.0' yEnd='739.87494' height='250.0' thickness='20.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FF2B6676'>
@@ -388,8 +388,7 @@
   <wall id='wall11' wallAtStart='wall41' wallAtEnd='wall0' xStart='915.89825' yStart='628.7' xEnd='1157.2413' yEnd='628.7' height='250.0' thickness='20.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFFBC8B'>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0' color='FF90633B'/>
   </wall>
-  <wall id='wall12' wallAtEnd='wall13' xStart='770.48755' yStart='342.02527' xEnd='770.48755' yEnd='449.6' height='250.0' thickness='7.5' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFF6159'/>
-  <wall id='wall13' wallAtStart='wall12' wallAtEnd='wall18' xStart='770.48755' yStart='449.6' xEnd='530.6' yEnd='449.6' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FFFF6159' rightSideColor='FFFF6159'/>
+  <wall id='wall12' xStart='770.48755' yStart='342.02527' xEnd='770.48755' yEnd='449.6' height='250.0' thickness='7.5' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFF6159'/>
   <wall id='wall14' wallAtStart='wall16' xStart='530.6498' yStart='705.80554' xEnd='530.6498' yEnd='995.80554' height='250.0' thickness='7.5' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FF2B6676' rightSideColor='FF2B6676'>
     <baseboard attribute='leftSideBaseboard' thickness='1.0' height='7.0' color='FF90633B'/>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0' color='FF2B6676'/>
@@ -405,7 +404,7 @@
   <wall id='wall17' wallAtStart='wall20' xStart='770.48755' yStart='342.02524' xEnd='810.0193' yEnd='342.02524' height='250.0' thickness='7.0' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FF6E9A7D'>
     <baseboard attribute='leftSideBaseboard' thickness='1.0' height='7.0' color='FF6E9A7D'/>
   </wall>
-  <wall id='wall18' wallAtStart='wall13' wallAtEnd='wall19' xStart='530.6' yStart='449.6' xEnd='770.48755' yEnd='449.6' height='250.0' thickness='7.5' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FFFF6159' rightSideColor='FFFF6159'/>
+  <wall id='wall18' wallAtEnd='wall19' xStart='530.6' yStart='449.6' xEnd='770.48755' yEnd='449.6' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FFFF6159' rightSideColor='FFFF6159'/>
   <wall id='wall19' wallAtStart='wall18' xStart='770.48755' yStart='449.6' xEnd='811.3889' yEnd='449.6' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFF6159'/>
   <wall id='wall20' wallAtStart='wall30' wallAtEnd='wall17' xStart='535.09906' yStart='342.02527' xEnd='770.48755' yEnd='342.02524' height='250.0' thickness='7.0' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FF6E9A7D' rightSideColor='FFFF6159'>
     <baseboard attribute='leftSideBaseboard' thickness='1.0' height='7.0' color='FF6E9A7D'/>
@@ -450,10 +449,9 @@
   <wall id='wall34' wallAtStart='wall39' wallAtEnd='wall43' xStart='0.0' yStart='485.61252' xEnd='0.0' yEnd='449.61252' height='250.0' thickness='20.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FF2B6676'>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0' color='FF2B6676'/>
   </wall>
-  <wall id='wall35' wallAtStart='wall0' wallAtEnd='wall36' xStart='1157.2413' yStart='996.8' xEnd='915.89825' yEnd='996.8' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFFBC8B'>
+  <wall id='wall35' wallAtStart='wall0' wallAtEnd='wall9' xStart='1157.2413' yStart='996.8' xEnd='915.89825' yEnd='996.8' height='250.0' thickness='16.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFFBC8B'>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0' color='FF90633B'/>
   </wall>
-  <wall id='wall36' wallAtStart='wall35' wallAtEnd='wall9' xStart='915.89825' yStart='996.8' xEnd='915.89825' yEnd='996.8' height='250.0' thickness='20.0' pattern='reversedHatchUp' topColor='FF20170F' rightSideColor='FFFFBC8B'/>
   <wall id='wall37' xStart='0.9437256' yStart='739.87494' xEnd='355.0749' yEnd='739.87494' height='250.0' thickness='7.5' pattern='reversedHatchUp' topColor='FF20170F' leftSideColor='FF2B6676' rightSideColor='FF2B6676'>
     <baseboard attribute='leftSideBaseboard' thickness='1.0' height='7.0' color='FF2B6676'/>
     <baseboard attribute='rightSideBaseboard' thickness='1.0' height='7.0' color='FF2B6676'/>

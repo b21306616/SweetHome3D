@@ -694,6 +694,8 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
       case PINHOLE:
       default:
         params.put("type", "perspective");
+        // Ignore the same near surfaces as the editor when the visitor is against a wall.
+        params.put("nearClip", Component3DManager.FRONT_CLIP_DISTANCE);
         params.put("focal", (float)(0.5 / Math.tan(camera.getFieldOfView() / 2.)));
         break;
     }
@@ -1699,7 +1701,8 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
     }
 
     public void setPixel(int x, int y, float r, float g, float b, float a, boolean hasAlpha) {
-      this.image.setRGB(x, y, new Color(Math.min(1, r), Math.min(1, g), Math.min(1, b), a).getRGB());
+      this.image.setRGB(x, y, new Color(Math.clamp(r, 0f, 1f), Math.clamp(g, 0f, 1f),
+          Math.clamp(b, 0f, 1f), Math.clamp(a, 0f, 1f)).getRGB());
     }
 
     public void flushArea(int x0, int y0, int x1, int y1) {

@@ -355,6 +355,15 @@ public class HomeController3D implements Controller {
     this.cameraState.modifyFieldOfView(delta);
   }
 
+  /** Picks an editable object for both mouse gestures and the 3D context menu. */
+  public Selectable getSelectableItemAt(int x, int y) {
+    if (this.planController == null || !(getView() instanceof View3D view)) {
+      return null;
+    }
+    Selectable item = view.getClosestSelectableItemAt(x, y);
+    return item != null && !this.planController.isItemLocked(item) ? item : null;
+  }
+
   /**
    * Processes a mouse button pressed event.
    * @since 7.2
@@ -572,7 +581,7 @@ public class HomeController3D implements Controller {
           && getView() instanceof View3D
           && !planController.isModificationState()) {
         if (clickCount == 1) {
-          Selectable closestItem = ((View3D)getView()).getClosestSelectableItemAt(Math.round(x), Math.round(y));
+          Selectable closestItem = getSelectableItemAt(Math.round(x), Math.round(y));
           List<Selectable> allSelectedItems = new ArrayList<Selectable>();
           List<Selectable> selectedItems = home.getSelectedItems();
           for (Selectable item : selectedItems) {
@@ -653,12 +662,7 @@ public class HomeController3D implements Controller {
         } else if (!planController.isModificationState()
                    && !this.mouseMoved
                    && !this.cameraMoved) {
-          Selectable item = ((View3D)getView()).getClosestSelectableItemAt(Math.round(x), Math.round(y));
-          if (item != null
-              && home.isBasePlanLocked()
-              && planController.isItemPartOfBasePlan(item)) {
-            item = null;
-          }
+          Selectable item = getSelectableItemAt(Math.round(x), Math.round(y));
           if (this.alignmentActivated) {
             // Shift pressed without move
             if (item != null) {
