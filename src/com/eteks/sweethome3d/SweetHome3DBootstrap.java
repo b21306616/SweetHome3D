@@ -97,6 +97,10 @@ public class SweetHome3DBootstrap {
       URL location = bootstrapClass.getProtectionDomain().getCodeSource().getLocation();
       File applicationJar = new File(location.toURI());
       if (applicationJar.isFile()) {
+        File cycles = new File(applicationJar.getParentFile(), "cycles/blender.exe");
+        if (cycles.isFile() && System.getProperty("arwana.cycles.executable") == null) {
+          System.setProperty("arwana.cycles.executable", cycles.getAbsolutePath());
+        }
         File nativeFolder = new File(cacheFolder, cachedFilesPrefix + "yafaray-64-"
             + applicationJar.length() + "-" + applicationJar.lastModified());
         File plugins = new File(nativeFolder, "yafaray-plugins");

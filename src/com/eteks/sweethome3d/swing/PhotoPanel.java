@@ -28,8 +28,6 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
@@ -87,7 +85,6 @@ import com.eteks.sweethome3d.model.AspectRatio;
 import com.eteks.sweethome3d.model.Camera;
 import com.eteks.sweethome3d.model.Camera.Lens;
 import com.eteks.sweethome3d.model.Home;
-import com.eteks.sweethome3d.model.HomeEnvironment;
 import com.eteks.sweethome3d.model.Selectable;
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.OperatingSystem;
@@ -145,7 +142,7 @@ public class PhotoPanel extends JPanel implements DialogView {
 
   // All document windows share preferences. A tutorial has its own independent render.
   private static final java.util.Map<UserPreferences, PhotoPanel> openPanels = new java.util.IdentityHashMap<>();
-  private volatile AbstractPhotoRenderer photoRenderer;
+  private volatile RenderJob photoRenderer;
 
   public PhotoPanel(Home home,
                     UserPreferences preferences,
@@ -283,13 +280,6 @@ public class PhotoPanel extends JPanel implements DialogView {
 
     // Create size and quality panel
     this.sizeAndQualityPanel = new PhotoSizeAndQualityPanel(home, preferences, controller);
-    controller.addPropertyChangeListener(AbstractPhotoController.Property.QUALITY,
-        new PropertyChangeListener() {
-          public void propertyChange(PropertyChangeEvent ev) {
-            updateAdvancedComponents();
-          }
-        });
-
     this.advancedComponentsSeparator = new JSeparator();
 
     // Create date and time labels and spinners bound to TIME controller property
@@ -457,24 +447,23 @@ public class PhotoPanel extends JPanel implements DialogView {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
                                                       boolean cellHasFocus) {
-          AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
-              (String)value, home, object3dFactory, AbstractPhotoRenderer.Quality.LOW);
-          try {
-            return super.getListCellRendererComponent(list, renderer.getName(), index, isSelected, cellHasFocus);
-          } finally {
-            renderer.dispose();
+          String name = AbstractPhotoRenderer.displayName((String)value);
+          if (!AbstractPhotoRenderer.getAvailableRenderers().contains(value)) {
+            name = preferences.getLocalizedString(RenderJob.class, "unavailable", name);
           }
+          return super.getListCellRendererComponent(list, name, index, isSelected, cellHasFocus);
         }
       });
-    this.rendererComboBox.setSelectedItem(controller.getRenderer());
+    selectEngine(controller.getRenderer());
     controller.addPropertyChangeListener(PhotoController.Property.RENDERER,
         new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent ev) {
-            rendererComboBox.setSelectedItem(controller.getRenderer());
+            selectEngine(controller.getRenderer());
           }
         });
     this.rendererComboBox.addItemListener(new ItemListener() {
         public void itemStateChanged(ItemEvent ev) {
+          if (ev.getStateChange() != ItemEvent.SELECTED) return;
           String renderer = (String)rendererComboBox.getSelectedItem();
           controller.setRenderer(renderer);
         }
@@ -638,37 +627,6 @@ public class PhotoPanel extends JPanel implements DialogView {
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, 0), 0, 0));
   }
 
-  private void updateAdvancedComponents() {
-    Component root = SwingUtilities.getRoot(this);
-    if (root != null) {
-      boolean highQuality = controller.getQuality() >= 2;
-      boolean advancedComponentsVisible = this.advancedComponentsSeparator.isVisible();
-      if (advancedComponentsVisible != highQuality) {
-        setAdvancedComponentsVisible(highQuality);
-        updateRatioComponents();
-        int componentsHeight = this.advancedComponentsSeparator.getPreferredSize().height + 6
-            + this.dateSpinner.getPreferredSize().height + 5
-            + this.lensComboBox.getPreferredSize().height;
-        root.setSize(root.getWidth(),
-            root.getHeight() + (advancedComponentsVisible ? -componentsHeight : componentsHeight));
-      }
-    }
-  }
-
-  private void setAdvancedComponentsVisible(boolean visible) {
-    this.advancedComponentsSeparator.setVisible(visible);
-    this.dateLabel.setVisible(visible);
-    this.dateSpinner.setVisible(visible);
-    this.timeLabel.setVisible(visible);
-    this.timeSpinner.setVisible(visible);
-    this.dayNightLabel.setVisible(visible);
-    this.lensLabel.setVisible(visible);
-    this.lensComboBox.setVisible(visible);
-    this.ceilingLightEnabledCheckBox.setVisible(visible);
-    this.rendererLabel.setVisible(visible);
-    this.rendererComboBox.setVisible(visible);
-  }
-
   /**
    * Updates photo height.
    */
@@ -678,6 +636,13 @@ public class PhotoPanel extends JPanel implements DialogView {
         && (lens == Camera.Lens.FISHEYE
             || lens == Camera.Lens.SPHERICAL);
     this.sizeAndQualityPanel.setProportionsChoiceEnabled(!fixedProportions);
+  }
+
+  private void selectEngine(String renderer) {
+    String name = AbstractPhotoRenderer.engine(renderer);
+    if (((javax.swing.DefaultComboBoxModel<String>)rendererComboBox.getModel()).getIndexOf(name) < 0)
+      rendererComboBox.addItem(name);
+    rendererComboBox.setSelectedItem(name);
   }
 
   /**
@@ -717,7 +682,6 @@ public class PhotoPanel extends JPanel implements DialogView {
           }
         });
 
-      updateAdvancedComponents();
       dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
       dialog.addComponentListener(new ComponentAdapter() {
           @Override
@@ -750,6 +714,11 @@ public class PhotoPanel extends JPanel implements DialogView {
    * Creates the photo image depending on the quality requested by the user.
    */
   private void startPhotoCreation() {
+    int width = controller.getWidth();
+    if (controller.getLens() == Camera.Lens.SPHERICAL && !RenderJob.panoramaWidth(this, preferences, width)) return;
+    int height = RenderJob.height(home.getCamera(), width, controller.getHeight());
+    if (!RenderJob.confirm(this, preferences, home, width, height, 1, false)) return;
+    String engine = (String)rendererComboBox.getSelectedItem();
     this.photoComponent.setImage(null);
     this.sizeAndQualityPanel.setEnabled(false);
     this.dateSpinner.setEnabled(false);
@@ -769,64 +738,31 @@ public class PhotoPanel extends JPanel implements DialogView {
     this.photoCreationStartTime = System.currentTimeMillis();
     this.photoCancelled = false;
     this.photoRunning = true;
-    Thread.ofPlatform().name("Render photo").start(() -> computePhoto(home));
+    this.photoRenderer = new RenderJob(this, preferences, home, object3dFactory);
+    Thread.ofPlatform().name("Render photo").start(() -> computePhoto(home, width, height, engine));
   }
 
-  private void computePhoto(Home home) {
+  private void computePhoto(Home home, int width, int height, String engine) {
     BufferedImage image = null;
-    int quality = this.controller.getQuality();
-    int imageWidth = this.controller.getWidth();
-    int imageHeight = this.controller.getHeight();
-    try {
+    try (RenderJob job = this.photoRenderer) {
       if (this.photoCancelled) return;
-      if (quality >= 2) {
-        AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
-            this.controller.getRenderer(), home, this.object3dFactory,
-            quality == 2
-                ? AbstractPhotoRenderer.Quality.LOW
-                : AbstractPhotoRenderer.Quality.HIGH);
-        this.photoRenderer = renderer;
-        try {
-          int bestImageHeight;
-          // Check correct ratio if lens is fisheye or spherical
-          Camera camera = home.getCamera();
-          if (camera.getLens() == Camera.Lens.FISHEYE) {
-            bestImageHeight = imageWidth;
-          } else if (camera.getLens() == Camera.Lens.SPHERICAL) {
-            bestImageHeight = imageWidth / 2;
-          } else {
-            bestImageHeight = imageHeight;
-          }
-          if (!this.photoCancelled) {
-            BufferedImage preview = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-            EventQueue.invokeLater(() -> {
-              if (!photoCancelled && isDisplayable()) {
-                photoComponent.setImage(preview);
-                photoCardLayout.show(photoPanel, PHOTO_CARD);
-              }
-            });
-            renderer.render(preview, camera, this.photoComponent);
-            // A partially rendered preview must never be offered for saving after an exception.
-            image = preview;
-          }
-        } finally {
-          this.photoRenderer = null;
-          renderer.dispose();
-        }
-      } else {
-        // Compute 3D view offscreen image
-        HomeComponent3D homeComponent3D = new HomeComponent3D(
-            home, this.preferences, this.object3dFactory,
-            quality == 1
-            && (!this.preferences.isDrawingModeEnabled()
-                || home.getEnvironment().getDrawingMode() != HomeEnvironment.DrawingMode.OUTLINE),
-            null);
-        image = homeComponent3D.getOffScreenImage(imageWidth, imageHeight);
+      BufferedImage frame = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+      while (!photoCancelled && !job.frame(engine, home.getCamera(), frame)) {
+        // The user chose a different renderer.
       }
+      if (!photoCancelled) image = frame;
+    } catch (java.io.InterruptedIOException ex) {
+      photoCancelled = true;
     } catch (OutOfMemoryError | RuntimeException | IOException ex) {
-      image = null;
-      if (!this.photoCancelled) ex.printStackTrace();
+      if (!this.photoCancelled) {
+        ex.printStackTrace();
+        EventQueue.invokeLater(() -> {
+          if (isShowing() && !photoCancelled)
+            JOptionPane.showMessageDialog(this, ex.toString(), dialogTitle, JOptionPane.ERROR_MESSAGE);
+        });
+      }
     } finally {
+      this.photoRenderer = null;
       final BufferedImage photoImage = image;
       EventQueue.invokeLater(new Runnable() {
           public void run() {
@@ -880,8 +816,7 @@ public class PhotoPanel extends JPanel implements DialogView {
                   JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION)) {
       if (this.photoRunning) { // Check a second time in case rendering stopped meanwhile
         this.photoCancelled = true;
-        // Let Java 3D finish an offscreen draw. Interrupting it can invalidate the shared context.
-        AbstractPhotoRenderer renderer = this.photoRenderer;
+        RenderJob renderer = this.photoRenderer;
         if (renderer != null) {
           renderer.stop();
         }

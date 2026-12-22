@@ -29,6 +29,7 @@ public class DesktopTest {
     try {
       BrandingTest.checkPackage();
       checkProperties();
+      checkRenderDefaults();
       com.eteks.sweethome3d.ActivationTest.check();
       checkNotifications();
       com.eteks.sweethome3d.swing.MediaOutputTest.check();
@@ -44,6 +45,43 @@ public class DesktopTest {
       ex.printStackTrace();
       System.exit(1);
     }
+  }
+
+  private static void checkRenderDefaults() throws Exception {
+    var folder = java.nio.file.Files.createTempDirectory("render-preferences").toFile();
+    var profile = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
+    var modes = com.eteks.sweethome3d.model.UserPreferences.DisplayQuality.values();
+    check(profile.getDisplayQuality() == modes[0], "Missing Adaptive HD default");
+    profile.setDisplayQuality(modes[4]);
+    profile.write();
+    var reopened = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
+    check(reopened.getDisplayQuality() == modes[4], "Lost Live priority");
+    var home = new Home();
+    var env = home.getEnvironment();
+    int before = env.getPhotoWidth(), videoWidth = env.getVideoWidth();
+    var prefs = new DefaultUserPreferences();
+    var photo = new PhotoController(home, prefs, null, null, null);
+    var video = new VideoController(home, prefs, null, null);
+    check(photo.getWidth() >= 1920 && video.getHeight() >= 720, "Low default export resolution");
+    check(env.getPhotoWidth() == before && env.getVideoWidth() == videoWidth, "Changed settings on open");
+    check(AbstractPhotoRenderer.engine(null).endsWith(".CyclesRenderer"), "Incorrect default engine");
+    check(photo.getRenderer() == null && home.getCamera().getRenderer() == null, "Opening changed the camera");
+    video.setWidth(320);
+    video.setAspectRatio(com.eteks.sweethome3d.model.AspectRatio.RATIO_4_3);
+    check(new VideoController(home, prefs, null, null).getWidth() == 320, "Lost manual video size");
+    var cam = home.getCamera().clone();
+    cam.setRenderer(YafarayRenderer.class.getName());
+    cam.setTime(cam.getTime() + 60000);
+    long time = home.getCamera().getTime();
+    env.setVideoCameraPath(java.util.List.of(cam));
+    var recorded = new VideoController(home, prefs, null, null);
+    check(recorded.getRenderer().equals(cam.getRenderer()) && home.getCamera().getTime() == time,
+        "Wrong recorded renderer or changed camera time");
+    try {
+      AbstractPhotoRenderer.createInstance("missing.engine", home, null, AbstractPhotoRenderer.Quality.HIGH);
+      throw new AssertionError("Silently substituted an unavailable renderer");
+    } catch (java.io.IOException expected) { }
+    System.out.println("Preview preferences, Auto, manual size and camera precedence passed.");
   }
 
   private static void checkProperties() {

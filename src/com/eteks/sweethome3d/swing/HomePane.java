@@ -1328,6 +1328,30 @@ public class HomePane extends JRootPane implements HomeView {
     addToggleActionToMenu(ActionType.DISPLAY_ALL_LEVELS, true, preview3DMenu);
     addToggleActionToMenu(ActionType.DISPLAY_SELECTED_LEVEL, true, preview3DMenu);
     addActionToMenu(ActionType.MODIFY_3D_ATTRIBUTES, preview3DMenu);
+    JMenu displayMenu = new JMenu(preferences.getLocalizedString(HomePane.class, "displayQuality"));
+    displayMenu.setName("displayQuality");
+    ButtonGroup qualityGroup = new ButtonGroup();
+    for (UserPreferences.DisplayQuality mode : UserPreferences.DisplayQuality.values()) {
+      if (mode == UserPreferences.DisplayQuality.REFINE) displayMenu.addSeparator();
+      JRadioButtonMenuItem item = new JRadioButtonMenuItem(
+          preferences.getLocalizedString(HomePane.class, "displayQuality." + mode.name()));
+      item.setName(mode.name());
+      qualityGroup.add(item);
+      item.setSelected(preferences.getDisplayQuality() == mode);
+      item.addActionListener(e -> preferences.setDisplayQuality(mode));
+      displayMenu.add(item);
+    }
+    displayMenu.addMenuListener(new MenuListener() {
+      public void menuSelected(MenuEvent event) {
+        for (var items = qualityGroup.getElements(); items.hasMoreElements();) {
+          var item = items.nextElement();
+          item.setSelected(preferences.getDisplayQuality().name().equals(item.getName()));
+        }
+      }
+      public void menuDeselected(MenuEvent event) { }
+      public void menuCanceled(MenuEvent event) { }
+    });
+    preview3DMenu.add(displayMenu);
     preview3DMenu.addSeparator();
     addActionToMenu(ActionType.CREATE_PHOTO, preview3DMenu);
     addActionToMenu(ActionType.CREATE_PHOTOS_AT_POINTS_OF_VIEW, preview3DMenu);

@@ -139,6 +139,7 @@ public class HomeEnvironment extends HomeObject implements Serializable, Cloneab
     this.ceilingLightColor = 0xD0D0D0;
     this.wallsAlpha = wallsAlpha;
     this.drawingMode = DrawingMode.FILL;
+    this.photoQuality = this.videoQuality = 3;
     this.photoWidth = 400;
     this.photoHeight = 300;
     this.photoAspectRatio = AspectRatio.VIEW_3D_RATIO;

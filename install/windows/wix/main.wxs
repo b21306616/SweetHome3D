@@ -30,7 +30,7 @@
 
 
 
-    <Media Id="1" Cabinet="Data.cab" EmbedCab="yes"/>
+    <MediaTemplate EmbedCab="yes" MaximumUncompressedMediaSize="200"/>
 
     <Upgrade Id="$(var.JpProductUpgradeCode)">
       <UpgradeVersion OnlyDetect="$(var.JpUpgradeVersionOnlyDetectUpgrade)" Property="JP_UPGRADABLE_FOUND" Maximum="$(var.JpAppVersion)" MigrateFeatures="yes" IncludeMaximum="$(var.JpUpgradeVersionOnlyDetectUpgrade)"/>

@@ -5,7 +5,7 @@
 -->
 <project basedir="." default="jarExecutable" name="Arwana 3D Home Design">
   <!-- Current version of Arwana 3D Home Design -->
-  <property name="version" value="7.6.4"/>
+  <property name="version" value="7.6.5"/>
 
   <target name="build" description="Builds the Java 25 desktop application classes and resources">
     <fail message="Build on Windows with JAVA_HOME set to an x64 JDK 25.">
@@ -182,6 +182,7 @@
         <include name="THIRDPARTY-LICENSE-VECTORGRAPHICS.TXT"/>
         <include name="THIRDPARTY-LICENSE-SUNFLOW.TXT"/>
         <include name="THIRDPARTY-LICENSE-YAFARAY.TXT"/>
+        <include name="THIRDPARTY-LICENSE-BLENDER.TXT"/>
         <include name="THIRDPARTY-LICENSE-JMF.HTML"/>
       </fileset>
     </jar>
@@ -191,13 +192,24 @@
     <echo message="install/Arwana3DHomeDesign-${version}.jar ready"/>
   </target>
 
+  <property name="cycles.home" location="C:/Program Files/Blender Foundation/Blender 5.3"/>
   <property name="windows.build" location="install/windows/build"/>
   <property name="windows.image" location="${windows.build}/Arwana 3D Home Design"/>
-  <target name="windowsLauncher" depends="jarExecutable"
-          description="Builds the self-contained Arwana 3D Home Design Windows x64 application image">
+  <target name="windowsLauncher" depends="jarExecutable,stageWindowsImage"
+          description="Builds the self-contained Arwana 3D Home Design Windows x64 application image"/>
+  <target name="stageWindowsImage">
+    <available file="${cycles.home}/blender.exe" property="cycles.launcher"/>
+    <fail unless="cycles.launcher" message="Missing Blender executable. Set -Dcycles.home."/>
+    <available file="${cycles.home}/5.3/scripts/addons_core/cycles/__init__.py" property="cycles.present"/>
+    <fail unless="cycles.present" message="Set -Dcycles.home to the Blender 5.3 x64 distribution"/>
     <delete dir="${windows.image}"/>
     <delete dir="${windows.build}/input"/>
     <copy file="install/Arwana3DHomeDesign-${version}.jar" todir="${windows.build}/input"/>
+    <copy todir="${windows.build}/input/cycles" includeemptydirs="false">
+      <fileset dir="${cycles.home}"
+          includes="blender.exe,*.dll,blender.crt/**,blender.shared/**,license/**,copyright.txt,5.3/datafiles/**,5.3/python/**,5.3/scripts/**"
+          excludes="**/__pycache__/**,**/*.pyc,**/test/**,**/tests/**,5.3/python/lib/site-packages/MaterialX/libraries/**,5.3/datafiles/assets/**,5.3/scripts/templates*/**"/>
+    </copy>
     <copy todir="${windows.build}/input/licenses">
       <fileset dir="." includes="LICENSE.TXT,COPYING.TXT,THIRDPARTY-LICENSE-*"/>
     </copy>
@@ -214,13 +226,14 @@
       <arg line="--java-options --enable-native-access=ALL-UNNAMED"/>
       <arg line="--java-options --add-opens=java.desktop/java.awt=ALL-UNNAMED"/>
       <arg line="--java-options --add-opens=java.desktop/sun.awt=ALL-UNNAMED"/>
-      <arg line="--add-modules java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.mscapi,jdk.localedata,jdk.charsets,jdk.zipfs,jdk.accessibility"/>
+      <arg line="--add-modules java.se,jdk.management,jdk.unsupported,jdk.crypto.ec,jdk.crypto.mscapi,jdk.localedata,jdk.charsets,jdk.zipfs,jdk.accessibility"/>
     </exec>
     <delete dir="${windows.build}/input"/>
   </target>
 
-  <target name="windowsInstaller" depends="windowsLauncher"
-          description="Builds the unsigned machine-wide Windows x64 installer with WiX">
+  <target name="windowsInstaller" depends="windowsLauncher,packageWindowsImage"
+          description="Builds the unsigned machine-wide Windows x64 installer with WiX"/>
+  <target name="packageWindowsImage" description="Packages a previously staged Windows launcher">
     <delete dir="${windows.build}/package"/>
     <delete dir="${windows.build}/temp"/>
     <exec executable="${java.home}/bin/jpackage.exe" failonerror="true">

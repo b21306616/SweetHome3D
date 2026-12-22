@@ -37,7 +37,6 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JProgressBar;
-import javax.swing.JSlider;
 import javax.swing.JSpinner;
 
 import junit.extensions.abbot.ComponentTestFixture;
@@ -49,7 +48,6 @@ import abbot.finder.MultipleComponentsFoundException;
 import abbot.finder.matchers.ClassMatcher;
 import abbot.tester.JComponentTester;
 import abbot.tester.JFileChooserTester;
-import abbot.tester.JSliderTester;
 
 import com.eteks.sweethome3d.io.DefaultUserPreferences;
 import com.eteks.sweethome3d.io.HomeFileRecorder;
@@ -113,6 +111,10 @@ public class PhotoCreationTest extends ComponentTestFixture {
     
     List<Home> homes = application.getHomes();
     assertEquals("Application doesn't contain one home", 1, homes.size());
+    var start = homes.get(0).getCamera().clone();
+    var end = start.clone();
+    end.setX(end.getX() + 1);
+    homes.get(0).getEnvironment().setVideoCameraPath(java.util.List.of(start, end));
     assertEquals("Test home wasn't opened", testFile, homes.get(0).getName());
     ContentManager contentManager = new FileContentManager(preferences) {
         @Override
@@ -195,7 +197,9 @@ public class PhotoCreationTest extends ComponentTestFixture {
     final JSpinner widthSpinner = (JSpinner)TestUtilities.getField(sizePanel, "widthSpinner");
     JSpinner heightSpinner = (JSpinner)TestUtilities.getField(sizePanel, "heightSpinner");
     final JComboBox aspectRatioComboBox = (JComboBox)TestUtilities.getField(sizePanel, "aspectRatioComboBox");
-    JSlider qualitySlider = (JSlider)TestUtilities.getField(sizePanel, "qualitySlider");
+    JButton automatic = (JButton)TestUtilities.getField(sizePanel, "autoSize");
+    assertTrue(automatic.isEnabled());
+    JComboBox<?> engines = (JComboBox<?>)TestUtilities.getField(panel, "rendererComboBox");
     
     tester.invokeAndWait(new Runnable() {
         public void run() {
@@ -204,7 +208,6 @@ public class PhotoCreationTest extends ComponentTestFixture {
         }
       });
     assertEquals("Height spinner has wrong value", 200, ((Number)heightSpinner.getValue()).intValue());
-    JSliderTester sliderTester = new JSliderTester();
     // Stop immediately, then verify a fresh render can start on the same panel.
     tester.invokeAndWait(() -> {
       createButton.doClick(0);
@@ -218,9 +221,9 @@ public class PhotoCreationTest extends ComponentTestFixture {
           assertFalse("Rendering didn't start", saveButton.isEnabled());
         }
       });
-    for (int i = qualitySlider.getMinimum(); i <= qualitySlider.getMaximum(); i++) {
-      sliderTester.actionSlide(qualitySlider, i);
-      // Test image creation at each quality 
+    for (int i = 0; i < engines.getItemCount(); i++) {
+      final int index = i;
+      tester.invokeAndWait(() -> engines.setSelectedIndex(index));
       tester.actionClick(createButton);
       // Wait image is generated
       for (int j = 0; j < 1000 && !saveButton.isEnabled(); j++) {
@@ -251,11 +254,12 @@ public class PhotoCreationTest extends ComponentTestFixture {
     // Retrieve VideoPanel components
     VideoPanel panel = (VideoPanel)TestUtilities.findComponent(videoCreationDialog, VideoPanel.class);
     JProgressBar progressBar = (JProgressBar)TestUtilities.getField(panel, "progressBar");
-    JSlider qualitySlider = (JSlider)TestUtilities.getField(panel, "qualitySlider");
+    JComboBox<?> formats = (JComboBox<?>)TestUtilities.getField(panel, "videoFormatComboBox");
+    JComboBox<?> engines = (JComboBox<?>)TestUtilities.getField(panel, "rendererComboBox");
+    tester.invokeAndWait(() -> formats.setSelectedIndex(0));
     JButton createButton = (JButton)TestUtilities.getField(panel, "createButton");
     JButton saveButton = (JButton)TestUtilities.getField(panel, "saveButton");
     JButton closeButton = (JButton)TestUtilities.getField(panel, "closeButton");
-    JSliderTester sliderTester = new JSliderTester();
     // Stop immediately and wait for disposal before attempting another render.
     tester.invokeAndWait(() -> {
       createButton.doClick(0);
@@ -265,9 +269,9 @@ public class PhotoCreationTest extends ComponentTestFixture {
     assertFalse("Cancellation left the encoder running", progressBar.isShowing());
     assertFalse("Cancelled video can be saved", saveButton.isEnabled());
     assertTrue("Cannot restart after cancelling video", createButton.isEnabled());
-    for (int i = qualitySlider.getMinimum(); i < qualitySlider.getMaximum(); i += 2) {
-      sliderTester.actionSlide(qualitySlider, i);
-      // Test image creation at quality 1 and 3 
+    for (int i = 0; i < engines.getItemCount(); i++) {
+      final int index = i;
+      tester.invokeAndWait(() -> engines.setSelectedIndex(index));
       assertFalse("Progress bar is showing", progressBar.isShowing());
       assertTrue("Video path is not playable", createButton.isEnabled());
       tester.invokeAndWait(() -> {

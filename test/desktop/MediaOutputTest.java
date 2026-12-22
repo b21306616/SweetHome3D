@@ -11,6 +11,8 @@ public final class MediaOutputTest {
     var png = Files.writeString(dir.resolve("photo.png"), "keep");
     var jpeg = dir.resolve("photo.jpg");
     try {
+      MovieWriterTest.verify(source.toFile());
+      Files.write(source, new byte[0]);
       var first = MediaOutput.photoFile(dir.toString(), "Room A/B", ".png", java.util.List.of());
       var second = MediaOutput.photoFile(dir.toString(), "room a?b", ".png", java.util.List.of(first));
       if (!first.getName().equals("Room A-B.png") || !second.getName().equals("room a-b (2).png")

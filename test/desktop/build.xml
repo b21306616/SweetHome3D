@@ -1,6 +1,8 @@
 <project name="DesktopChecks" basedir="../.." default="test">
-  <property name="jar" location="install/Arwana3DHomeDesign-7.6.4.jar"/>
+  <property name="jar" location="install/Arwana3DHomeDesign-7.6.5.jar"/>
   <property name="dest" location="${basedir}/out/desktop"/>
+  <!-- Both legacy engines path trace a furnished room at final quality. -->
+  <property name="desktop.timeout" value="1200000"/>
   <target name="test">
     <fail message="Run ant jarExecutable first."><condition><not><available file="${jar}"/></not></condition></fail>
     <delete dir="${dest}"/>
@@ -18,7 +20,7 @@
       <compilerarg value="-Xlint:deprecation,unchecked,removal,dep-ann"/>
       <compilerarg value="-Werror"/>
     </javac>
-    <java classname="DesktopTest" fork="true" failonerror="true" timeout="180000" classpathref="desktop.path">
+    <java classname="DesktopTest" fork="true" failonerror="true" timeout="${desktop.timeout}" classpathref="desktop.path">
       <jvmarg value="--enable-native-access=ALL-UNNAMED"/>
       <jvmarg value="--add-opens=java.desktop/java.awt=ALL-UNNAMED"/>
       <jvmarg value="--add-opens=java.desktop/sun.awt=ALL-UNNAMED"/>

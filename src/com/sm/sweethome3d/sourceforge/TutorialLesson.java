@@ -129,8 +129,8 @@ enum TutorialLesson {
       visitor.setPitch(.47f);
       visitor.setFieldOfView(1.55f);
       if (this == PHOTO || this == VIDEO) home.setCamera(visitor);
-      home.getEnvironment().setPhotoQuality(0);
-      home.getEnvironment().setVideoQuality(0);
+      home.getEnvironment().setPhotoQuality(3);
+      home.getEnvironment().setVideoQuality(3);
       home.getEnvironment().setVideoWidth(320);
     }
     return home;

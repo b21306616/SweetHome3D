@@ -591,7 +591,8 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
 
     if ("path".equals(globalIllumination)) {
       this.sunflow.parameter("gi.engine", "path");
-      this.sunflow.parameter("gi.path.samples", 64);
+      // At least four camera samples per pixel at the high preset, each with indirect paths.
+      this.sunflow.parameter("gi.path.samples", 16);
       this.sunflow.options(SunflowAPI.DEFAULT_OPTIONS);
     }
 

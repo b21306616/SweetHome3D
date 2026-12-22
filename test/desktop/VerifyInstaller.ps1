@@ -1,6 +1,6 @@
 # Read-only inspection of the actual MSI generated for the Windows installer.
 [CmdletBinding()]
-param([string]$Version = '7.6.4')
+param([string]$Version = '7.6.5')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $image = Join-Path $root "install\windows\build\Arwana 3D Home Design"
@@ -20,6 +20,12 @@ function Assert-X64Image([string]$File) {
     } finally { $stream.Dispose() }
 }
 Assert-X64Image (Join-Path $image 'runtime\bin\server\jvm.dll')
+$cycles = Join-Path $image 'app\cycles'
+Assert-X64Image (Join-Path $cycles 'blender.exe')
+foreach ($asset in 'copyright.txt','license','5.3\scripts\addons_core\cycles\__init__.py',
+         '5.3\scripts\addons_core\cycles\lib','5.3\datafiles\colormanagement\config.ocio','5.3\python') {
+    if (!(Test-Path -LiteralPath (Join-Path $cycles $asset))) { throw "Missing Cycles asset $asset" }
+}
 Assert-X64Image (Join-Path $image 'Arwana 3D Home Design.exe')
 Get-ChildItem -LiteralPath (Join-Path $image 'runtime') -File -Recurse |
     Where-Object { $_.Extension -in '.dll','.exe' } |
@@ -45,6 +51,9 @@ function Read-InstallerRows([string]$Table, [string[]]$Columns) {
     } finally {
         [void]$query.Close()
     }
+}
+if (!(Read-InstallerRows File @('FileName') | Where-Object { $_.FileName -match '(^|\|)blender\.exe$' })) {
+    throw 'Private rendering runtime missing from MSI'
 }
 $properties = @{}
 Read-InstallerRows Property @('Property','Value') | ForEach-Object { $properties[$_.Property] = $_.Value }

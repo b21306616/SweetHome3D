@@ -1,0 +1,22 @@
+Blender and Cycles
+
+Arwana for Windows includes a private background runtime from Blender 5.3
+for Windows x64. Blender is copyright Blender Foundation and its contributors.
+The Arwana Windows distribution retains the upstream copyright notice,
+license texts and third-party notices under app/cycles/copyright.txt and
+app/cycles/license. Cycles is used through Blender. Arwana's worker script
+is distributed under GPL-3.0-or-later and is included in source form.
+
+The development build used Blender 5.3.0, revision 02f0899d78e3. The runtime
+executable and libraries are unmodified. Development tools, sample assets,
+Python tests, templates and optional data files are omitted.
+
+Upstream project and source
+https://www.blender.org/
+https://projects.blender.org/blender/blender
+https://download.blender.org/source/
+
+When redistributing a build, provide the complete corresponding source and
+build materials for the exact binaries distributed, including dependencies,
+under their respective licenses. The Arwana source archive alone does not
+contain Blender's source code.

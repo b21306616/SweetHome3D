@@ -22,7 +22,6 @@ package com.eteks.sweethome3d.j3d;
 import java.awt.image.BufferedImage;
 import java.awt.image.ImageObserver;
 import java.io.IOException;
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
@@ -72,54 +71,44 @@ public abstract class AbstractPhotoRenderer {
     this.quality = quality;
   }
 
-  /**
-   * Returns an instance of the rendering engine of class <code>renderingEngineClass</code> if available
-   * or a default instance of {@link PhotoRenderer} class.
-   * @param rendererClassName the name of a renderer class with a constructor taking in parameters
-   *            <code>home</code>, <code>object3dFactory</code> and <code>quality</code>.
-   */
-  public static AbstractPhotoRenderer createInstance(String rendererClassName,
-                                                     Home home, Object3DFactory object3dFactory, AbstractPhotoRenderer.Quality quality) {
-    if (rendererClassName != null) {
-      try {
-        Constructor<?> rendererConstructor = Class.forName(rendererClassName).getConstructor(
-            Home.class, Object3DFactory.class, AbstractPhotoRenderer.Quality.class);
-        AbstractPhotoRenderer renderer = (AbstractPhotoRenderer)rendererConstructor.newInstance(home, object3dFactory, quality);
-        if (renderer.isAvailable()) {
-          return renderer;
-        }
-        renderer.dispose();
-      } catch (Exception ex) {
-        // Don't use the required renderer
-      }
-    }
+  public static String engine(String name) {
+    return name == null || name.isBlank() ? CyclesRenderer.class.getName() : name;
+  }
 
+  public static String displayName(String name) {
+    if (engine(name).equals(CyclesRenderer.class.getName())) return "Cycles";
+    if (PhotoRenderer.class.getName().equals(name)) return "Sunflow";
+    if (YafarayRenderer.class.getName().equals(name)) return "YafaRay";
+    return name.substring(name.lastIndexOf('.') + 1);
+  }
+
+  /** A camera may name an engine, but cannot load an arbitrary class from a project file. */
+  public static AbstractPhotoRenderer createInstance(String name, Home home,
+      Object3DFactory factory, Quality quality) throws IOException {
+    name = engine(name);
+    if (!getAvailableRenderers().contains(name)) throw new IOException("Unavailable renderer: " + name);
     try {
-      return new PhotoRenderer(home, object3dFactory, quality);
-    } catch (IOException ex) {
-      throw new RuntimeException(ex); // Shouldn't happen
+      var constructor = Class.forName(name).asSubclass(AbstractPhotoRenderer.class)
+          .getConstructor(Home.class, Object3DFactory.class, Quality.class);
+      AbstractPhotoRenderer renderer = constructor.newInstance(home, factory, quality);
+      if (renderer.isAvailable()) return renderer;
+      renderer.dispose();
+      throw new IOException(displayName(name) + " is unavailable. Check the Arwana installation.");
+    } catch (ReflectiveOperationException | LinkageError | ClassCastException ex) {
+      throw new IOException("Cannot start " + displayName(name), ex);
     }
   }
 
   public static List<String> getAvailableRenderers() {
-    String rendererClassNames = System.getProperty("com.eteks.sweethome3d.j3d.rendererClassNames", PhotoRenderer.class.getName() + "," + YafarayRenderer.class.getName());
-    List<String> renderers = new ArrayList<String>();
-    for (String rendererClassName : rendererClassNames.split(",")) {
-      rendererClassName = rendererClassName.trim();
-      if (PhotoRenderer.class.getName().equals(rendererClassName)) {
-        renderers.add(rendererClassName);
-      } else {
-        AbstractPhotoRenderer probe = createInstance(rendererClassName, new Home(), null, Quality.LOW);
-        try {
-          if (probe.getClass() != PhotoRenderer.class) {
-            renderers.add(rendererClassName);
-          }
-        } finally {
-          probe.dispose();
-        }
-      }
+    List<String> names = new ArrayList<>();
+    names.add(CyclesRenderer.class.getName());
+    String configured = System.getProperty("com.eteks.sweethome3d.j3d.rendererClassNames",
+        YafarayRenderer.class.getName() + "," + PhotoRenderer.class.getName());
+    for (String name : configured.split(",")) {
+      name = name.trim();
+      if (!name.isEmpty() && !names.contains(name)) names.add(name);
     }
-    return renderers;
+    return names;
   }
 
   /**

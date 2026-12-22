@@ -1,18 +1,20 @@
 # Interactive Windows session. Run the desktop Ant checks first to extract the runtime and compile tests.
 [CmdletBinding()]
 param(
-    [string]$Jar = "install/Arwana3DHomeDesign-7.6.4.jar",
-    [ValidateSet('layouts','wizards','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','exampleLock','recent','direct','recovery','broken')]
+    [string]$Jar = "install/Arwana3DHomeDesign-7.6.5.jar",
+    [ValidateSet('layouts','wizards','rendererRecovery','rendering','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','exampleLock','recent','direct','recovery','broken')]
     [string[]]$Scenarios = @('tour','example','exampleLock','direct','recent','broken','recovery','capture','toolbar','session','batch','video','details','files','after'),
     [ValidateSet('1','1.25','1.5','1.75','2','2.5','3')]
     [string[]]$Scales = @('1'),
     [switch]$ObserveBounds,
+    [string]$Classes,
     [string]$Output = 'out/ui'
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Resolve-Path (Join-Path $PSScriptRoot '../..'))
 try {
     $classpath = "$Jar;out/desktop;out/desktop/*;out/desktop/java3d-1.6/*"
+    if ($Classes) { $classpath = "$Classes;$classpath" }
     if (!(Test-Path -LiteralPath 'out/desktop/ScreenReview.class')) {
         throw 'Run ant -f test/desktop/build.xml before reviewing the UI'
     }

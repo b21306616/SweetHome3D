@@ -211,6 +211,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   private Light []                                 sceneLights;
   private Collection<Selectable>                   homeObjectsToUpdate;
   private Collection<Selectable>                   lightScopeObjectsToUpdate;
+  private volatile RenderPreview                   preview;
   private Component                                component3D;
   private SimpleUniverse                           onscreenUniverse;
   private Camera                                   camera;
@@ -399,6 +400,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
               onscreenUniverse = createUniverse(displayShadowOnFloor, true, false);
               // Bind universe to canvas3D
               onscreenUniverse.getViewer().getView().addCanvas3D(getCanvas3D());
+              if (controller != null && preferences != null && projection == Projection.PERSPECTIVE) {
+                preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView());
+              }
               component3D.setFocusable(false);
               updateNavigationPanelImage();
             }
@@ -407,6 +411,10 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
         public void ancestorRemoved(AncestorEvent ev) {
           if (onscreenUniverse != null) {
+            if (preview != null) {
+              preview.close();
+              preview = null;
+            }
             onscreenUniverse.cleanup();
             removeHomeListeners();
             onscreenUniverse = null;
@@ -496,8 +504,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                 // Copy reference to navigation panel image to avoid concurrency problems
                 // if it's modified in the EDT while this method draws it
                 BufferedImage navigationPanelImage = HomeComponent3D.this.navigationPanelImage;
-                // Render navigation panel upon canvas 3D if it exists
-                if (navigationPanelImage != null) {
+                RenderPreview active = preview;
+                BufferedImage rendered = active != null ? active.image() : null;
+                if (navigationPanelImage != null || rendered != null) {
                   if (JAVA3D_1_5) {
                     // Render trivial transparent shape to reset the possible transformation set on the last rendered texture
                     // See https://jogamp.org/bugzilla/show_bug.cgi?id=1006#c1
@@ -511,7 +520,10 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                     canvas3D.getGraphicsContext3D().draw(this.dummyShape);
                   }
                   J3DGraphics2D g2D = canvas3D.getGraphics2D();
-                  g2D.drawImage(navigationPanelImage, null, 0, 0);
+                  if (rendered != null) {
+                    g2D.drawImage(rendered, 0, 0, canvas3D.getWidth(), canvas3D.getHeight(), null);
+                  }
+                  if (navigationPanelImage != null) g2D.drawImage(navigationPanelImage, null, 0, 0);
                   g2D.flush(true);
                 }
               }
@@ -605,6 +617,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
     public void paintComponent(Graphics g) {
       super.paintComponent(g);
+      RenderPreview active = this.homeComponent3D.preview;
+      if (active != null) g.drawImage(active.image(), 0, 0, getWidth(), getHeight(), this);
       g.drawImage(this.homeComponent3D.navigationPanelImage, 0, 0, this);
     }
   }
@@ -1138,6 +1152,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     this.cameraChangeListener = new PropertyChangeListener() {
         private Runnable updater;
         public void propertyChange(PropertyChangeEvent ev) {
+          if (preview != null) preview.cameraChanged();
           if (this.updater == null) {
             // Update view transform later to avoid flickering in case of multiple camera changes
             EventQueue.invokeLater(this.updater = new Runnable () {
@@ -1153,6 +1168,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     this.home.getCamera().addPropertyChangeListener(this.cameraChangeListener);
     this.homeCameraListener = new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {
+          if (preview != null) preview.sceneChanged();
           updateView(view, home.getCamera());
           updateViewPlatformTransform(viewPlatformTransform, home.getCamera(), false);
           // Add camera change listener to new active camera
@@ -1221,7 +1237,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       view.setFrontClipDistance(frontClipDistance);
       view.setBackClipDistance(frontClipDistance * frontBackDistanceRatio);
     }
-    clearPrintedImageCache();
+    this.printedImageCache = null;
   }
 
   /**
@@ -1541,6 +1557,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
    */
   private void clearPrintedImageCache() {
     this.printedImageCache = null;
+    if (this.preview != null) this.preview.sceneChanged();
   }
 
   /**
@@ -1560,7 +1577,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
           camera.getZ(), camera.getYaw(), camera.getPitch());
       viewPlatformTransform.setTransform(transform);
     }
-    clearPrintedImageCache();
+    this.printedImageCache = null;
   }
 
   /**

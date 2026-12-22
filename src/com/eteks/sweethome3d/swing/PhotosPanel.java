@@ -28,8 +28,6 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
@@ -76,7 +74,6 @@ import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-import com.eteks.sweethome3d.j3d.AbstractPhotoRenderer;
 import com.eteks.sweethome3d.model.Camera;
 import com.eteks.sweethome3d.model.Home;
 import com.eteks.sweethome3d.model.Selectable;
@@ -118,10 +115,12 @@ public class PhotosPanel extends JPanel implements DialogView {
   private PhotoSizeAndQualityPanel sizeAndQualityPanel;
   private JLabel                   fileFormatLabel;
   private JComboBox<String> fileFormatComboBox;
+  private JComboBox<String> rendererComboBox;
+  private java.util.List<String> engines;
   private String                   dialogTitle;
   private boolean                  photosRunning;
   private volatile boolean         photosCancelled;
-  private volatile AbstractPhotoRenderer activeRenderer;
+  private volatile RenderJob activeRenderer;
   private JButton                  startStopButton;
   private JButton                  closeButton;
 
@@ -277,9 +276,15 @@ public class PhotosPanel extends JPanel implements DialogView {
     // Create size and quality panel
     this.sizeAndQualityPanel = new PhotoSizeAndQualityPanel(home, preferences, controller);
 
+    this.engines = com.eteks.sweethome3d.j3d.AbstractPhotoRenderer.getAvailableRenderers();
+    this.rendererComboBox = new JComboBox<>();
+    this.rendererComboBox.addItem(preferences.getLocalizedString(RenderJob.class, "perCamera"));
+    for (String name : engines) {
+      this.rendererComboBox.addItem(com.eteks.sweethome3d.j3d.AbstractPhotoRenderer.displayName(name));
+    }
     // Create file format label and combo box bound to FILE_FORMAT / FILE_COMPRESSION_QUALITY controller properties
     this.fileFormatLabel = new JLabel();
-    this.fileFormatComboBox = new JComboBox<>(new String [] {"PNG", "JPEG 0.3", "JPEG 0.5", "JPEG 0.7", "JPEG 0.9"});
+    this.fileFormatComboBox = new JComboBox<>(new String [] {"PNG", "JPEG 0.95"});
     this.fileFormatComboBox.setRenderer(new DefaultListCellRenderer() {
         @Override
         public Component getListCellRendererComponent(JList list, Object value,
@@ -448,6 +453,13 @@ public class PhotosPanel extends JPanel implements DialogView {
     add(this.sizeAndQualityPanel, new GridBagConstraints(
         0, 3, 1, 1, 0, 0, GridBagConstraints.CENTER,
         GridBagConstraints.NONE, new Insets(0, 0, 0, 0), 0, 0));
+    JPanel enginePanel = new JPanel();
+    var engineLabel = new JLabel(preferences.getLocalizedString(PhotoPanel.class, "rendererLabel.text"));
+    engineLabel.setLabelFor(rendererComboBox);
+    enginePanel.add(engineLabel);
+    enginePanel.add(rendererComboBox);
+    add(enginePanel, new GridBagConstraints(0, 6, 1, 1, 0, 0, GridBagConstraints.CENTER,
+        GridBagConstraints.NONE, new Insets(standardGap, 0, 0, 0), 0, 0));
     // Last row
     JPanel fileFormatPanel = new JPanel();
     fileFormatPanel.add(this.fileFormatLabel);
@@ -516,6 +528,17 @@ public class PhotosPanel extends JPanel implements DialogView {
    * Creates the photo images in a folder depending on the quality requested by the user.
    */
   private void startPhotosCreation() {
+    int width = controller.getWidth(), height = controller.getHeight();
+    if (controller.getSelectedCameras().stream().anyMatch(c -> c.getLens() == Camera.Lens.SPHERICAL)
+        && !RenderJob.panoramaWidth(this, preferences, width)) return;
+    int tallest = controller.getSelectedCameras().stream()
+        .mapToInt(c -> RenderJob.height(c, width, height)).max().orElse(height);
+    if (!RenderJob.confirm(this, preferences, home, width, tallest,
+        controller.getSelectedCameras().size(), false)) return;
+    String format = controller.getFileFormat();
+    int choice = rendererComboBox.getSelectedIndex();
+    String override = choice > 0 ? engines.get(choice - 1) : null;
+    String preferred = preferences.getPhotoRenderer();
     final String directory = this.controller.getContentManager().showSaveDialog(this,
         this.preferences.getLocalizedString(PhotosPanel.class, "selectPhotosFolderDialog.title"),
         ContentManager.ContentType.PHOTOS_DIRECTORY, this.home.getName());
@@ -550,7 +573,9 @@ public class PhotosPanel extends JPanel implements DialogView {
               overwriteConfirmed = true;
             }
           }
-          cameraFiles.put(camera, cameraFile);
+          Camera captured = camera.clone();
+          if (override != null) captured.setRenderer(override);
+          cameraFiles.put(captured, cameraFile);
         }
       }
 
@@ -558,6 +583,7 @@ public class PhotosPanel extends JPanel implements DialogView {
       this.selectedCamerasList.setEnabled(false);
       this.sizeAndQualityPanel.setEnabled(false);
       this.fileFormatComboBox.setEnabled(false);
+      this.rendererComboBox.setEnabled(false);
       getRootPane().setDefaultButton(this.startStopButton);
       this.startStopButton.setAction(getActionMap().get(ActionType.STOP_PHOTOS_CREATION));
       this.statusLayout.show(this.statusPanel, PROGRESS_CARD);
@@ -572,72 +598,43 @@ public class PhotosPanel extends JPanel implements DialogView {
       home.setSelectedItems(emptySelection);
       this.photosCancelled = false;
       this.photosRunning = true;
-      Thread.ofPlatform().name("Render photos").start(() -> computePhotos(home, cameraFiles));
+      this.activeRenderer = new RenderJob(this, preferences, home, object3dFactory);
+      Thread.ofPlatform().name("Render photos").start(() ->
+          computePhotos(home, cameraFiles, width, height, format, preferred));
     }
   }
 
-  private void computePhotos(Home home, final Map<Camera, File> cameraFiles) {
-    BufferedImage image = null;
+  private void computePhotos(Home home, Map<Camera, File> cameraFiles, int width, int height,
+                             String format, String preferred) {
     boolean success = false;
-    try {
+    try (RenderJob job = this.activeRenderer) {
       int photoIndex = 0;
-      for (Map.Entry<Camera, File> cameraEntry : cameraFiles.entrySet()) {
+      for (Map.Entry<Camera, File> entry : cameraFiles.entrySet()) {
         if (this.photosCancelled) return;
-        int quality = this.controller.getQuality();
-        int imageWidth = this.controller.getWidth();
-        int imageHeight = this.controller.getHeight();
-        Camera camera = cameraEntry.getKey();
+        Camera camera = entry.getKey();
+        String engine = camera.getRenderer() == null ? preferred : camera.getRenderer();
         home.setCamera(camera);
-        if (quality >= 2) {
-          // Use photo renderer
-          AbstractPhotoRenderer photoRenderer = AbstractPhotoRenderer.createInstance(
-              camera.getRenderer(), home, this.object3dFactory,
-              quality == 2
-                  ? AbstractPhotoRenderer.Quality.LOW
-                  : AbstractPhotoRenderer.Quality.HIGH);
-          this.activeRenderer = photoRenderer;
-          try {
-            int bestImageHeight;
-            // Update ratio if lens is fisheye or spherical
-            if (camera.getLens() == Camera.Lens.FISHEYE) {
-              bestImageHeight = imageWidth;
-            } else if (camera.getLens() == Camera.Lens.SPHERICAL) {
-              bestImageHeight = imageWidth / 2;
-            } else {
-              bestImageHeight = imageHeight;
-            }
-            if (!this.photosCancelled) {
-              image = new BufferedImage(imageWidth, bestImageHeight, BufferedImage.TYPE_INT_RGB);
-              showPreview(image);
-              updateProgressBar(photoIndex++, cameraFiles.size());
-              photoRenderer.render(image, camera, this.photoComponent);
-            }
-          } finally {
-            this.activeRenderer = null;
-            photoRenderer.dispose();
-          }
-        } else {
-          // Compute 3D view offscreen image
-          HomeComponent3D homeComponent3D = new HomeComponent3D(
-              home, this.preferences, this.object3dFactory, quality == 1, null);
-          updateProgressBar(photoIndex++, cameraFiles.size());
-          image = homeComponent3D.getOffScreenImage(imageWidth, imageHeight);
-          showPreview(image);
+        updateProgressBar(photoIndex++, cameraFiles.size());
+        BufferedImage image = new BufferedImage(width, RenderJob.height(camera, width, height), BufferedImage.TYPE_INT_RGB);
+        while (!photosCancelled && !job.frame(engine, camera, image)) {
+          // Retry only this photo with the user's replacement.
         }
-
         if (this.photosCancelled) return;
+        showPreview(image);
         try {
-          MediaOutput.savePhoto(image, cameraEntry.getValue().toPath(),
-              this.controller.getFileFormat(), this.controller.getFileCompressionQuality(), () -> this.photosCancelled);
+          MediaOutput.savePhoto(image, entry.getValue().toPath(), format, .95f, () -> this.photosCancelled);
         } catch (IOException ex) {
           if (!this.photosCancelled) showPhotoSaveError(ex);
           return;
         }
       }
       success = true;
-    } catch (OutOfMemoryError | IllegalStateException | IOException ex) {
+    } catch (java.io.InterruptedIOException ex) {
+      photosCancelled = true;
+    } catch (OutOfMemoryError | RuntimeException | IOException ex) {
       if (!this.photosCancelled) showPhotosComputingError(ex);
     } finally {
+      this.activeRenderer = null;
       final boolean succeeded = success;
       EventQueue.invokeLater(new Runnable() {
           public void run() {
@@ -646,6 +643,7 @@ public class PhotosPanel extends JPanel implements DialogView {
             sizeAndQualityPanel.setEnabled(true);
             sizeAndQualityPanel.setProportionsChoiceEnabled(true);
             fileFormatComboBox.setEnabled(true);
+            rendererComboBox.setEnabled(true);
             if (succeeded && !photosCancelled) {
               statusLayout.show(statusPanel, END_CARD);
             } else {
@@ -707,8 +705,7 @@ public class PhotosPanel extends JPanel implements DialogView {
     if (this.photosRunning) {
       this.photosCancelled = true;
       this.startStopButton.setEnabled(false);
-      // Let Java 3D finish an offscreen draw. Interrupting it can invalidate the shared context.
-      AbstractPhotoRenderer renderer = this.activeRenderer;
+      RenderJob renderer = this.activeRenderer;
       if (renderer != null) renderer.stop();
     }
   }

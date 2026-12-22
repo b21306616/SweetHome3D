@@ -91,7 +91,7 @@ public class VideoController implements Controller {
       if (controller == null) {
         ((HomeEnvironment)ev.getSource()).removePropertyChangeListener(HomeEnvironment.Property.CEILING_LIGHT_COLOR, this);
       } else {
-        controller.updateProperties();
+        controller.setCeilingLightColor((Integer)ev.getNewValue());
       }
     }
   }
@@ -144,14 +144,26 @@ public class VideoController implements Controller {
     setWidth(homeEnvironment.getVideoWidth(), false);
     setHeight(homeEnvironment.getVideoHeight(), false);
     setAspectRatio(homeEnvironment.getVideoAspectRatio());
+    if (homeEnvironment.getProperty("manualVideoSize") == null
+        && this.width == 320 && this.aspectRatio == AspectRatio.RATIO_4_3 && this.frameRate == 25) {
+      if (homeEnvironment.getVideoCameraPath().isEmpty()) {
+        this.aspectRatio = AspectRatio.RATIO_16_9;
+        this.width = RenderSize.width(home, true);
+        this.height = this.width * 9 / 16;
+      } else {
+        this.width = 1280;
+        this.height = 960;
+      }
+    }
     setQuality(homeEnvironment.getVideoQuality());
     setSpeed(homeEnvironment.getVideoSpeed());
     List<Camera> videoCameraPath = homeEnvironment.getVideoCameraPath();
     setCameraPath(videoCameraPath);
-    setTime(videoCameraPath.isEmpty()
-        ? this.home.getCamera().getTime()
-        : videoCameraPath.get(0).getTime());
-    String renderer = this.home.getCamera().getRenderer();
+    long previousTime = this.time;
+    this.time = videoCameraPath.isEmpty() ? this.home.getCamera().getTime() : videoCameraPath.get(0).getTime();
+    this.propertyChangeSupport.firePropertyChange(Property.TIME.name(), previousTime, this.time);
+    String renderer = videoCameraPath.isEmpty() ? null : videoCameraPath.get(0).getRenderer();
+    if (renderer == null) renderer = this.home.getCamera().getRenderer();
     if (renderer == null) {
       renderer = this.preferences.getPhotoRenderer();
     }
@@ -167,6 +179,7 @@ public class VideoController implements Controller {
       AspectRatio oldAspectRatio = this.aspectRatio;
       this.aspectRatio = aspectRatio;
       this.propertyChangeSupport.firePropertyChange(Property.ASPECT_RATIO.name(), oldAspectRatio, aspectRatio);
+      this.home.getEnvironment().setVideoWidth(this.width);
       this.home.getEnvironment().setVideoAspectRatio(this.aspectRatio);
       setHeight(this.home.getEnvironment().getVideoHeight(), false);
     }
@@ -203,7 +216,12 @@ public class VideoController implements Controller {
    * Sets the width of the video.
    */
   public void setWidth(int width) {
+    HomeEnvironment env = this.home.getEnvironment();
+    env.setProperty("manualVideoSize", "true");
+    env.setVideoAspectRatio(this.aspectRatio);
     setWidth(width, true);
+    env.setVideoWidth(width);
+    setHeight(env.getVideoHeight(), false);
   }
 
   private void setWidth(int width, boolean updateHeight) {
@@ -352,7 +370,7 @@ public class VideoController implements Controller {
       this.renderer = renderer;
       this.propertyChangeSupport.firePropertyChange(Property.RENDERER.name(), oldRenderer, renderer);
       List<Camera> cameraPath = this.home.getEnvironment().getVideoCameraPath();
-      if (!cameraPath.isEmpty()) {
+      if (updatePreferences && !cameraPath.isEmpty()) {
         cameraPath = new ArrayList<Camera>(cameraPath);
         cameraPath.get(0).setRenderer(renderer);
         setCameraPath(cameraPath);

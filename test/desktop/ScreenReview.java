@@ -29,7 +29,7 @@ public class ScreenReview {
     if (!gc.getBounds().contains(rect)) return;
     // A window from another process can take focus between steps. Raise only
     // the test window while reading device pixels, then restore its z-order flag.
-    Window window = (Window)part;
+    Window window = part instanceof Window w ? w : SwingUtilities.getWindowAncestor(part);
     boolean top = window.isAlwaysOnTop();
     java.awt.image.MultiResolutionImage captures;
     try {
@@ -163,6 +163,91 @@ public class ScreenReview {
     check("importingBackgroundStep1",ctrl::importBackgroundImage);
   }
 
+  static void checkPreviews(HomeComponent3D viewport) throws Exception {
+    var field = HomeComponent3D.class.getDeclaredField("preview");
+    field.setAccessible(true);
+    Object preview = field.get(viewport);
+    if (preview == null || prefs.getDisplayQuality() != UserPreferences.DisplayQuality.ADAPTIVE)
+      throw new AssertionError("Missing Adaptive HD preview");
+    var overlay = preview.getClass().getDeclaredField("overlay");
+    var renderer = preview.getClass().getDeclaredField("cycles");
+    overlay.setAccessible(true);
+    renderer.setAccessible(true);
+    if (renderer.get(preview) != null) throw new AssertionError("Unexpected Cycles at startup");
+    nativeShot(viewport, "adaptive");
+    for (var mode : List.of(UserPreferences.DisplayQuality.ENHANCED, UserPreferences.DisplayQuality.REFINE,
+                            UserPreferences.DisplayQuality.LIVE_SMOOTH, UserPreferences.DisplayQuality.LIVE_DETAIL)) {
+      SwingUtilities.invokeAndWait(() -> {
+        home.setSelectedItems(List.of());
+        home.setCamera(home.getObserverCamera());
+        prefs.setDisplayQuality(mode);
+        home.getCamera().setYaw(home.getCamera().getYaw() + .08f);
+      });
+      Thread.sleep(650);
+      for (int i = 0; i < 600 && overlay.get(preview) == null; i++) Thread.sleep(100);
+      if (overlay.get(preview) == null) throw new AssertionError("No frame for " + mode);
+      Thread.sleep(200);
+      nativeShot(viewport, mode.name());
+      SwingUtilities.invokeAndWait(() -> home.getCamera().setYaw(home.getCamera().getYaw() - .08f));
+    }
+    SwingUtilities.invokeAndWait(() -> prefs.setDisplayQuality(UserPreferences.DisplayQuality.ADAPTIVE));
+    Thread.sleep(800);
+    if (renderer.get(preview) != null) throw new AssertionError("Cycles remained attached");
+    System.out.println("All five display settings passed");
+  }
+
+  static void checkRendererRecovery() throws Exception {
+    String key = "arwana.cycles.executable";
+    String previous = System.getProperty(key);
+    try {
+      System.setProperty(key, new File(dir, "missing-runtime.exe").getAbsolutePath());
+      var photo = new PhotoController(new Home(), prefs, ctrl.getHomeController3D().getView(),
+          new SwingViewFactory(), new FileContentManager(prefs));
+      photo.setAspectRatio(AspectRatio.SQUARE_RATIO);
+      photo.setWidth(64);
+      photo.setRenderer(com.eteks.sweethome3d.j3d.CyclesRenderer.class.getName());
+      SwingUtilities.invokeAndWait(() -> photo.displayView(pane));
+      var panel = (PhotoPanel)photo.getView();
+      var createField = PhotoPanel.class.getDeclaredField("createButton");
+      var saveField = PhotoPanel.class.getDeclaredField("saveButton");
+      createField.setAccessible(true);
+      saveField.setAccessible(true);
+      JButton create = (JButton)createField.get(panel);
+      JButton save = (JButton)saveField.get(panel);
+      Action initial = create.getAction();
+      for (String choice : List.of("Cancel", "Sunflow")) {
+        SwingUtilities.invokeAndWait(() -> create.doClick(0));
+        var selected = new java.util.concurrent.atomic.AtomicBoolean();
+        for (int tries = 0; !selected.get() && tries < 300; tries++) {
+          Thread.sleep(100);
+          SwingUtilities.invokeAndWait(() -> {
+            for (Window w : Window.getWindows()) {
+              if (w instanceof JDialog dialog && dialog.isShowing() && dialog.isModal()) {
+                JButton option = WelcomeTest.find(dialog, JButton.class, choice);
+                if (option != null) {
+                  option.doClick(0);
+                  selected.set(true);
+                  return;
+                }
+              }
+            }
+          });
+        }
+        if (!selected.get()) throw new AssertionError("Missing choice " + choice);
+        for (int tries = 0; tries < 1000; tries++) {
+          Thread.sleep(100);
+          if (create.isEnabled() && create.getAction() == initial) break;
+        }
+        if (save.isEnabled() == choice.equals("Cancel")) throw new AssertionError("Failed choice " + choice);
+      }
+      SwingUtilities.invokeAndWait(() -> SwingUtilities.getWindowAncestor(panel).dispose());
+      System.out.println("Missing Cycles, cancel, explicit Sunflow retry and Save passed");
+    } finally {
+      if (previous == null) System.clearProperty(key);
+      else System.setProperty(key, previous);
+    }
+  }
+
   static void checkMovie() throws Exception {
     File target = new File(java.nio.file.Files.createTempDirectory(dir.toPath(),"movie ").toFile(),"Studio.mov");
     var output = new FileContentManager(prefs) {
@@ -204,7 +289,7 @@ public class ScreenReview {
         throw new AssertionError(ex);
       }
     });
-    if (!ready.await(60,java.util.concurrent.TimeUnit.SECONDS)
+    if (!ready.await(150,java.util.concurrent.TimeUnit.SECONDS)
         || !saved.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Movie not saved");
     byte[] data = java.nio.file.Files.readAllBytes(target.toPath());
     String atoms = new String(data,java.nio.charset.StandardCharsets.ISO_8859_1);
@@ -363,7 +448,7 @@ public class ScreenReview {
         if (button.getAction() == start) throw new AssertionError("Batch did not start");
         if (stop) button.doClick(0);
       });
-      if (!ready.await(40,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Batch hung");
+      if (!ready.await(120,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Batch hung");
       SwingUtilities.invokeAndWait(() -> {
         button.removePropertyChangeListener("action", completed);
         if (!button.isEnabled()) throw new AssertionError("Cannot restart batch");
@@ -526,7 +611,16 @@ public class ScreenReview {
       shot(frame,"editor");
       shot((Component)plan.getView(),"plan");
       shot((Component)ctrl.getFurnitureCatalogController().getView(),"catalog");
+      if (args[1].equals("rendererRecovery")) {
+        checkRendererRecovery();
+        finish();
+      }
+      if (args[1].equals("rendering")) {
+        checkPreviews(viewport);
+        finish();
+      }
       if (args[1].equals("video")) {
+        SwingUtilities.invokeAndWait(ScreenReview::checkVideoPresets);
         checkMovie();
         finish();
       }

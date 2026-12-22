@@ -46,6 +46,7 @@ public abstract class AbstractPhotoController implements Controller {
   private final PropertyChangeSupport propertyChangeSupport;
   
   private AspectRatio                 aspectRatio;
+  protected boolean readingSettings;
   private int                         width;
   private int                         height;
   private int                         quality;
@@ -131,9 +132,17 @@ public abstract class AbstractPhotoController implements Controller {
    */
   protected void updateProperties() {
     HomeEnvironment homeEnvironment = this.home.getEnvironment();
-    setAspectRatio(homeEnvironment.getPhotoAspectRatio());
-    setWidth(homeEnvironment.getPhotoWidth(), false);
-    setHeight(homeEnvironment.getPhotoHeight(), false);
+    boolean auto = homeEnvironment.getProperty("manualPhotoSize") == null
+        && homeEnvironment.getPhotoWidth() == 400 && homeEnvironment.getPhotoHeight() == 300;
+    readingSettings = true;
+    try {
+      setAspectRatio(homeEnvironment.getPhotoAspectRatio());
+      setWidth(auto ? RenderSize.width(home, false) : homeEnvironment.getPhotoWidth(), false);
+      Float ratio = this.aspectRatio.getValue();
+      setHeight(auto ? (ratio != null ? Math.round(width / ratio) : width * 3 / 4) : homeEnvironment.getPhotoHeight(), false);
+    } finally {
+      readingSettings = false;
+    }
     setQuality(homeEnvironment.getPhotoQuality());
     setCeilingLightColor(homeEnvironment.getCeillingLightColor());
   }
@@ -146,7 +155,7 @@ public abstract class AbstractPhotoController implements Controller {
       AspectRatio oldAspectRatio = this.aspectRatio;
       this.aspectRatio = aspectRatio;
       this.propertyChangeSupport.firePropertyChange(Property.ASPECT_RATIO.name(), oldAspectRatio, aspectRatio);
-      this.home.getEnvironment().setPhotoAspectRatio(this.aspectRatio);
+      if (!readingSettings) this.home.getEnvironment().setPhotoAspectRatio(this.aspectRatio);
       if (this.aspectRatio == AspectRatio.VIEW_3D_RATIO) {
         if (this.view3DAspectRatio != Float.POSITIVE_INFINITY) {
           setHeight(Math.round(width / this.view3DAspectRatio), false);
@@ -168,6 +177,9 @@ public abstract class AbstractPhotoController implements Controller {
    * Sets the width of the photo.
    */
   public void setWidth(int width) {
+    if (!readingSettings && this.width != width) {
+      this.home.getEnvironment().setProperty("manualPhotoSize", "true");
+    }
     setWidth(width, true);
   }
   
@@ -185,7 +197,7 @@ public abstract class AbstractPhotoController implements Controller {
           setHeight(Math.round(width / this.aspectRatio.getValue()), false);
         }
       }
-      this.home.getEnvironment().setPhotoWidth(this.width);
+      if (!readingSettings) this.home.getEnvironment().setPhotoWidth(this.width);
     }
   }
   
@@ -200,6 +212,9 @@ public abstract class AbstractPhotoController implements Controller {
    * Sets the height of the photo.
    */
   public void setHeight(int height) {
+    if (!readingSettings && this.height != height) {
+      this.home.getEnvironment().setProperty("manualPhotoSize", "true");
+    }
     setHeight(height, true);
   }
   
@@ -217,7 +232,7 @@ public abstract class AbstractPhotoController implements Controller {
           setWidth(Math.round(height * this.aspectRatio.getValue()), false);
         }
       }
-      this.home.getEnvironment().setPhotoHeight(this.height);
+      if (!readingSettings) this.home.getEnvironment().setPhotoHeight(this.height);
     }
   }
   
@@ -278,13 +293,19 @@ public abstract class AbstractPhotoController implements Controller {
    * Sets the aspect ratio of the 3D view.
    */
   public void set3DViewAspectRatio(float view3DAspectRatio) {
+    if (!(view3DAspectRatio > 0) || !Float.isFinite(view3DAspectRatio)) return;
     if (this.view3DAspectRatio != view3DAspectRatio) {
       float oldAspectRatio = this.view3DAspectRatio;
       this.view3DAspectRatio = view3DAspectRatio;
       this.propertyChangeSupport.firePropertyChange(Property.ASPECT_RATIO.name(), oldAspectRatio, view3DAspectRatio);
       if (this.aspectRatio == AspectRatio.VIEW_3D_RATIO
           && this.view3DAspectRatio != Float.POSITIVE_INFINITY) {
-        setHeight(Math.round(this.width / this.view3DAspectRatio), false);
+        readingSettings = true;
+        try {
+          setHeight(Math.round(this.width / this.view3DAspectRatio), false);
+        } finally {
+          readingSettings = false;
+        }
       }
     }
   }

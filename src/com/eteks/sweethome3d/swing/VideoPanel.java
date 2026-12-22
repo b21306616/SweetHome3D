@@ -35,10 +35,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Image;
 import java.awt.Insets;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -46,8 +43,6 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.AffineTransform;
@@ -58,12 +53,10 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.lang.ref.WeakReference;
-import java.net.URL;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -71,27 +64,17 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Dictionary;
 import java.util.GregorianCalendar;
-import java.util.Hashtable;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 
-import javax.imageio.ImageIO;
-import javax.media.Buffer;
 import javax.media.Format;
-import javax.media.MediaLocator;
-import javax.media.Time;
 import javax.media.format.VideoFormat;
-import javax.media.protocol.ContentDescriptor;
-import javax.media.protocol.PullBufferDataSource;
-import javax.media.protocol.PullBufferStream;
 import javax.swing.ActionMap;
 import javax.swing.BorderFactory;
-import javax.swing.BoundedRangeModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -105,31 +88,26 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JSeparator;
-import javax.swing.JSlider;
 import javax.swing.JSpinner;
 import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.vecmath.Point3f;
 
 import com.eteks.sweethome3d.j3d.AbstractPhotoRenderer;
-import com.eteks.sweethome3d.j3d.Component3DManager;
 import com.eteks.sweethome3d.model.AspectRatio;
 import com.eteks.sweethome3d.model.Camera;
 import com.eteks.sweethome3d.model.Home;
-import com.eteks.sweethome3d.model.HomeEnvironment;
 import com.eteks.sweethome3d.model.Level;
 import com.eteks.sweethome3d.model.ObserverCamera;
 import com.eteks.sweethome3d.model.Selectable;
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.OperatingSystem;
-import com.eteks.sweethome3d.tools.ResourceURLContent;
 import com.eteks.sweethome3d.viewcontroller.ContentManager;
 import com.eteks.sweethome3d.viewcontroller.DialogView;
 import com.eteks.sweethome3d.viewcontroller.Object3DFactory;
@@ -190,7 +168,7 @@ public class VideoPanel extends JPanel implements DialogView {
   private boolean updatingVideoFormat;
   private String                videoFormatComboBoxFormat;
   private JLabel                qualityLabel;
-  private JSlider               qualitySlider;
+  private JButton               autoSize;
   private Component             advancedComponentsSeparator;
   private JLabel                dateLabel;
   private JSpinner              dateSpinner;
@@ -203,7 +181,7 @@ public class VideoPanel extends JPanel implements DialogView {
   private String                dialogTitle;
   private Thread                videoCreationThread;
   private volatile boolean      videoCancelled;
-  private volatile FrameGenerator activeGenerator;
+  private volatile RenderJob activeGenerator;
   private long                  videoCreationStartTime;
   private File                  videoFile;
   private JButton               createButton;
@@ -595,6 +573,8 @@ public class VideoPanel extends JPanel implements DialogView {
             controller.setWidth(size.width);
             controller.setAspectRatio(getAspectRatio(size.width, size.height));
             controller.setFrameRate((int)format.getFrameRate());
+            autoSize.setText(preferences.getLocalizedString(RenderJob.class, "auto.text",
+                recommendedFormat(controller.getAspectRatio()).getSize().width));
           } finally {
             updatingVideoFormat = false;
           }
@@ -616,79 +596,10 @@ public class VideoPanel extends JPanel implements DialogView {
     controller.addPropertyChangeListener(VideoController.Property.ASPECT_RATIO, propertyChangeListener);
     controller.addPropertyChangeListener(VideoController.Property.FRAME_RATE, propertyChangeListener);
 
-    // Quality label and slider bound to QUALITY controller property
     this.qualityLabel = new JLabel();
-    Dimension imageSize;
-    try {
-      imageSize = SwingTools.getImageSizeInPixels(new ResourceURLContent(PhotoSizeAndQualityPanel.class,
-            "resources/quality0.jpg"));
-    } catch (IOException ex) {
-      // Shouldn't happen since resource exists
-      imageSize = null;
-    }
-    float resolutionScale = SwingTools.getResolutionScale();
-    final int imageWidth = (int)(imageSize.width * resolutionScale);
-    final int imageHeight = (int)(imageSize.height * resolutionScale);
-    this.qualitySlider = new JSlider(1, controller.getQualityLevelCount()) {
-        @Override
-        public String getToolTipText(MouseEvent ev) {
-          float valueUnderMouse = getSliderValueAt(this, ev.getX(), preferences);
-          float valueToTick = valueUnderMouse - (float)Math.floor(valueUnderMouse);
-          if (valueToTick < 0.25f || valueToTick > 0.75f) {
-            // Display a tooltip that explains the different quality levels
-            URL imageUrl = new ResourceURLContent(VideoPanel.class, "resources/quality" + Math.round(valueUnderMouse - qualitySlider.getMinimum()) + ".jpg").getURL();
-            String imageHtmlCell = "<td><img border='1' width='" + imageWidth + "' height='" + imageHeight + "' src='" + imageUrl + "'></td>";
-            String description = preferences.getLocalizedString(PhotoSizeAndQualityPanel.class, "quality" + Math.round(valueUnderMouse - qualitySlider.getMinimum()) + "DescriptionLabel.text");
-            boolean leftToRightOrientation = qualitySlider.getComponentOrientation().isLeftToRight();
-            String descriptionHtmlCell = "<td align='" + (leftToRightOrientation ? "left" : "right") + "'>" + description + "</td>";
-            return "<html><table><tr valign='middle'>"
-                + (leftToRightOrientation ? imageHtmlCell + descriptionHtmlCell : descriptionHtmlCell + imageHtmlCell)
-                + "</tr></table>";
-          } else {
-            return null;
-          }
-        }
-      };
-    // Add a listener that displays also the tool tip when user clicks on the slider
-    this.qualitySlider.addMouseListener(new MouseAdapter() {
-        @Override
-        public void mousePressed(final MouseEvent ev) {
-          EventQueue.invokeLater(new Runnable() {
-              public void run() {
-                float valueUnderMouse = getSliderValueAt(qualitySlider, ev.getX(), preferences);
-                if (qualitySlider.getValue() == Math.round(valueUnderMouse)) {
-                  ToolTipManager toolTipManager = ToolTipManager.sharedInstance();
-                  int initialDelay = toolTipManager.getInitialDelay();
-                  toolTipManager.setInitialDelay(Math.min(initialDelay, 150));
-                  toolTipManager.mouseMoved(ev);
-                  toolTipManager.setInitialDelay(initialDelay);
-                }
-              }
-            });
-        }
-      });
-    this.qualitySlider.setPaintLabels(true);
-    this.qualitySlider.setPaintTicks(true);
-    this.qualitySlider.setMajorTickSpacing(1);
-    this.qualitySlider.setSnapToTicks(true);
-    final boolean offScreenImageSupported = Component3DManager.getInstance().isOffScreenImageSupported();
-    this.qualitySlider.addChangeListener(new ChangeListener() {
-        public void stateChanged(ChangeEvent ev) {
-          if (!offScreenImageSupported) {
-            // Can't support 2 first quality levels if offscreen image isn't supported
-            qualitySlider.setValue(Math.max(qualitySlider.getMinimum() + 2, qualitySlider.getValue()));
-          }
-          controller.setQuality(qualitySlider.getValue() - qualitySlider.getMinimum());
-        }
-      });
-    controller.addPropertyChangeListener(VideoController.Property.QUALITY,
-        new PropertyChangeListener() {
-          public void propertyChange(PropertyChangeEvent ev) {
-            qualitySlider.setValue(qualitySlider.getMinimum() + controller.getQuality());
-            updateAdvancedComponents();
-          }
-        });
-    this.qualitySlider.setValue(this.qualitySlider.getMinimum() + controller.getQuality());
+    this.autoSize = new JButton();
+    this.autoSize.addActionListener(e ->
+        videoFormatComboBox.setSelectedItem(recommendedFormat(controller.getAspectRatio())));
 
     this.advancedComponentsSeparator = new JSeparator();
 
@@ -796,24 +707,23 @@ public class VideoPanel extends JPanel implements DialogView {
         @Override
         public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected,
                                                       boolean cellHasFocus) {
-          AbstractPhotoRenderer renderer = AbstractPhotoRenderer.createInstance(
-              (String)value, home, object3dFactory, AbstractPhotoRenderer.Quality.LOW);
-          try {
-            return super.getListCellRendererComponent(list, renderer.getName(), index, isSelected, cellHasFocus);
-          } finally {
-            renderer.dispose();
+          String name = AbstractPhotoRenderer.displayName((String)value);
+          if (!AbstractPhotoRenderer.getAvailableRenderers().contains(value)) {
+            name = preferences.getLocalizedString(RenderJob.class, "unavailable", name);
           }
+          return super.getListCellRendererComponent(list, name, index, isSelected, cellHasFocus);
         }
       });
-    this.rendererComboBox.setSelectedItem(controller.getRenderer());
+    selectEngine(controller.getRenderer());
     controller.addPropertyChangeListener(VideoController.Property.RENDERER,
         new PropertyChangeListener() {
           public void propertyChange(PropertyChangeEvent ev) {
-            rendererComboBox.setSelectedItem(controller.getRenderer());
+            selectEngine(controller.getRenderer());
           }
         });
     this.rendererComboBox.addItemListener(new ItemListener() {
         public void itemStateChanged(ItemEvent ev) {
+          if (ev.getStateChange() != ItemEvent.SELECTED) return;
           String renderer = (String)rendererComboBox.getSelectedItem();
           controller.setRenderer(renderer);
         }
@@ -841,7 +751,9 @@ public class VideoPanel extends JPanel implements DialogView {
     setComponentTexts(preferences);
     updatePlaybackTimer();
 
+    this.updatingVideoFormat = true;
     this.videoFormatComboBox.setSelectedItem(getVideoFormat(controller.getWidth(), controller.getAspectRatio(), controller.getFrameRate()));
+    this.updatingVideoFormat = false;
   }
 
   private VideoFormat getVideoFormat(int width, AspectRatio aspectRatio, int frameRate) {
@@ -852,27 +764,18 @@ public class VideoPanel extends JPanel implements DialogView {
         return videoFormat;
       }
     }
-    return VIDEO_FORMATS [0];
+    return recommendedFormat(aspectRatio);
   }
 
-  /**
-   * Returns the slider value matching a given x.
-   */
-  private float getSliderValueAt(JSlider qualitySlider, int x, UserPreferences preferences) {
-    int fastLabelOffset = OperatingSystem.isLinux()
-        ? 0
-        : new JLabel(SwingTools.getLocalizedLabelText(preferences,
-              VideoPanel.class, "fastLabel.text")).getPreferredSize().width / 2;
-    int bestLabelOffset = OperatingSystem.isLinux()
-        ? 0
-        : new JLabel(SwingTools.getLocalizedLabelText(preferences,
-              VideoPanel.class, "bestLabel.text")).getPreferredSize().width / 2;
-    int sliderWidth = qualitySlider.getWidth() - fastLabelOffset - bestLabelOffset;
-    return qualitySlider.getMinimum()
-        + (float)(qualitySlider.getComponentOrientation().isLeftToRight()
-                    ? x - fastLabelOffset
-                    : sliderWidth - x + bestLabelOffset)
-        / sliderWidth * (qualitySlider.getMaximum() - qualitySlider.getMinimum());
+  private VideoFormat recommendedFormat(AspectRatio ratio) {
+    VideoFormat best = null;
+    int target = com.eteks.sweethome3d.viewcontroller.RenderSize.width(home, true);
+    for (VideoFormat candidate : VIDEO_FORMATS) {
+      Dimension size = candidate.getSize();
+      if (getAspectRatio(size.width, size.height) == ratio && size.width <= target
+          && (best == null || size.width > best.getSize().width)) best = candidate;
+    }
+    return best != null ? best : VIDEO_FORMATS[9];
   }
 
   /**
@@ -894,17 +797,8 @@ public class VideoPanel extends JPanel implements DialogView {
         VideoPanel.class, "rendererLabel.text"));
     this.ceilingLightEnabledCheckBox.setText(SwingTools.getLocalizedLabelText(preferences,
         VideoPanel.class, "ceilingLightEnabledCheckBox.text"));
-    JLabel fastLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
-        VideoPanel.class, "fastLabel.text"));
-    if (!Component3DManager.getInstance().isOffScreenImageSupported()) {
-      fastLabel.setEnabled(false);
-    }
-    JLabel bestLabel = new JLabel(SwingTools.getLocalizedLabelText(preferences,
-        VideoPanel.class, "bestLabel.text"));
-    Dictionary<Integer,JComponent> qualitySliderLabelTable = new Hashtable<Integer,JComponent>();
-    qualitySliderLabelTable.put(this.qualitySlider.getMinimum(), fastLabel);
-    qualitySliderLabelTable.put(this.qualitySlider.getMaximum(), bestLabel);
-    this.qualitySlider.setLabelTable(qualitySliderLabelTable);
+    this.autoSize.setText(preferences.getLocalizedString(RenderJob.class, "auto.text",
+        recommendedFormat(this.controller.getAspectRatio()).getSize().width));
     this.dialogTitle = preferences.getLocalizedString(VideoPanel.class, "createVideo.title");
     Window window = SwingUtilities.getWindowAncestor(this);
     if (window != null) {
@@ -925,7 +819,7 @@ public class VideoPanel extends JPanel implements DialogView {
       this.qualityLabel.setDisplayedMnemonic(
           KeyStroke.getKeyStroke(preferences.getLocalizedString(
               VideoPanel.class, "qualityLabel.mnemonic")).getKeyCode());
-      this.qualityLabel.setLabelFor(this.qualitySlider);
+      this.qualityLabel.setLabelFor(this.autoSize);
       this.dateLabel.setDisplayedMnemonic(KeyStroke.getKeyStroke(preferences.getLocalizedString(
           VideoPanel.class, "dateLabel.mnemonic")).getKeyCode());
       this.dateLabel.setLabelFor(this.dateSpinner);
@@ -1018,7 +912,7 @@ public class VideoPanel extends JPanel implements DialogView {
     add(this.qualityLabel, new GridBagConstraints(
         1, 4, 1, 1, 0, 0, labelAlignment,
         GridBagConstraints.NONE, new Insets(0, 0, 2, standardGap), 0, 0));
-    add(this.qualitySlider, new GridBagConstraints(
+    add(this.autoSize, new GridBagConstraints(
         2, 4, 1, 1, 0, 0, GridBagConstraints.LINE_START,
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 2, 0), 0, 0));
     // Sixth row
@@ -1058,28 +952,11 @@ public class VideoPanel extends JPanel implements DialogView {
         GridBagConstraints.NONE, new Insets(0, 0, 0, 0), 0, 0));
   }
 
-  private void updateAdvancedComponents() {
-    Component root = SwingUtilities.getRoot(this);
-    if (root != null) {
-      boolean highQuality = controller.getQuality() >= 2;
-      boolean advancedComponentsVisible = this.advancedComponentsSeparator.isVisible();
-      if (advancedComponentsVisible != highQuality) {
-        int componentsHeight = this.advancedComponentsSeparator.getPreferredSize().height + 6
-            + this.dateSpinner.getPreferredSize().height + 5
-            + this.ceilingLightEnabledCheckBox.getPreferredSize().height;
-        this.advancedComponentsSeparator.setVisible(highQuality);
-        this.dateLabel.setVisible(highQuality);
-        this.dateSpinner.setVisible(highQuality);
-        this.timeLabel.setVisible(highQuality);
-        this.timeSpinner.setVisible(highQuality);
-        this.dayNightLabel.setVisible(highQuality);
-        this.rendererLabel.setVisible(highQuality);
-        this.ceilingLightEnabledCheckBox.setVisible(highQuality);
-        this.rendererComboBox.setVisible(highQuality);
-        root.setSize(root.getWidth(),
-            root.getHeight() + (advancedComponentsVisible ? -componentsHeight : componentsHeight));
-      }
-    }
+  private void selectEngine(String renderer) {
+    String name = AbstractPhotoRenderer.engine(renderer);
+    if (((javax.swing.DefaultComboBoxModel<String>)rendererComboBox.getModel()).getIndexOf(name) < 0)
+      rendererComboBox.addItem(name);
+    rendererComboBox.setSelectedItem(name);
   }
 
   /**
@@ -1125,8 +1002,6 @@ public class VideoPanel extends JPanel implements DialogView {
         }
       });
 
-      updateAdvancedComponents();
-      ToolTipManager.sharedInstance().registerComponent(this.qualitySlider);
       dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
       dialog.addComponentListener(new ComponentAdapter() {
           @Override
@@ -1357,7 +1232,9 @@ public class VideoPanel extends JPanel implements DialogView {
     float pitch = camera.getPitch();
     float fieldOfView = camera.getFieldOfView();
     long  time = camera.getTime();
-    videoFramesPath.add(camera.clone());
+    Camera first = camera.clone();
+    first.setLens(Camera.Lens.PINHOLE);
+    videoFramesPath.add(first);
 
     for (int i = 1; i < cameraPath.size(); i++) {
       camera = cameraPath.get(i);
@@ -1397,7 +1274,7 @@ public class VideoPanel extends JPanel implements DialogView {
         pathCamera.setYaw(yaw + deltaYawAngle * j);
         pathCamera.setPitch(pitch + deltaPitchAngle * j);
         pathCamera.setFieldOfView(fieldOfView + deltaFieldOfViewAngle * j);
-        pathCamera.setTime(time + deltaTime * j);
+        pathCamera.setTime(j == frameCount ? newTime : time + deltaTime * j);
         pathCamera.setLens(Camera.Lens.PINHOLE);
         videoFramesPath.add(pathCamera);
       }
@@ -1418,6 +1295,11 @@ public class VideoPanel extends JPanel implements DialogView {
    * Creates the video image depending on the quality requested by the user.
    */
   private void startVideoCreation() {
+    VideoFormat format = (VideoFormat)this.videoFormatComboBox.getSelectedItem();
+    Camera[] path = getVideoFramesPath(controller.getSpeed(), (int)format.getFrameRate());
+    if (!RenderJob.confirm(this, preferences, home, format.getSize().width,
+        format.getSize().height, path.length, true)) return;
+    String engine = (String)rendererComboBox.getSelectedItem();
     ActionMap actionMap = getActionMap();
     actionMap.get(ActionType.SAVE_VIDEO).setEnabled(false);
     this.createButton.setAction(getActionMap().get(ActionType.STOP_VIDEO_CREATION));
@@ -1426,7 +1308,7 @@ public class VideoPanel extends JPanel implements DialogView {
     actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(false);
     getRootPane().setDefaultButton(this.createButton);
     this.videoFormatComboBox.setEnabled(false);
-    this.qualitySlider.setEnabled(false);
+    this.autoSize.setEnabled(false);
     this.dateSpinner.setEnabled(false);
     this.timeSpinner.setEnabled(false);
     this.rendererComboBox.setEnabled(false);
@@ -1443,68 +1325,50 @@ public class VideoPanel extends JPanel implements DialogView {
       this.videoFile.delete();
       this.videoFile = null;
     }
-    VideoFormat format = (VideoFormat)this.videoFormatComboBox.getSelectedItem();
-    BoundedRangeModel progress = this.progressBar.getModel();
     this.videoCancelled = false;
     this.videoCreationStartTime = System.currentTimeMillis();
+    home.setCamera(path[0]);
+    this.progressBar.setMinimum(0);
+    this.progressBar.setMaximum(path.length);
+    this.progressBar.setValue(0);
+    this.activeGenerator = new RenderJob(this, preferences, home, object3dFactory);
     this.videoCreationThread = Thread.ofPlatform().name("Render video")
-        .start(() -> computeVideo(home, format, progress));
+        .start(() -> computeVideo(path, engine, format));
   }
 
-  private void computeVideo(Home home, VideoFormat format, BoundedRangeModel progressModel) {
-    FrameGenerator frameGenerator = null;
-    boolean complete = false;
+  private void computeVideo(Camera[] path, String engine, VideoFormat format) {
     File file = null;
-    try {
-      if (this.videoCancelled) return;
-      int frameRate = this.controller.getFrameRate();
-      int quality = this.controller.getQuality();
-      int width = this.controller.getWidth();
-      int height = this.controller.getHeight();
-      float speed = this.controller.getSpeed();
-      final Camera [] videoFramesPath = getVideoFramesPath(speed, frameRate);
-      // Set initial camera location because its type may change rendering setting
-      home.setCamera(videoFramesPath [0]);
-      EventQueue.invokeLater(new Runnable() {
-          public void run() {
-            progressModel.setMinimum(0);
-            progressModel.setMaximum(videoFramesPath.length);
-            progressModel.setValue(0);
-          }
-        });
+    boolean complete = false;
+    try (RenderJob job = this.activeGenerator) {
+      Dimension size = format.getSize();
+      BufferedImage frame = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
       file = OperatingSystem.createTemporaryFile("video", ".mov");
-      if (quality >= 2) {
-        frameGenerator = new PhotoImageGenerator(home, width, height,
-            this.controller.getRenderer(), this.object3dFactory,
-            quality == 2
-                ? AbstractPhotoRenderer.Quality.LOW
-                : AbstractPhotoRenderer.Quality.HIGH);
-      } else {
-        frameGenerator = new Image3DGenerator(home, this.preferences, width, height, this.object3dFactory,
-            quality == 1
-            && (!this.preferences.isDrawingModeEnabled()
-                || home.getEnvironment().getDrawingMode() != HomeEnvironment.DrawingMode.OUTLINE));
-      }
-      this.activeGenerator = frameGenerator;
-      if (!this.videoCancelled) {
-        ImageDataSource sourceStream = new ImageDataSource(format,
-            frameGenerator, videoFramesPath, progressModel);
-        new JPEGImagesToVideo().createVideoFile(width, height, frameRate, sourceStream, file);
-        if (file.length() == 0) throw new IOException("The video encoder produced an empty file.");
-        complete = true;
+      // Encode synchronously. Only a single frame is retained, even for a long walkthrough.
+      restart: while (!videoCancelled) {
+        EventQueue.invokeLater(() -> progressBar.setValue(0));
+        try (MovieWriter movie = new MovieWriter(file, size.width, size.height, (int)format.getFrameRate(), path.length)) {
+          for (int i = 0; i < path.length; i++) {
+            if (videoCancelled) return;
+            if (!job.frame(engine, path[i], frame)) continue restart;
+            if (videoCancelled) return;
+            movie.append(frame);
+            int done = i + 1;
+            EventQueue.invokeLater(() -> progressBar.setValue(done));
+          }
+          movie.finish();
+        }
+        complete = !videoCancelled;
+        break;
       }
     } catch (InterruptedIOException ex) {
-      // The user stopped the render.
-    } catch (IOException ex) {
+      // Cancelled in the dialog or the recovery prompt.
+    } catch (IOException | RuntimeException ex) {
       if (!this.videoCancelled) showError("createVideoError.message", ex.getMessage());
     } catch (OutOfMemoryError ex) {
       showError("createVideoError.message",
           this.preferences.getLocalizedString(VideoPanel.class, "outOfMemory.message"));
     } finally {
       this.activeGenerator = null;
-      if (frameGenerator != null) {
-        frameGenerator.dispose();
-      }
       if (!complete && file != null) file.delete();
       File result = complete ? file : null;
       EventQueue.invokeLater(() -> finishVideoCreation(result));
@@ -1526,7 +1390,7 @@ public class VideoPanel extends JPanel implements DialogView {
     actionMap.get(ActionType.DELETE_LAST_RECORD).setEnabled(true);
     if (result != null && getRootPane() != null) getRootPane().setDefaultButton(this.saveButton);
     this.videoFormatComboBox.setEnabled(true);
-    this.qualitySlider.setEnabled(true);
+    this.autoSize.setEnabled(true);
     this.dateSpinner.setEnabled(true);
     this.timeSpinner.setEnabled(true);
     this.rendererComboBox.setEnabled(true);
@@ -1561,12 +1425,8 @@ public class VideoPanel extends JPanel implements DialogView {
         // Keep Start disabled until the old encoder and renderer have been released.
         this.videoCancelled = true;
         this.createButton.setEnabled(false);
-        FrameGenerator generator = this.activeGenerator;
-        if (generator != null) {
-          // Interrupt the encoder wait only after its renderer is initialized.
-          generator.stop();
-          this.videoCreationThread.interrupt();
-        }
+        RenderJob generator = this.activeGenerator;
+        if (generator != null) generator.stop();
       }
     }
   }
@@ -1619,7 +1479,6 @@ public class VideoPanel extends JPanel implements DialogView {
   private void close() {
     Window window = SwingUtilities.getWindowAncestor(this);
     if (window.isDisplayable()) {
-      ToolTipManager.sharedInstance().unregisterComponent(this.qualitySlider);
       window.dispose();
     }
   }
@@ -1635,276 +1494,4 @@ public class VideoPanel extends JPanel implements DialogView {
              : AspectRatio.RATIO_16_9);
   }
 
-  /**
-   * A data source able to create JPEG buffers on the fly from camera path
-   * and turn that into a stream of JMF buffers.
-   */
-  private static class ImageDataSource extends PullBufferDataSource {
-    private ImageSourceStream stream;
-
-    public ImageDataSource(VideoFormat format,
-                           FrameGenerator frameGenerator,
-                           Camera []      framesPath,
-                           BoundedRangeModel progressModel) {
-      this.stream = new ImageSourceStream(format, frameGenerator, framesPath, progressModel);
-    }
-
-    @Override
-    public void setLocator(MediaLocator source) {
-    }
-
-    @Override
-    public MediaLocator getLocator() {
-      return null;
-    }
-
-    /**
-     * Returns RAW since buffers of video frames are sent without a container format.
-     */
-    @Override
-    public String getContentType() {
-      return ContentDescriptor.RAW;
-    }
-
-    @Override
-    public void connect() {
-    }
-
-    @Override
-    public void disconnect() {
-    }
-
-    @Override
-    public void start() {
-    }
-
-    @Override
-    public void stop() {
-    }
-
-    public PullBufferStream [] getStreams() {
-      return new PullBufferStream [] {this.stream};
-    }
-
-    /**
-     * Not necessary to compute the duration.
-     */
-    @Override
-    public Time getDuration() {
-      return DURATION_UNKNOWN;
-    }
-
-    @Override
-    public Object [] getControls() {
-      return new Object [0];
-    }
-
-    @Override
-    public Object getControl(String type) {
-      return null;
-    }
-  }
-
-  /**
-   * A source of video images.
-   */
-  private static class ImageSourceStream implements PullBufferStream {
-    private final FrameGenerator                 frameGenerator;
-    private final Camera []                      framesPath;
-    private final BoundedRangeModel              progressModel;
-    private final javax.media.format.VideoFormat format;
-    private int                                  imageIndex;
-    private boolean                              stopped;
-
-    public ImageSourceStream(VideoFormat format,
-                             FrameGenerator frameGenerator,
-                             Camera [] framesPath,
-                             final BoundedRangeModel progressModel) {
-      this.frameGenerator = frameGenerator;
-      this.framesPath = framesPath;
-      this.progressModel = progressModel;
-      this.format = format;
-    }
-
-    /**
-     * Return <code>false</code> because source stream doesn't
-     * need to block assuming data can be created on demand.
-     */
-    public boolean willReadBlock() {
-      return false;
-    }
-
-    /**
-     * This is called from the Processor to read a frame worth of video data.
-     */
-    public void read(Buffer buffer) throws IOException {
-      buffer.setOffset(0);
-      // Check if we've finished all the frames
-      if (endOfStream()) {
-        buffer.setEOM(true);
-        buffer.setLength(0);
-      } else {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        BufferedImage frame = this.frameGenerator.renderImageAt(this.framesPath [this.imageIndex],
-            this.imageIndex == this.framesPath.length - 1);
-        ImageIO.write(frame, "JPEG", outputStream);
-        byte [] data = outputStream.toByteArray();
-        buffer.setData(data);
-        buffer.setLength(data.length);
-        buffer.setFormat(this.format);
-        buffer.setFlags(buffer.getFlags() | Buffer.FLAG_KEY_FRAME);
-
-        final int progressionValue = ++this.imageIndex;
-        EventQueue.invokeLater(new Runnable() {
-            public void run() {
-              progressModel.setValue(progressionValue);
-            }
-          });
-      }
-    }
-
-    /**
-     * Return the format of each video frame. That will be JPEG.
-     */
-    public Format getFormat() {
-      return this.format;
-    }
-
-    public ContentDescriptor getContentDescriptor() {
-      return new ContentDescriptor(ContentDescriptor.RAW);
-    }
-
-    public long getContentLength() {
-      return 0;
-    }
-
-    public boolean endOfStream() {
-      return this.stopped || this.imageIndex == this.framesPath.length;
-    }
-
-    public Object [] getControls() {
-      return new Object [0];
-    }
-
-    public Object getControl(String type) {
-      return null;
-    }
-  }
-
-
-  /**
-   * An object able to generate a frame of a video at a camera location.
-   */
-  private static abstract class FrameGenerator {
-    private final Thread launchingThread;
-    private volatile boolean stopped;
-
-    protected FrameGenerator() {
-      this.launchingThread = Thread.currentThread();
-    }
-
-    public abstract BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException;
-
-    void dispose() {
-    }
-
-    void stop() {
-      this.stopped = true;
-    }
-
-    protected void checkLaunchingThreadIsntInterrupted() throws InterruptedIOException {
-      if (this.stopped || this.launchingThread.isInterrupted()) {
-        throw new InterruptedIOException("Video creation stopped");
-      }
-    }
-  }
-
-  /**
-   * A frame generator using photo renderer.
-   */
-  private static class PhotoImageGenerator extends FrameGenerator {
-    private volatile AbstractPhotoRenderer renderer;
-    private BufferedImage         image;
-
-    public PhotoImageGenerator(Home home, int width, int height, String photoRendererClass,
-                               Object3DFactory object3dFactory, AbstractPhotoRenderer.Quality quality) throws IOException {
-      this.renderer = AbstractPhotoRenderer.createInstance(photoRendererClass, home, object3dFactory, quality);
-      this.image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-    }
-
-    public synchronized BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException {
-      checkLaunchingThreadIsntInterrupted();
-      if (this.renderer == null) {
-        throw new InterruptedIOException("Video creation ended");
-      }
-      this.renderer.render(this.image, frameCamera, null);
-      checkLaunchingThreadIsntInterrupted();
-      return this.image;
-    }
-
-    @Override
-    void stop() {
-      super.stop();
-      AbstractPhotoRenderer renderer = this.renderer;
-      if (renderer != null) renderer.stop();
-    }
-
-    @Override
-    synchronized void dispose() {
-      if (this.renderer != null) {
-        this.renderer.dispose();
-        this.renderer = null;
-      }
-    }
-  }
-
-  /**
-   * A frame generator using 3D offscreen images.
-   */
-  private static class Image3DGenerator extends FrameGenerator {
-    private final Home      home;
-    private HomeComponent3D homeComponent3D;
-    private BufferedImage   image;
-
-    public Image3DGenerator(Home home, UserPreferences preferences, int width, int height,
-                            Object3DFactory object3dFactory,
-                            boolean displayShadowOnFloor) {
-      this.home = home;
-      this.homeComponent3D = new HomeComponent3D(home, preferences, object3dFactory, displayShadowOnFloor, null);
-      this.homeComponent3D.startOffscreenImagesCreation();
-      this.image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-    }
-
-    @Override
-    synchronized void dispose() {
-      this.homeComponent3D.endOffscreenImagesCreation();
-    }
-
-    public synchronized BufferedImage renderImageAt(Camera frameCamera, boolean last) throws IOException {
-      try {
-        checkLaunchingThreadIsntInterrupted();
-        // Replace home camera with frameCamera to avoid animation interpolator in 3D component
-        this.home.setCamera(frameCamera);
-        // Get a twice bigger offscreen image for better quality
-        // (antialiasing isn't always available for offscreen canvas)
-        BufferedImage offScreenImage = this.homeComponent3D.getOffScreenImage(
-            2 * this.image.getWidth(), 2 * this.image.getHeight());
-
-        checkLaunchingThreadIsntInterrupted();
-        Graphics graphics = this.image.getGraphics();
-        graphics.drawImage(offScreenImage.getScaledInstance(
-            this.image.getWidth(), this.image.getHeight(), Image.SCALE_SMOOTH), 0, 0, null);
-        graphics.dispose();
-        checkLaunchingThreadIsntInterrupted();
-        return this.image;
-      } catch(InterruptedIOException ex) {
-        this.homeComponent3D.endOffscreenImagesCreation();
-        throw ex;
-      } finally {
-        if (last) {
-          this.homeComponent3D.endOffscreenImagesCreation();
-        }
-      }
-    }
-  }
 }

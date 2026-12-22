@@ -405,6 +405,11 @@ public class FileUserPreferences extends UserPreferences {
         break;
       }
     }
+    try {
+      setDisplayQuality(DisplayQuality.valueOf(preferences.get("displayQuality", "ADAPTIVE")));
+    } catch (IllegalArgumentException ex) {
+      setDisplayQuality(DisplayQuality.ADAPTIVE);
+    }
     setPhotoRenderer(preferences.get(PHOTO_RENDERER,  defaultPreferences.getPhotoRenderer()));
 
     setHomeExamples(defaultPreferences.getHomeExamples());
@@ -1064,6 +1069,7 @@ public class FileUserPreferences extends UserPreferences {
       preferences.remove(AUTO_COMPLETION_PROPERTY + i);
       preferences.remove(AUTO_COMPLETION_STRINGS + i);
     }
+    preferences.put("displayQuality", getDisplayQuality().name());
     String photoRenderer = getPhotoRenderer();
     if (photoRenderer != null) {
       preferences.put(PHOTO_RENDERER, photoRenderer);

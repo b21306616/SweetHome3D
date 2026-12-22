@@ -347,6 +347,8 @@ public class TextureManager {
     if (!texture.isLive()) {
       texture.setMinFilter(Texture.NICEST);
       texture.setMagFilter(Texture.NICEST);
+      texture.setAnisotropicFilterMode(Texture.ANISOTROPIC_SINGLE_VALUE);
+      texture.setAnisotropicFilterDegree(2f);
       texture.setCapability(Texture.ALLOW_FORMAT_READ);
       texture.setCapability(Texture.ALLOW_IMAGE_READ);
       for (ImageComponent image : texture.getImages()) {

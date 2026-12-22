@@ -56,6 +56,8 @@ final class MediaOutput {
   static void saveMovie(Path source, Path target) throws IOException {
     long size = Files.size(source);
     if (size == 0) throw new IOException("The video encoder produced an empty file.");
+    long space = target.toAbsolutePath().getParent().toFile().getUsableSpace();
+    if (space > 0 && size > space) throw new IOException("Insufficient space for the movie");
     write(target, () -> false, temp -> {
       Files.copy(source, temp, StandardCopyOption.REPLACE_EXISTING);
       if (Files.size(temp) != size) throw new IOException("Incomplete movie copy");

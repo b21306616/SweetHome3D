@@ -153,6 +153,7 @@ final class ExampleTest {
           : new PhotoRenderer(home, quality);
       try {
         var image = new BufferedImage(320, 96, BufferedImage.TYPE_INT_RGB);
+        System.out.println("Checking high quality in " + renderer.getName());
         renderer.render(image, visitor, null);
         require(Arrays.stream(image.getRGB(0, 0, 320, 96, null, 0, 320)).distinct().limit(100).count() == 100,
             renderer.getName() + " rendered the near wall");

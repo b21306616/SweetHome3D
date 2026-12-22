@@ -19,11 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
-import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
-import java.awt.Dimension;
-import java.awt.EventQueue;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -31,13 +28,9 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.IOException;
 import java.lang.ref.WeakReference;
-import java.net.URL;
 import java.util.Locale;
 
 import javax.swing.DefaultListCellRenderer;
@@ -47,22 +40,18 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JSlider;
 import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.ToolTipManager;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-import com.eteks.sweethome3d.j3d.Component3DManager;
 import com.eteks.sweethome3d.model.AspectRatio;
 import com.eteks.sweethome3d.model.Home;
 import com.eteks.sweethome3d.model.UserPreferences;
 import com.eteks.sweethome3d.tools.OperatingSystem;
-import com.eteks.sweethome3d.tools.ResourceURLContent;
 import com.eteks.sweethome3d.viewcontroller.AbstractPhotoController;
 
 /**
@@ -77,9 +66,8 @@ public class PhotoSizeAndQualityPanel extends JPanel {
   private JCheckBox                     applyProportionsCheckBox;
   private JComboBox<AspectRatio> aspectRatioComboBox;
   private JLabel                        qualityLabel;
-  private JSlider                       qualitySlider;
-  private JLabel                        fastQualityLabel;
-  private JLabel                        bestQualityLabel;
+  private javax.swing.JButton           autoSize;
+  private int                           recommendedWidth;
 
   public PhotoSizeAndQualityPanel(Home home,
                     UserPreferences preferences,
@@ -211,79 +199,17 @@ public class PhotoSizeAndQualityPanel extends JPanel {
           }
         });
 
-    // Quality label and slider bound to QUALITY controller property
     this.qualityLabel = new JLabel();
-    this.fastQualityLabel = new JLabel();
-    this.bestQualityLabel = new JLabel();
-    Dimension imageSize;
-    try {
-      imageSize = SwingTools.getImageSizeInPixels(new ResourceURLContent(PhotoSizeAndQualityPanel.class,
-            "resources/quality0.jpg"));
-    } catch (IOException ex) {
-      // Shouldn't happen since resource exists
-      imageSize = null;
-    }
-    float resolutionScale = SwingTools.getResolutionScale();
-    final int imageWidth = (int)(imageSize.width * resolutionScale);
-    final int imageHeight = (int)(imageSize.height * resolutionScale);
-    this.qualitySlider = new JSlider(1, controller.getQualityLevelCount()) {
-        @Override
-        public String getToolTipText(MouseEvent ev) {
-          float valueUnderMouse = getSliderValueAt(this, ev.getX(), preferences);
-          float valueToTick = valueUnderMouse - (float)Math.floor(valueUnderMouse);
-          if (valueToTick < 0.25f || valueToTick > 0.75f) {
-            // Display a tooltip that explains the different quality levels
-            URL imageUrl = new ResourceURLContent(PhotoSizeAndQualityPanel.class, "resources/quality" + Math.round(valueUnderMouse - qualitySlider.getMinimum()) + ".jpg").getURL();
-            String imageHtmlCell = "<td><img border='1' width='" + imageWidth + "' height='" + imageHeight + "' src='" + imageUrl + "'></td>";
-            String description = preferences.getLocalizedString(PhotoSizeAndQualityPanel.class, "quality" + Math.round(valueUnderMouse - qualitySlider.getMinimum()) + "DescriptionLabel.text");
-            boolean leftToRightOrientation = qualitySlider.getComponentOrientation().isLeftToRight();
-            String descriptionHtmlCell = "<td align='" + (leftToRightOrientation ? "left" : "right") + "'>" + description + "</td>";
-            return "<html><table><tr valign='middle'>"
-                + (leftToRightOrientation ? imageHtmlCell + descriptionHtmlCell : descriptionHtmlCell + imageHtmlCell)
-                + "</tr></table>";
-          } else {
-            return null;
-          }
-        }
-      };
-    // Add a listener that displays also the tool tip when user clicks on the slider
-    this.qualitySlider.addMouseListener(new MouseAdapter() {
-        @Override
-        public void mousePressed(final MouseEvent ev) {
-          EventQueue.invokeLater(new Runnable() {
-              public void run() {
-                float valueUnderMouse = getSliderValueAt(qualitySlider, ev.getX(), preferences);
-                if (qualitySlider.getValue() == Math.round(valueUnderMouse)) {
-                  ToolTipManager toolTipManager = ToolTipManager.sharedInstance();
-                  int initialDelay = toolTipManager.getInitialDelay();
-                  toolTipManager.setInitialDelay(Math.min(initialDelay, 150));
-                  toolTipManager.mouseMoved(ev);
-                  toolTipManager.setInitialDelay(initialDelay);
-                }
-              }
-            });
-        }
-      });
-    this.qualitySlider.setPaintTicks(true);
-    this.qualitySlider.setMajorTickSpacing(1);
-    this.qualitySlider.setSnapToTicks(true);
-    final boolean offScreenImageSupported = Component3DManager.getInstance().isOffScreenImageSupported();
-    this.qualitySlider.addChangeListener(new ChangeListener() {
-        public void stateChanged(ChangeEvent ev) {
-          if (!offScreenImageSupported) {
-            // Can't support 2 first quality levels if offscreen image isn't supported
-            qualitySlider.setValue(Math.max(qualitySlider.getMinimum() + 2, qualitySlider.getValue()));
-          }
-          controller.setQuality(qualitySlider.getValue() - qualitySlider.getMinimum());
-        }
-      });
-    controller.addPropertyChangeListener(AbstractPhotoController.Property.QUALITY,
-        new PropertyChangeListener() {
-          public void propertyChange(PropertyChangeEvent ev) {
-            qualitySlider.setValue(qualitySlider.getMinimum() + controller.getQuality());
-          }
-        });
-    this.qualitySlider.setValue(this.qualitySlider.getMinimum() + controller.getQuality());
+    this.recommendedWidth = com.eteks.sweethome3d.viewcontroller.RenderSize.width(home, false);
+    this.autoSize = new javax.swing.JButton();
+    this.autoSize.addActionListener(ev -> {
+      int oldWidth = controller.getWidth();
+      int oldHeight = controller.getHeight();
+      controller.setWidth(recommendedWidth);
+      if (controller.getAspectRatio() == AspectRatio.FREE_RATIO) {
+        controller.setHeight(Math.round((float)recommendedWidth * oldHeight / Math.max(1, oldWidth)));
+      }
+    });
 
     // Listener on 3D view notified when its size changes
     final JComponent view3D = (JComponent)controller.get3DView();
@@ -296,11 +222,9 @@ public class PhotoSizeAndQualityPanel extends JPanel {
     addAncestorListener(new AncestorListener() {
         public void ancestorAdded(AncestorEvent ev) {
           view3D.addComponentListener(view3DSizeListener);
-          ToolTipManager.sharedInstance().registerComponent(qualitySlider);
         }
 
         public void ancestorRemoved(AncestorEvent ev) {
-          ToolTipManager.sharedInstance().unregisterComponent(qualitySlider);
           view3D.removeComponentListener(view3DSizeListener);
         }
 
@@ -310,21 +234,6 @@ public class PhotoSizeAndQualityPanel extends JPanel {
 
     setComponentTexts(preferences);
   }
-
-  /**
-   * Returns the slider value matching a given x.
-   */
-  private float getSliderValueAt(JSlider qualitySlider, int x, UserPreferences preferences) {
-    int fastLabelOffset = 0;
-    int bestLabelOffset = 0;
-    int sliderWidth = qualitySlider.getWidth() - fastLabelOffset - bestLabelOffset;
-    return qualitySlider.getMinimum()
-        + (float)(qualitySlider.getComponentOrientation().isLeftToRight()
-                      ? x - fastLabelOffset
-                      : sliderWidth - x + bestLabelOffset)
-        / sliderWidth * (qualitySlider.getMaximum() - qualitySlider.getMinimum());
-  }
-
   /**
    * Sets the texts of the components.
    */
@@ -337,13 +246,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
         PhotoSizeAndQualityPanel.class, "applyProportionsCheckBox.text"));
     this.qualityLabel.setText(SwingTools.getLocalizedLabelText(preferences,
         PhotoSizeAndQualityPanel.class, "qualityLabel.text"));
-    this.fastQualityLabel.setText(SwingTools.getLocalizedLabelText(preferences,
-        PhotoSizeAndQualityPanel.class, "fastLabel.text"));
-    if (!Component3DManager.getInstance().isOffScreenImageSupported()) {
-      this.fastQualityLabel.setEnabled(false);
-    }
-    this.bestQualityLabel.setText(SwingTools.getLocalizedLabelText(preferences,
-        PhotoSizeAndQualityPanel.class, "bestLabel.text"));
+    this.autoSize.setText(preferences.getLocalizedString(RenderJob.class, "auto.text", recommendedWidth));
   }
 
   /**
@@ -361,7 +264,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
           PhotoSizeAndQualityPanel.class, "applyProportionsCheckBox.mnemonic")).getKeyCode());
       this.qualityLabel.setDisplayedMnemonic(KeyStroke.getKeyStroke(preferences.getLocalizedString(
           PhotoSizeAndQualityPanel.class, "qualityLabel.mnemonic")).getKeyCode());
-      this.qualityLabel.setLabelFor(this.qualitySlider);
+      this.qualityLabel.setLabelFor(this.autoSize);
     }
   }
 
@@ -429,16 +332,9 @@ public class PhotoSizeAndQualityPanel extends JPanel {
         0, 3, 1, 1, 0, 0, GridBagConstraints.CENTER,
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, standardGap), 0, 0));
     this.qualityLabel.setHorizontalAlignment(labelAlignment);
-    add(this.qualitySlider, new GridBagConstraints(
+    add(this.autoSize, new GridBagConstraints(
         1, 3, 3, 1, 0, 0, GridBagConstraints.LINE_START,
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, 0), 0, 0));
-    // Fourth row
-    JPanel qualityLabelsPanel = new JPanel(new BorderLayout(20, 0));
-    qualityLabelsPanel.add(this.fastQualityLabel, BorderLayout.WEST);
-    qualityLabelsPanel.add(this.bestQualityLabel, BorderLayout.EAST);
-    add(qualityLabelsPanel, new GridBagConstraints(
-        1, 4, 3, 1, 0, 0, GridBagConstraints.CENTER,
-        GridBagConstraints.HORIZONTAL, new Insets(OperatingSystem.isWindows() ? 0 : -3, 0, 0, 0), 0, 0));
   }
 
   /**
@@ -451,7 +347,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
     this.heightSpinner.setEnabled(enabled);
     this.applyProportionsCheckBox.setEnabled(enabled);
     this.aspectRatioComboBox.setEnabled(enabled);
-    this.qualitySlider.setEnabled(enabled);
+    this.autoSize.setEnabled(enabled);
   }
 
   /**

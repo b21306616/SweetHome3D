@@ -18,12 +18,42 @@ ant -projecthelp
 ant build
 ant application
 ant jarExecutable
-java -jar .\install\Arwana3DHomeDesign-7.6.4.jar
+java -jar .\install\Arwana3DHomeDesign-7.6.5.jar
 ~~~
 
-Each build target includes its prerequisites. Use `ant` alone for the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show seven interactive offline lessons. Each uses a temporary home that survives Back and Next until the tutorial closes or the lesson is reset. Photos and videos can be saved explicitly. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
+Use `ant` alone for the executable JAR. It packages the Windows x64 Java 3D, JOGL and YafaRay libraries. Launch with `java -jar` so the JVM applies the manifest permissions. New profiles show seven interactive offline lessons. Each uses a temporary home that survives Back and Next until the tutorial closes or the lesson is reset. Photos and videos can be saved explicitly. Automatic and manual update checks are disabled. Close the running development copy before rebuilding to release Windows file locks.
 
 ## Windows packaging
+
+### Rendering runtime
+
+The installer includes an offline Blender 5.3 x64 distribution in a private `app/cycles` directory. Use a clean official distribution for packaging. The tested build was 5.3.0 revision 02f0899d78e3. The default build path is `C:\Program Files\Blender Foundation\Blender 5.3`. To use a different location, run `ant "-Dcycles.home=C:\tools\blender-5.3" windowsInstaller`. The two staging targets are for diagnostics. A release should use `windowsInstaller` to rebuild the JAR and image together.
+
+The executable JAR also recognizes `cycles\blender.exe` beside it. A developer may set `-Darwana.cycles.executable=C:\tools\blender-5.3\blender.exe` before `-jar`, or use the default build path. Force CPU mode for testing with `-Darwana.cycles.cpu=true`. The installer never needs to install a separate application or download a renderer at first launch. Review `THIRDPARTY-LICENSE-BLENDER.TXT` and arrange matching source distribution before publishing an installer.
+
+`CyclesScene` writes versioned triangle and material data from a detached home. `CyclesRenderer` starts one worker in a private temporary folder and sends one camera request per frame. After a GPU failure it starts a fresh CPU process once. Final renders share a semaphore and suspend previews. `MovieWriter` streams JPEG frames to a 64-bit QuickTime file and refuses to complete short jobs. The old JMF helper remains available to existing integrations.
+
+For a real smoke test, build the JAR and run the desktop Ant checks below. Then run these commands in PowerShell from the repository root. Leave the staging image unchanged during the run.
+
+```powershell
+$cp = 'install/Arwana3DHomeDesign-7.6.5.jar;out/desktop;out/desktop/*;out/desktop/java3d-1.6/*'
+$engine = Join-Path $PWD 'install/windows/build/Arwana 3D Home Design/app/cycles/blender.exe'
+$vm = @('--enable-native-access=ALL-UNNAMED','--add-opens=java.desktop/java.awt=ALL-UNNAMED',
+    '--add-opens=java.desktop/sun.awt=ALL-UNNAMED','-Djogamp.gluegen.UseTempJarCache=false',
+    '-Djava.library.path=out/desktop/java3d-1.6/windows/amd64;out/desktop/yafaray/windows/x64',
+    "-Darwana.cycles.executable=$engine",'-cp',$cp)
+java @vm CyclesTest Studio Kitchen 384
+java @vm CyclesTest 2BedroomApartmentWithBowWindow Hall 384
+java @vm CyclesTest --examples
+java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 96
+java @vm com.eteks.sweethome3d.swing.MovieWriterTest out/cycles-test/presets.mov --presets
+# Use --sparse on NTFS volumes with room for a temporary 4 GiB file.
+java @vm com.eteks.sweethome3d.swing.MovieWriterTest out/cycles-test/index.mov --sparse
+.\test\desktop\CheckCyclesRetry.ps1
+.\test\desktop\ReviewUI.ps1 -Scenarios rendering,video,batch,rendererRecovery
+```
+
+The walkthrough renders 250 final-quality frames in the four-bedroom house. A width of 96 tests the pipeline quickly. Repeat at 1280 or 1920 on the target hardware for delivery quality. Measure total editor and worker memory, startup time, frame times and paging separately. Review a daylight and night view, transparent panes, mirrors, texture orientation and moving shadow edges. The 8 GB target still needs a physical machine test. The supplied smoke tests cannot certify photorealism for arbitrary imported assets.
 
 The full JDK supplies jpackage and jlink. Building the installer also requires WiX Toolset 6.0.2 with its matching UI and Util extensions. Verify them with the two WiX commands below.
 
@@ -40,9 +70,9 @@ Keep the entire application directory together. The launcher uses its private Ja
 ant windowsInstaller
 ~~~
 
-The unsigned installer at `install/Arwana3DHomeDesign-7.6.4-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses an **Arwana 3D Home Design** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
+The unsigned installer at `install/Arwana3DHomeDesign-7.6.5-windows.exe` requests administrator rights. Windows may display a publisher warning. The machine-wide installation uses an **Arwana 3D Home Design** directory under Program Files and a matching Start menu group. It adds Open with entries for SH3D, SH3X, SH3F, SH3L, SH3T and SH3P without assigning default handlers.
 
-Version 7.6.4 uses the previous JDK 25 development installer's upgrade ID. An in-place upgrade still needs a disposable VM test. The JAR and EXE share the same per-user profile. Keep the existing profile path, package names and file associations stable so upgrades can reuse settings, libraries and recovery files. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
+Version 7.6.5 uses the previous JDK 25 development installer's upgrade ID. An in-place upgrade still needs a disposable VM test. The JAR and EXE share the same per-user profile. Keep the existing profile path, package names and file associations stable so upgrades can reuse settings, libraries and recovery files. Opening a document and saving it still changes that document. Use a copy for compatibility tests.
 
 ## Verification and troubleshooting
 

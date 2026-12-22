@@ -152,7 +152,12 @@ public class PhotoController extends AbstractPhotoController {
     if (this.home != null) {
       super.updateProperties();
       setTime(this.home.getCamera().getTime());
-      setLens(this.home.getCamera().getLens());
+      readingSettings = true;
+      try {
+        setLens(this.home.getCamera().getLens());
+      } finally {
+        readingSettings = false;
+      }
       String renderer = this.home.getCamera().getRenderer();
       if (renderer == null) {
         renderer = this.preferences.getPhotoRenderer();
@@ -219,9 +224,9 @@ public class PhotoController extends AbstractPhotoController {
       String oldRenderer = this.renderer;
       this.renderer = renderer;
       this.propertyChangeSupport.firePropertyChange(Property.RENDERER.name(), oldRenderer, renderer);
-      this.home.getTopCamera().setRenderer(this.renderer);
-      this.home.getObserverCamera().setRenderer(this.renderer);
       if (updatePreferences) {
+        this.home.getTopCamera().setRenderer(this.renderer);
+        this.home.getObserverCamera().setRenderer(this.renderer);
         this.preferences.setPhotoRenderer(renderer);
       }
     }
