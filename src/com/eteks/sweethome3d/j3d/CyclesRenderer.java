@@ -14,9 +14,9 @@ import javax.imageio.ImageIO;
 import com.eteks.sweethome3d.model.*;
 import com.eteks.sweethome3d.viewcontroller.Object3DFactory;
 
-/** One private, persistent Cycles session. Never loads native code in the editor VM. */
+/** One private, persistent Cycles session. The renderer itself runs outside the editor VM. */
 public final class CyclesRenderer extends AbstractPhotoRenderer {
-  public enum Pass { MOTION, DETAIL, DRAFT, STILL, FINAL }
+  public enum Pass { MOTION, DETAIL, DRAFT, STILL, LOW, MEDIUM, HIGH, FINAL }
   private static final Set<Process> PROCESSES = ConcurrentHashMap.newKeySet();
   static {
     Runtime.getRuntime().addShutdownHook(new Thread(() -> PROCESSES.forEach(Process::destroyForcibly),
@@ -33,6 +33,23 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
   private Runnable onCpuRetry = () -> { };
   public void onCpuRetry(Runnable action) { this.onCpuRetry = action; }
   private boolean gpu;
+  private boolean monitor;
+  private volatile boolean pauseRequested;
+  private volatile CyclesProgress progress;
+  private WorkerPause pauseControl;
+  private WorkerMetrics metrics;
+  private long metricsTime;
+
+  public void monitorVideo() { monitor = true; }
+  public void setPaused(boolean paused) { pauseRequested = paused; }
+  public CyclesProgress.Status status() {
+    var current = progress;
+    return current == null ? null : current.status();
+  }
+  public void retryFrame() {
+    var current = progress;
+    if (current != null && (current.status().idle() || current.status().quiet())) current.retry = true;
+  }
   private boolean cpuOnly;
   private long revision;
   private volatile String diagnostic = "";
@@ -68,7 +85,12 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
   public void render(BufferedImage image, Camera camera, List<? extends Selectable> changes,
                      ImageObserver observer) throws IOException {
     if (changes != null && !changes.isEmpty()) disposeScene();
-    renderPass(image, camera, getQuality() == Quality.HIGH ? Pass.FINAL : Pass.DRAFT);
+    renderPass(image, camera, switch (getQuality()) {
+      case LOW -> Pass.LOW;
+      case MEDIUM -> Pass.MEDIUM;
+      case HIGH -> Pass.HIGH;
+      case PHOTOREALISTIC -> Pass.FINAL;
+    });
     if (observer != null) observer.imageUpdate(image, ImageObserver.ALLBITS, 0, 0, image.getWidth(), image.getHeight());
   }
 
@@ -76,6 +98,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     checkRunning();
     rendering = Thread.currentThread();
     try {
+      progress = null;
       if (work == null) {
         if (!isAvailable()) throw new FileNotFoundException("Cycles runtime is missing. Repair the Arwana installation.");
         work = Files.createTempDirectory("arwana-render-");
@@ -89,7 +112,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
         frame(image, camera, pass);
       } catch (IOException failure) {
         checkRunning();
-        if (cpuOnly || !gpu) throw failure;
+        if (cpuOnly || !gpu || failure instanceof FileSystemException) throw failure;
         closeProcess();
         cpuOnly = true;
         onCpuRetry.run();
@@ -105,7 +128,21 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     }
   }
 
+  private static final class RetryFrame extends IOException { }
+
   private void frame(BufferedImage image, Camera camera, Pass pass) throws IOException {
+    for (;;) {
+      if (monitor) progress = new CyclesProgress(System.nanoTime(), worker == null ? null : gpu ? "GPU" : "CPU");
+      try {
+        renderFrame(image, camera, pass);
+        return;
+      } catch (RetryFrame retry) {
+        closeProcess();
+      }
+    }
+  }
+
+  private void renderFrame(BufferedImage image, Camera camera, Pass pass) throws IOException {
     checkRunning();
     if (worker == null) start();
     int width = image.getWidth(), height = image.getHeight();
@@ -135,10 +172,12 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     int cores = Runtime.getRuntime().availableProcessors();
     int threads = getQuality() == Quality.LOW ? Math.max(1, cores / 2) : Math.max(1, cores - 2);
     gpu = !cpuOnly;
-    var builder = new ProcessBuilder(executable().toString(), "--background", "--factory-startup",
-        "--disable-autoexec", "--offline-mode", "--threads", Integer.toString(threads),
-        "--python-exit-code", "9", "--python", work.resolve("worker.py").toString(),
-        "--", cpuOnly ? "cpu" : "auto").directory(work.toFile()).redirectErrorStream(true);
+    var args = new ArrayList<>(List.of(executable().toString(), "--background", "--factory-startup",
+        "--disable-autoexec", "--offline-mode", "--threads", Integer.toString(threads)));
+    if (monitor) Collections.addAll(args, "--log", "render", "--log-level", "info");
+    Collections.addAll(args, "--python-exit-code", "9", "--python", work.resolve("worker.py").toString(),
+        "--", cpuOnly ? "cpu" : "auto");
+    var builder = new ProcessBuilder(args).directory(work.toFile()).redirectErrorStream(true);
     builder.environment().put("BLENDER_USER_RESOURCES", work.resolve("profile").toString());
     builder.environment().put("PYTHONUTF8", "1");
     builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
@@ -147,6 +186,12 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     process.onExit().thenRun(() -> PROCESSES.remove(process));
     worker = process;
     if (stopped) { process.destroyForcibly(); checkRunning(); }
+    if (monitor) {
+      pauseControl = WorkerPause.attach(process);
+      metrics = new WorkerMetrics(process.toHandle(), gpu);
+      metricsTime = System.nanoTime();
+      metrics.sample(metricsTime);
+    }
     requests = process.outputWriter(StandardCharsets.UTF_8);
     var queue = new LinkedBlockingQueue<String>();
     responses = queue;
@@ -156,6 +201,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
         String line;
         while ((line = output.readLine()) != null) {
           if (line.startsWith("ARWANA1 ")) queue.add(line.substring(8));
+          else if (monitor && line.contains("| Fra:") && line.contains(" render ")) queue.add("LOG " + line);
           else if (!line.isBlank() && !line.startsWith("Blender ") && !line.startsWith("Error: Python:")) {
             String message = diagnostic + "\n" + line;
             diagnostic = message.substring(Math.max(0, message.length() - 900));
@@ -172,9 +218,15 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     for (;;) {
       checkRunning();
       try {
-        String response = responses.poll(30, TimeUnit.MINUTES);
+        if (monitor) updateProgress();
+        String response = responses.poll(400, TimeUnit.MILLISECONDS);
+        if (response == null && worker.isAlive()) continue;
+        if (response == null) throw new IOException("Cycles exited. " + diagnostic);
         if (expected.equals(response)) return;
-        if (response == null) throw new IOException("Cycles timed out");
+        if (monitor) progress.message(response, System.nanoTime());
+        if (response.startsWith("LOG ") || response.equals("SAVING")) continue;
+        if (response.startsWith("STORAGE "))
+          throw new FileSystemException("frame.png", null, response.substring(8));
         if (response.startsWith("DEVICE ")) gpu = response.endsWith("GPU");
         else throw new IOException("Cycles did not complete the render. " + diagnostic);
       } catch (InterruptedException ex) {
@@ -182,6 +234,29 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
         throw new InterruptedIOException("Render stopped");
       }
     }
+  }
+
+  private void updateProgress() throws IOException, InterruptedException {
+    long now = System.nanoTime();
+    if (now - metricsTime >= TimeUnit.SECONDS.toNanos(1)) {
+      metrics.sample(now);
+      metricsTime = now;
+    }
+    if (progress.retry) throw new RetryFrame();
+    if (pauseRequested && pauseControl != null && pauseControl.suspend()) {
+      try {
+        while (pauseRequested && worker.isAlive()) {
+          checkRunning();
+          progress.tick(System.nanoTime(), -1, -1, false, true);
+          Thread.sleep(150);
+        }
+      } finally {
+        if (!pauseControl.resume() && worker.isAlive()) throw new RetryFrame();
+      }
+      metricsTime = now = System.nanoTime();
+      metrics.sample(now);
+    }
+    progress.tick(now, metrics.cpu(), gpu ? metrics.gpu() : -1, metrics.active(), false);
   }
 
   private void checkRunning() throws InterruptedIOException {
@@ -211,6 +286,8 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     } catch (IOException ignored) {
       // The worker may have closed its input first.
     } finally {
+      if (pauseControl != null) { pauseControl.close(); pauseControl = null; }
+      if (metrics != null) { metrics.close(); metrics = null; }
       if (interrupted) Thread.currentThread().interrupt();
     }
   }
@@ -218,12 +295,33 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
   private synchronized void disposeScene() {
     closeProcess();
     if (work == null) return;
-    try (var files = Files.walk(work)) {
-      for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
-    } catch (IOException ex) {
+    // Windows can keep the worker's current directory locked briefly after exit.
+    // Close the directory stream before removing the directory itself.
+    boolean interrupted = Thread.interrupted();
+    try {
+      for (int attempt = 0; ; attempt++) {
+        try {
+          List<Path> paths;
+          try (var files = Files.walk(work)) {
+            paths = files.sorted(Comparator.reverseOrder()).toList();
+          }
+          for (Path path : paths) Files.deleteIfExists(path);
+          break;
+        } catch (FileSystemException ex) {
+          if (attempt == 3) throw ex;
+          try {
+            Thread.sleep(75L << attempt);
+          } catch (InterruptedException stopped) {
+            interrupted = true;
+          }
+        }
+      }
+    } catch (IOException | UncheckedIOException ex) {
       System.err.println("Cannot remove Cycles temporary files: " + ex);
+    } finally {
+      work = null;
+      if (interrupted) Thread.currentThread().interrupt();
     }
-    work = null;
   }
 
   @Override

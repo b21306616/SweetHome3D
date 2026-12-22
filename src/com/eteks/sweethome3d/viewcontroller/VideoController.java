@@ -53,7 +53,6 @@ public class VideoController implements Controller {
   private int                         frameRate;
   private int                         width;
   private int                         height;
-  private int                         quality;
   private float                       speed;
   private List<Camera>                cameraPath;
   private long                        time;
@@ -69,6 +68,8 @@ public class VideoController implements Controller {
     this.viewFactory = viewFactory;
     this.contentManager = contentManager;
     this.propertyChangeSupport = new PropertyChangeSupport(this);
+    ExportQualityListener.bind(preferences, UserPreferences.Property.VIDEO_EXPORT_QUALITY,
+        this.propertyChangeSupport);
 
     updateProperties();
     home.getEnvironment().addPropertyChangeListener(HomeEnvironment.Property.CEILING_LIGHT_COLOR, new HomeEnvironmentChangeListener(this));
@@ -148,14 +149,13 @@ public class VideoController implements Controller {
         && this.width == 320 && this.aspectRatio == AspectRatio.RATIO_4_3 && this.frameRate == 25) {
       if (homeEnvironment.getVideoCameraPath().isEmpty()) {
         this.aspectRatio = AspectRatio.RATIO_16_9;
-        this.width = RenderSize.width(home, true);
+        this.width = RenderSize.width(home, true, preferences);
         this.height = this.width * 9 / 16;
       } else {
         this.width = 1280;
         this.height = 960;
       }
     }
-    setQuality(homeEnvironment.getVideoQuality());
     setSpeed(homeEnvironment.getVideoSpeed());
     List<Camera> videoCameraPath = homeEnvironment.getVideoCameraPath();
     setCameraPath(videoCameraPath);
@@ -272,20 +272,15 @@ public class VideoController implements Controller {
    * Sets the rendering quality of the video.
    */
   public void setQuality(int quality) {
-    quality = Math.clamp(quality, 0, getQualityLevelCount() - 1);
-    if (this.quality != quality) {
-      int oldQuality = this.quality;
-      this.quality = quality;
-      this.propertyChangeSupport.firePropertyChange(Property.QUALITY.name(), oldQuality, quality);
-      this.home.getEnvironment().setVideoQuality(this.quality);
-    }
+    this.preferences.setVideoExportQuality(UserPreferences.ExportQuality.values()[
+        Math.clamp(quality, 0, getQualityLevelCount() - 1)]);
   }
 
   /**
    * Returns the rendering quality of the video.
    */
   public int getQuality() {
-    return this.quality;
+    return this.preferences.getVideoExportQuality().ordinal();
   }
 
   /**
@@ -316,7 +311,7 @@ public class VideoController implements Controller {
    * Returns the maximum value for quality.
    */
   public int getQualityLevelCount() {
-    return 4;
+    return UserPreferences.ExportQuality.values().length;
   }
 
   /**

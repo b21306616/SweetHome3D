@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Jar = "install/Arwana3DHomeDesign-7.6.5.jar",
-    [ValidateSet('layouts','wizards','rendererRecovery','rendering','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','exampleLock','recent','direct','recovery','broken')]
+    [ValidateSet('layouts','wizards','quality','rendererRecovery','rendering','video','batch','welcomeLanguages','session','toolbar','before','after','files','capture','locales','details','tour','example','exampleLock','recent','direct','recovery','broken')]
     [string[]]$Scenarios = @('tour','example','exampleLock','direct','recent','broken','recovery','capture','toolbar','session','batch','video','details','files','after'),
     [ValidateSet('1','1.25','1.5','1.75','2','2.5','3')]
     [string[]]$Scales = @('1'),

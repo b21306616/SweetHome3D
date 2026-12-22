@@ -208,6 +208,7 @@ public class HomeController3D implements Controller {
   public void storeCamera(String name) {
     Camera camera = (Camera)this.home.getCamera().duplicate();
     camera.setName(name);
+    camera.setProperty("arwana.viewLevel", viewLevel(this.home));
     List<Camera> homeStoredCameras = this.home.getStoredCameras();
     ArrayList<Camera> storedCameras = new ArrayList<Camera>(homeStoredCameras.size() + 1);
     storedCameras.addAll(homeStoredCameras);
@@ -236,10 +237,42 @@ public class HomeController3D implements Controller {
     this.home.setStoredCameras(storedCameras);
   }
 
+  /** Store the displayed floor range with a viewpoint. Older cameras follow the current home. */
+  public static String viewLevel(Home home) {
+    if (home.getLevels().isEmpty()) return null;
+    return home.getEnvironment().isAllLevelsVisible() || home.getSelectedLevel() == null
+        ? "*" : home.getSelectedLevel().getId();
+  }
+
+  public static String viewLevel(Home home, Camera camera, String fallback) {
+    String level = camera.getProperty("arwana.viewLevel");
+    if ("*".equals(level)) return level;
+    if (level != null) {
+      for (Level floor : home.getLevels()) {
+        if (floor.isViewable() && level.equals(floor.getId())) return level;
+      }
+    }
+    return fallback;
+  }
+
+  /** A render snapshot has no visibility listeners. Apply the same floor range there. */
+  public static void displayViewLevel(Home home, String level) {
+    if (level == null) return;
+    boolean all = "*".equals(level);
+    boolean visible = true;
+    for (Level floor : home.getLevels()) {
+      if (floor.getId().equals(level)) home.setSelectedLevel(floor);
+      floor.setVisible(visible);
+      if (!all && floor.getId().equals(level)) visible = false;
+    }
+    home.getEnvironment().setAllLevelsVisible(all);
+  }
+
   /**
    * Switches to observer or top camera and move camera to the values as the current camera.
    */
   public void goToCamera(Camera camera) {
+    displayViewLevel(this.home, viewLevel(this.home, camera, null));
     if (camera instanceof ObserverCamera) {
       viewFromObserver();
     } else {

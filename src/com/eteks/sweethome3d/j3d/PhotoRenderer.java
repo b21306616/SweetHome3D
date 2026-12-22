@@ -312,8 +312,9 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
         Level roomLevel = room.getLevel();
         if (room.isCeilingVisible()
             && (roomLevel == null || roomLevel.isViewableAndVisible())) {
-          float xCenter = room.getXCenter();
-          float yCenter = room.getYCenter();
+          var center = ceilingLightCenter(room);
+          float xCenter = center.x;
+          float yCenter = center.y;
 
           double smallestDistance = Float.POSITIVE_INFINITY;
           float roomElevation = roomLevel != null
@@ -357,7 +358,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
               power * (ceillingLightColor & 0xFF) / 0xD0 * (this.homeLightColor & 0xFF) / 255);
           this.sunflow.parameter("center", new Point3(xCenter, roomHeight - 25, yCenter));
           this.sunflow.parameter("radius", 20f);
-          this.sunflow.parameter("samples", 4);
+          this.sunflow.parameter("samples", lightSamples(4));
           this.sunflow.light(UUID.randomUUID().toString(), "sphere");
         }
       }
@@ -547,7 +548,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
             new Vector3((float)Math.sin(compass.getNorthDirection()), 0, (float)Math.cos(compass.getNorthDirection())));
         this.sunflow.parameter("sundir", new Vector3(sunDirection [0], sunDirection [1], sunDirection [2]));
         this.sunflow.parameter("turbidity", 6f);
-        this.sunflow.parameter("samples", this.useSunskyLight ? 12 : 0);
+        this.sunflow.parameter("samples", this.useSunskyLight ? lightSamples(12) : 0);
         this.sunSkyLightName = UUID.randomUUID().toString();
         this.sunflow.light(this.sunSkyLightName, "sunsky");
       }
@@ -571,7 +572,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
           (this.homeLightColor & 0xFF) * sunPower * (float)Math.sqrt(sunColor [2]));
       this.sunflow.parameter("center", new Point3(1000000 * sunDirection [0], 1000000 * sunDirection [1], 1000000 * sunDirection [2]));
       this.sunflow.parameter("radius", 10000f);
-      this.sunflow.parameter("samples", 4);
+      this.sunflow.parameter("samples", lightSamples(4));
       this.sunLightName = UUID.randomUUID().toString();
       this.sunflow.light(this.sunLightName, "sphere");
 
@@ -592,7 +593,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
     if ("path".equals(globalIllumination)) {
       this.sunflow.parameter("gi.engine", "path");
       // At least four camera samples per pixel at the high preset, each with indirect paths.
-      this.sunflow.parameter("gi.path.samples", 16);
+      this.sunflow.parameter("gi.path.samples", Integer.parseInt(getRenderingParameterValue("pathSamples")));
       this.sunflow.options(SunflowAPI.DEFAULT_OPTIONS);
     }
 
@@ -698,7 +699,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
   private boolean isSilkShaderUsed(AbstractPhotoRenderer.Quality quality) {
     // SunFlow produce too much white spots when silk shader is used with sun sky light
     // so use this shader only when observer is used
-    boolean silk = !this.useSunskyLight && quality == AbstractPhotoRenderer.Quality.HIGH;
+    boolean silk = !this.useSunskyLight && quality.detailedMaterials();
     String shininessShader = getRenderingParameterValue("shininessShader");
     if ("glossy".equals(shininessShader)) {
       silk = false;
@@ -1454,7 +1455,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
             lightSourceLocation.y,
             lightSourceLocation.z));
     this.sunflow.parameter("radius", lightRadius);
-    this.sunflow.parameter("samples", 4);
+    this.sunflow.parameter("samples", lightSamples(4));
     this.sunflow.light(UUID.randomUUID().toString(), "sphere");
   }
 
@@ -1472,7 +1473,7 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
    * A SunFlow display that updates an existing image.
    * Implementation mostly copied from org.sunflow.system.ImagePanel.
    */
-  private static final class BufferedImageDisplay implements Display {
+  private final class BufferedImageDisplay implements Display {
     private static final int BASE_INFO_FLAGS = ImageObserver.WIDTH | ImageObserver.HEIGHT | ImageObserver.PROPERTIES;
     private static final int [] BORDERS = {Color.RED.toRGB(), Color.GREEN.toRGB(), Color.BLUE.toRGB(),
                                            Color.YELLOW.toRGB(), Color.CYAN.toRGB(), Color.MAGENTA.toRGB(),
@@ -1518,14 +1519,21 @@ public class PhotoRenderer extends AbstractPhotoRenderer {
       for (int j = 0, index = 0; j < height; j++) {
         for (int i = 0; i < width; i++, index++) {
           this.image.setRGB(x + i, y + j,
-              data [index].copy().mul(1.0f / alpha [index]).toNonLinear().toRGBA(alpha [index]));
+              pixel(data [index], alpha [index]));
         }
       }
+      tileCompleted(width, height);
       notifyObserver(ImageObserver.SOMEBITS | BASE_INFO_FLAGS, x, y, width, height);
     }
 
+    private static int pixel(Color color, float alpha) {
+      if (!(alpha > 0)) return 0;
+      float[] rgb = color.getRGB();
+      return displayPixel(rgb[0] / alpha, rgb[1] / alpha, rgb[2] / alpha, alpha);
+    }
+
     public synchronized void imageFill(int x, int y, int width, int height, Color c, float alpha) {
-      int rgba = c.copy().mul(1.0f / alpha).toNonLinear().toRGBA(alpha);
+      int rgba = pixel(c, alpha);
       for (int j = 0; j < height; j++) {
         for (int i = 0; i < width; i++) {
           this.image.setRGB(x + i, y + j, rgba);

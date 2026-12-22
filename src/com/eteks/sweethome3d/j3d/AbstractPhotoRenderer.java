@@ -61,9 +61,33 @@ import com.eteks.sweethome3d.viewcontroller.Object3DFactory;
  * @author Frédéric Mantegazza (Sun location algorithm)
  */
 public abstract class AbstractPhotoRenderer {
-  public enum Quality {LOW, HIGH}
+  public enum Quality {
+    LOW, MEDIUM, HIGH, PHOTOREALISTIC;
+
+    boolean detailedMaterials() {
+      return this == HIGH || this == PHOTOREALISTIC;
+    }
+  }
 
   private final Quality quality;
+  private volatile java.util.concurrent.atomic.LongAdder completedPixels;
+  private volatile long framePixels;
+
+  /** Tile completion for the in-process video renderers. No pixel data crosses threads. */
+  public final void beginFrameProgress(int width, int height) {
+    framePixels = (long)width * height;
+    completedPixels = new java.util.concurrent.atomic.LongAdder();
+  }
+
+  protected final void tileCompleted(int width, int height) {
+    var pixels = completedPixels;
+    if (pixels != null && width > 0 && height > 0) pixels.add((long)width * height);
+  }
+
+  public final double frameProgress() {
+    var pixels = completedPixels;
+    return pixels == null ? 0 : Math.min(1, (double)pixels.sum() / framePixels);
+  }
   private final Home    home;
 
   public AbstractPhotoRenderer(Home home, Quality quality) {
@@ -164,23 +188,66 @@ public abstract class AbstractPhotoRenderer {
    */
   public abstract void dispose();
 
+  /** The bounding-box center can lie in another room in a U-shaped or L-shaped floor plan.
+   * Keep the original center when possible, otherwise choose the widest interior span
+   * through either center axis. This also avoids placing a light in a courtyard. */
+  static java.awt.geom.Point2D.Float ceilingLightCenter(Room room) {
+    float x = room.getXCenter(), y = room.getYCenter();
+    var result = new java.awt.geom.Point2D.Float(x, y);
+    if (room.containsPoint(x, y, 0)) return result;
+    float[][] points = room.getPoints();
+    float[] crossings = new float[points.length];
+    float widest = 0;
+    for (int axis = 0; axis < 2; axis++) {
+      int other = 1 - axis;
+      float center = axis == 0 ? x : y;
+      int count = 0;
+      for (int i = 0; i < points.length; i++) {
+        float[] a = points[i], b = points[(i + 1) % points.length];
+        if ((a[axis] > center) != (b[axis] > center)) {
+          float t = (center - a[axis]) / (b[axis] - a[axis]);
+          crossings[count++] = a[other] + t * (b[other] - a[other]);
+        }
+      }
+      Arrays.sort(crossings, 0, count);
+      for (int i = 1; i < count; i += 2) {
+        float span = crossings[i] - crossings[i - 1];
+        if (span > widest) {
+          float middle = crossings[i - 1] + span / 2;
+          result.setLocation(axis == 0 ? center : middle, axis == 0 ? middle : center);
+          widest = span;
+        }
+      }
+    }
+    return result;
+  }
+
+  /** Scale direct light work without changing light placement, power or color. */
+  protected int lightSamples(int full) {
+    return switch (this.quality) {
+      case LOW -> Math.max(1, full / 4);
+      case MEDIUM -> Math.max(1, full / 2);
+      default -> full;
+    };
+  }
+
   /**
    * Returns the value of the given rendering parameter.
    */
   protected String getRenderingParameterValue(String parameterName) {
     // Try to retrieve overridden parameter value from System property
     // (for example: System property com.eteks.sweethome3d.j3d.PhotoRenderer.lowQuality.antiAliasing.min)
-    String prefixedParameter = this.quality.name().toLowerCase(Locale.ENGLISH) + "Quality." + parameterName;
     String baseName = getClass().getName();
-    String value = System.getProperty(baseName + '.' + prefixedParameter);
-    if (value != null) {
-      return value;
-    } else {
-      // Return default value stored in properties resource file
-      // (for example: property lowQuality.antiAliasing.min
-      //  in com/eteks/sweethome3d/j3d/PhotoRenderer.properties file)
-      return ResourceBundle.getBundle(baseName).getString(prefixedParameter);
+    String key = this.quality.name().toLowerCase(Locale.ENGLISH) + "Quality." + parameterName;
+    String value = System.getProperty(baseName + '.' + key);
+    if (value != null) return value;
+    ResourceBundle settings = ResourceBundle.getBundle(baseName);
+    // Only the differences from the original two profiles need to be specified.
+    if (!settings.containsKey(key)) {
+      key = (this.quality.detailedMaterials() ? "highQuality." : "lowQuality.") + parameterName;
+      value = System.getProperty(baseName + '.' + key);
     }
+    return value != null ? value : settings.getString(key);
   }
 
   /**
@@ -500,6 +567,21 @@ public abstract class AbstractPhotoRenderer {
       }
       return false;
     }
+  }
+
+  // Fixed Reinhard mapping in linear light. Keep exposure stable across video frames,
+  // including when a bright window enters the frame. Preserve values above diffuse white.
+  static int displayPixel(float red, float green, float blue, float alpha) {
+    return Math.round(Math.clamp(alpha, 0f, 1f) * 255) << 24
+        | displayChannel(red) << 16 | displayChannel(green) << 8 | displayChannel(blue);
+  }
+
+  private static int displayChannel(float radiance) {
+    if (!(radiance > 0)) return 0;
+    if (Float.isInfinite(radiance)) return 255;
+    float value = radiance / (1 + radiance);
+    return (int)Math.round(255 * (value <= .0031308 ? 12.92 * value
+        : 1.055 * Math.pow(value, 1 / 2.4) - .055));
   }
 
   /**

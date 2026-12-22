@@ -15,11 +15,21 @@
   <observerCamera attribute='observerCamera' lens='PINHOLE' x='33.312683' y='954.3807' z='160.0' yaw='-2.2210784' pitch='0.17579779' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
   <camera attribute='topCamera' lens='PINHOLE' x='697.1187' y='659.79846' z='1938.1265' yaw='28.27347' pitch='1.5707964' fieldOfView='1.0995575' time='1493294400000'/>
   <observerCamera attribute='storedCamera' name='Living room' lens='PINHOLE' x='33.312683' y='954.3807' z='160.0' yaw='-2.2210784' pitch='0.17579779' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Mezzanine' lens='PINHOLE' x='747.15405' y='1267.9856' z='410.0' yaw='-3.6510775' pitch='0.1007974' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Exterior' lens='PINHOLE' x='-345.12433' y='1951.5905' z='161.34314' yaw='-2.4509144' pitch='-0.080093406' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Bedroom #1' lens='PINHOLE' x='1260.1396' y='1288.0225' z='405.35745' yaw='-3.9710774' pitch='0.1757974' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Bedroom #2' lens='PINHOLE' x='818.73737' y='256.64645' z='405.35745' yaw='-0.8760785' pitch='0.15079772' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Bedroom #3' lens='PINHOLE' x='37.00784' y='20.821875' z='405.35745' yaw='-0.5060786' pitch='0.21079771' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
+  <observerCamera attribute='storedCamera' name='Mezzanine' lens='PINHOLE' x='747.15405' y='1267.9856' z='410.0' yaw='-3.6510775' pitch='0.1007974' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="*"/>
+  </observerCamera>
+  <observerCamera attribute='storedCamera' name='Exterior' lens='PINHOLE' x='-345.12433' y='1951.5905' z='161.34314' yaw='-2.4509144' pitch='-0.080093406' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="*"/>
+  </observerCamera>
+  <observerCamera attribute='storedCamera' name='Bedroom #1' lens='PINHOLE' x='1260.1396' y='1288.0225' z='405.35745' yaw='-3.9710774' pitch='0.1757974' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="*"/>
+  </observerCamera>
+  <observerCamera attribute='storedCamera' name='Bedroom #2' lens='PINHOLE' x='818.73737' y='256.64645' z='405.35745' yaw='-0.8760785' pitch='0.15079772' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="*"/>
+  </observerCamera>
+  <observerCamera attribute='storedCamera' name='Bedroom #3' lens='PINHOLE' x='37.00784' y='20.821875' z='405.35745' yaw='-0.5060786' pitch='0.21079771' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="*"/>
+  </observerCamera>
   <observerCamera attribute='storedCamera' name='Kitchen' lens='PINHOLE' x='23.623993' y='314.04733' z='160.0' yaw='-2.076077' pitch='0.1307978' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
   <observerCamera attribute='storedCamera' name='Hall' lens='PINHOLE' x='547.1787' y='544.4543' z='160.0' yaw='-2.2610784' pitch='0.10079772' fieldOfView='1.0995574' time='1493294400000' fixedSize='true'/>
   <level id='level0' name='1st floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>

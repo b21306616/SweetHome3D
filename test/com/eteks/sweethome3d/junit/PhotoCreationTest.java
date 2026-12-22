@@ -253,7 +253,8 @@ public class PhotoCreationTest extends ComponentTestFixture {
     JDialog videoCreationDialog = showVideoCreationPanel(this.preferences, this.homeController, frame, tester);
     // Retrieve VideoPanel components
     VideoPanel panel = (VideoPanel)TestUtilities.findComponent(videoCreationDialog, VideoPanel.class);
-    JProgressBar progressBar = (JProgressBar)TestUtilities.getField(panel, "progressBar");
+    JProgressBar progressBar = (JProgressBar)TestUtilities.findComponent(panel, JProgressBar.class);
+    assertFalse("Movie progress must be determinate from the first frame", progressBar.isIndeterminate());
     JComboBox<?> formats = (JComboBox<?>)TestUtilities.getField(panel, "videoFormatComboBox");
     JComboBox<?> engines = (JComboBox<?>)TestUtilities.getField(panel, "rendererComboBox");
     tester.invokeAndWait(() -> formats.setSelectedIndex(0));

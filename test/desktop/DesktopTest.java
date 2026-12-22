@@ -5,6 +5,7 @@ import com.eteks.sweethome3d.model.LightSource;
 import com.eteks.sweethome3d.model.Transformation;
 import com.eteks.sweethome3d.viewcontroller.AbstractPhotoController;
 import com.eteks.sweethome3d.viewcontroller.PhotoController;
+import com.eteks.sweethome3d.viewcontroller.HomeController3D;
 import com.eteks.sweethome3d.viewcontroller.VideoController;
 import java.util.List;
 import com.eteks.sweethome3d.model.ObjectProperty;
@@ -30,6 +31,8 @@ public class DesktopTest {
       BrandingTest.checkPackage();
       checkProperties();
       checkRenderDefaults();
+      com.eteks.sweethome3d.j3d.SceneFidelityTest.checkLightPosition();
+      checkStoredLevels();
       com.eteks.sweethome3d.ActivationTest.check();
       checkNotifications();
       com.eteks.sweethome3d.swing.MediaOutputTest.check();
@@ -47,16 +50,60 @@ public class DesktopTest {
     }
   }
 
+  private static void checkStoredLevels() throws Exception {
+    var home = new Home();
+    var lower = new com.eteks.sweethome3d.model.Level("Ground", 0, 12, 250);
+    var upper = new com.eteks.sweethome3d.model.Level("Upper", 262, 12, 250);
+    home.addLevel(lower);
+    home.addLevel(upper);
+    var controller = new HomeController3D(home, new DefaultUserPreferences(), null, null, null);
+    home.setSelectedLevel(upper);
+    home.setSelectedLevel(lower);
+    controller.viewFromObserver();
+    controller.storeCamera("Ground view");
+    var groundView = home.getStoredCameras().getFirst();
+    check(lower.getId().equals(HomeController3D.viewLevel(home, groundView, null)), "Missing stored floor");
+    home.setSelectedLevel(upper);
+    controller.goToCamera(groundView);
+    check(home.getSelectedLevel() == lower && !upper.isVisible(), "Wrong floor after restoring view");
+    var snapshot = home.clone();
+    HomeController3D.displayViewLevel(snapshot, "*");
+    check(snapshot.getLevels().getLast().isVisible() && !upper.isVisible(), "Snapshot changed editor");
+    HomeController3D.displayViewLevel(snapshot, HomeController3D.viewLevel(snapshot, groundView, null));
+    check(!snapshot.getLevels().getLast().isVisible(), "Batch leaked floor visibility");
+    check(HomeController3D.viewLevel(snapshot, home.getTopCamera(), "legacy").equals("legacy"),
+        "Legacy viewpoint overrode visible floors");
+  }
+
   private static void checkRenderDefaults() throws Exception {
     var folder = java.nio.file.Files.createTempDirectory("render-preferences").toFile();
     var profile = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
     var modes = com.eteks.sweethome3d.model.UserPreferences.DisplayQuality.values();
     check(profile.getDisplayQuality() == modes[0], "Missing Adaptive HD default");
+    var legacy = new Home();
+    legacy.getEnvironment().setPhotoQuality(0);
+    legacy.getEnvironment().setVideoQuality(1);
+    var still = new PhotoController(legacy, profile, null, null, null);
+    var batch = new com.eteks.sweethome3d.viewcontroller.PhotosController(legacy, profile, null, null, null);
+    var film = new VideoController(legacy, profile, null, null);
+    check(still.getQuality() == 3 && film.getQuality() == 3 && batch.getQuality() == 3,
+        "Legacy draft settings overrode new defaults");
+    var notifications = new java.util.ArrayList<Object>();
+    batch.addPropertyChangeListener(AbstractPhotoController.Property.QUALITY, e -> notifications.add(e.getNewValue()));
+    still.setQuality(2);
+    film.setQuality(0);
+    check(batch.getQuality() == 2 && notifications.equals(List.of(2)), "Photo dialogs out of sync");
+    check(legacy.getEnvironment().getPhotoQuality() == 0 && legacy.getEnvironment().getVideoQuality() == 1,
+        "Changing output preferences changed the home");
     profile.setDisplayQuality(modes[4]);
     profile.write();
     var reopened = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
     check(reopened.getDisplayQuality() == modes[4], "Lost Live priority");
     var home = new Home();
+    check(new PhotoController(home, reopened, null, null, null).getQuality() == 2
+        && new VideoController(home, reopened, null, null).getQuality() == 0,
+        "Export preferences lost after restart or switching homes");
+    com.eteks.sweethome3d.swing.PreviewPolicyTest.check();
     var env = home.getEnvironment();
     int before = env.getPhotoWidth(), videoWidth = env.getVideoWidth();
     var prefs = new DefaultUserPreferences();

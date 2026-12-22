@@ -12,7 +12,7 @@ import com.eteks.sweethome3d.j3d.*;
 import com.eteks.sweethome3d.model.*;
 import com.eteks.sweethome3d.viewcontroller.*;
 
-/** One final-quality job. Serializing heavy jobs keeps the editor usable on shared-memory PCs. */
+/** One export with a fixed quality profile. Serializing heavy jobs keeps the editor usable on shared-memory PCs. */
 final class RenderJob implements AutoCloseable {
   private static final Semaphore SLOT = new Semaphore(1, true);
   private static final AtomicInteger EXPORTS = new AtomicInteger();
@@ -20,16 +20,66 @@ final class RenderJob implements AutoCloseable {
   private final UserPreferences preferences;
   private final Home snapshot;
   private final Object3DFactory factory;
+  private final AbstractPhotoRenderer.Quality quality;
   private final Map<String, String> replacements = new HashMap<>();
   private volatile AbstractPhotoRenderer renderer;
   private volatile boolean stopped;
+  private boolean video;
+  private volatile boolean pauseRequested;
+  private volatile boolean betweenFrames;
   private boolean acquired;
-  private String engine;
 
-  RenderJob(Component parent, UserPreferences preferences, Home snapshot, Object3DFactory factory) {
+  void monitorVideo() { video = true; }
+
+  void pause(boolean pause) {
+    pauseRequested = pause;
+    if (renderer instanceof CyclesRenderer cycles) cycles.setPaused(pause);
+  }
+
+  boolean paused() {
+    var sample = status();
+    return betweenFrames || sample != null && sample.paused();
+  }
+
+  CyclesProgress.Status status() {
+    return !betweenFrames && renderer instanceof CyclesRenderer cycles ? cycles.status() : null;
+  }
+
+  double frameProgress() {
+    var current = renderer;
+    return current == null || betweenFrames ? 0 : current.frameProgress();
+  }
+
+  void retryFrame() {
+    if (renderer instanceof CyclesRenderer cycles) cycles.retryFrame();
+  }
+
+  String selectedEngine(String name) {
+    String engine = AbstractPhotoRenderer.engine(name);
+    return replacements.getOrDefault(engine, engine);
+  }
+
+  private void waitForResume() throws InterruptedException, InterruptedIOException {
+    try {
+      while (pauseRequested) {
+        check();
+        betweenFrames = true;
+        Thread.sleep(100);
+      }
+    } finally { betweenFrames = false; }
+  }
+  private String engine;
+  private boolean observerScene;
+  private final String initialLevel;
+  private String renderedLevel;
+
+  RenderJob(Component parent, UserPreferences preferences, Home snapshot, Object3DFactory factory,
+            UserPreferences.ExportQuality preset) {
+    this.quality = AbstractPhotoRenderer.Quality.valueOf(preset.name());
     this.parent = parent;
     this.preferences = preferences;
     this.snapshot = snapshot;
+    this.initialLevel = this.renderedLevel = HomeController3D.viewLevel(snapshot);
     this.factory = factory;
     EXPORTS.incrementAndGet();
   }
@@ -60,8 +110,12 @@ final class RenderJob implements AutoCloseable {
       return false;
     }
     long pixels = (long)width * height;
-    int suggestion = RenderSize.width(home, movie);
+    int suggestion = RenderSize.width(home, movie, prefs);
     long disk = new File(System.getProperty("java.io.tmpdir")).getUsableSpace();
+    if (movie) {
+      try { disk = Math.min(disk, com.eteks.sweethome3d.VideoCheckpoint.usableSpace()); }
+      catch (IOException unavailable) { disk = 0; }
+    }
     boolean demanding = Math.max(width, height) > suggestion || pixels * 24 > Runtime.getRuntime().maxMemory() / 2
         || movie && (pixels * count / 2 + 128_000_000L > disk || count >= 250);
     return !demanding || JOptionPane.showConfirmDialog(parent,
@@ -77,8 +131,10 @@ final class RenderJob implements AutoCloseable {
   boolean frame(String requested, Camera camera, BufferedImage image) throws IOException {
     check();
     try {
+      waitForResume();
       while (!acquired) {
         acquired = SLOT.tryAcquire(100, TimeUnit.MILLISECONDS);
+        waitForResume();
         check();
       }
     } catch (InterruptedException ex) {
@@ -89,24 +145,40 @@ final class RenderJob implements AutoCloseable {
     String selected = replacements.getOrDefault(original, original);
     long start = System.nanoTime();
     try {
-      if (!selected.equals(engine)) {
+      // Aerial snapshots omit ceilings. A mixed batch must rebuild when switching
+      // to or from a visitor, even when the engine itself stays the same.
+      boolean observer = camera instanceof ObserverCamera;
+      String level = HomeController3D.viewLevel(snapshot, camera, initialLevel);
+      boolean levelChanged = !Objects.equals(level, renderedLevel);
+      if (!selected.equals(engine) || observerScene != observer || levelChanged) {
         releaseRenderer();
+        if (levelChanged) {
+          HomeController3D.displayViewLevel(snapshot, level);
+          renderedLevel = level;
+        }
+        snapshot.setCamera(camera);
+        observerScene = observer;
         engine = selected;
-        renderer = AbstractPhotoRenderer.createInstance(selected, snapshot, factory, AbstractPhotoRenderer.Quality.HIGH);
-        if (renderer instanceof CyclesRenderer cycles) cycles.onCpuRetry(this::notifyRetry);
+        renderer = AbstractPhotoRenderer.createInstance(selected, snapshot, factory, quality);
+        if (renderer instanceof CyclesRenderer cycles) {
+          cycles.onCpuRetry(this::notifyRetry);
+          if (video) cycles.monitorVideo();
+          cycles.setPaused(pauseRequested);
+        }
       }
       check();
+      if (video && !(renderer instanceof CyclesRenderer)) renderer.beginFrameProgress(image.getWidth(), image.getHeight());
       renderer.render(image, camera, null);
       check();
-      if (renderer instanceof CyclesRenderer)
-        RenderSize.record(System.nanoTime() - start, (long)image.getWidth() * image.getHeight());
+      RenderSize.record(selected, quality.name(), System.nanoTime() - start,
+          (long)image.getWidth() * image.getHeight());
       return true;
     } catch (InterruptedIOException ex) {
       throw ex;
     } catch (IOException | RuntimeException | LinkageError ex) {
       check();
       releaseRenderer();
-      if (ex instanceof java.nio.file.FileSystemException || replacements.containsKey(original))
+      if (parent == null || ex instanceof java.nio.file.FileSystemException || replacements.containsKey(original))
         throw new IOException("Render failed in " + AbstractPhotoRenderer.displayName(selected), ex);
       String alternative = ask(selected, ex);
       check();
@@ -117,7 +189,7 @@ final class RenderJob implements AutoCloseable {
 
   private void notifyRetry() {
     EventQueue.invokeLater(() -> {
-      if (stopped || !parent.isShowing()) return;
+      if (stopped || parent == null || !parent.isShowing()) return;
       JDialog notice = new JOptionPane(preferences.getLocalizedString(RenderJob.class, "retry"),
           JOptionPane.INFORMATION_MESSAGE).createDialog(parent, "Cycles");
       notice.setModal(false);
@@ -133,7 +205,7 @@ final class RenderJob implements AutoCloseable {
     for (String name : AbstractPhotoRenderer.getAvailableRenderers()) {
       if (name.equals(selected)) continue;
       try {
-        var candidate = AbstractPhotoRenderer.createInstance(name, snapshot, factory, AbstractPhotoRenderer.Quality.HIGH);
+        var candidate = AbstractPhotoRenderer.createInstance(name, snapshot, factory, quality);
         candidate.dispose();
         alternatives.add(name);
       } catch (IOException | RuntimeException ignored) { }
@@ -143,7 +215,7 @@ final class RenderJob implements AutoCloseable {
     String cancel = preferences.getLocalizedString(RenderJob.class, "cancel");
     choices.add(cancel);
     FutureTask<Integer> decision = new FutureTask<>(() -> {
-      if (stopped || !parent.isShowing()) return -1;
+      if (stopped || parent == null || !parent.isShowing()) return -1;
       JTextArea message = new JTextArea(preferences.getLocalizedString(RenderJob.class, "failed.text",
           AbstractPhotoRenderer.displayName(selected), String.valueOf(failure.getMessage())), 8, 46);
       message.setEditable(false);

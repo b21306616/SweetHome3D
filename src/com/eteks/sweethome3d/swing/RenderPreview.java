@@ -20,6 +20,7 @@ final class RenderPreview {
   private final UserPreferences preferences;
   private final Component canvas;
   private final View view;
+  private final Runnable refresh;
   private final Timer timer = new Timer(65, e -> tick());
   private final ExecutorService executor = Executors.newSingleThreadExecutor(
       Thread.ofPlatform().daemon().name("Arwana 3D preview").factory());
@@ -33,13 +34,15 @@ final class RenderPreview {
   private volatile BufferedImage overlay;
   private CyclesRenderer cycles;
   private DisplayQuality mode;
-  private long scene, pose, movement, lastMotion, changed, sampledFrame;
+  private long scene, pose, lastMotion, changed, sampledFrame;
+  private static final int COMPLETE = 3;
   private int width, height, slow, fast, level = 1, stage;
   private boolean busy, failed, suspended, closed;
   private Pass running;
   private Canvas3D surface;
 
-  RenderPreview(Home home, UserPreferences preferences, Component canvas, View view) {
+  RenderPreview(Home home, UserPreferences preferences, Component canvas, View view, Runnable refresh) {
+    this.refresh = refresh;
     this.home = home;
     this.preferences = preferences;
     this.canvas = canvas;
@@ -59,6 +62,7 @@ final class RenderPreview {
   private void clear() {
     if (overlay != null) {
       overlay = null;
+      refresh.run();
       view.repaint();
       canvas.repaint();
     }
@@ -68,13 +72,10 @@ final class RenderPreview {
     if (closed) return;
     pose++;
     stage = 0;
-    long now = System.nanoTime();
-    if (!live() || now - lastMotion > 220_000_000L) {
-      clear();
-      movement++;
-    }
-    lastMotion = now;
-    if (busy && running == Pass.STILL) release();
+    // Never let an older camera cover the current Java 3D view during a gesture.
+    clear();
+    lastMotion = System.nanoTime();
+    if (busy && (running == Pass.STILL || running == Pass.MEDIUM || running == Pass.FINAL)) release();
   }
 
   void sceneChanged() {
@@ -109,7 +110,7 @@ final class RenderPreview {
     if (slow >= 6 || fast >= 24) {
       level = Math.clamp(level + (fast >= 24 ? 1 : -1), 0, 2);
       fast = slow = 0;
-      view.setSceneAntialiasingEnable(level > 0 || mode == DisplayQuality.ENHANCED);
+      view.setSceneAntialiasingEnable(level > 0 || mode == DisplayQuality.ENHANCED || mode == DisplayQuality.LIVE_DETAIL);
     }
   }
 
@@ -120,7 +121,7 @@ final class RenderPreview {
     if (pause != suspended || mode != preferences.getDisplayQuality()) {
       suspended = pause;
       mode = preferences.getDisplayQuality();
-      view.setSceneAntialiasingEnable(level > 0 || mode == DisplayQuality.ENHANCED);
+      view.setSceneAntialiasingEnable(level > 0 || mode == DisplayQuality.ENHANCED || mode == DisplayQuality.LIVE_DETAIL);
       failed = false;
       sceneChanged();
     }
@@ -137,28 +138,24 @@ final class RenderPreview {
     long now = System.nanoTime();
     boolean moving = now - lastMotion < 240_000_000L;
     if (moving) adapt();
-    if (busy || stage == 2 || now - changed < 350_000_000L) return;
+    if (busy || stage == COMPLETE || now - changed < 350_000_000L) return;
     if (mode == DisplayQuality.ADAPTIVE || mode == DisplayQuality.ENHANCED) {
       if (!moving) raster();
       return;
     }
     if (moving && !live()) return;
     // Preserve interactive selection outlines. They belong to the native view only.
-    if (!home.getSelectedItems().isEmpty()) return;
+    var selection = home.getSelectedItems();
+    // Virtual visit may select its own plan symbol after every navigation command.
+    if (!selection.isEmpty() && !(selection.size() == 1 && selection.get(0) == home.getObserverCamera())) return;
     if (cycles == null) {
       Home snapshot = home.clone();
       cycles = new CyclesRenderer(snapshot, null, AbstractPhotoRenderer.Quality.LOW);
     }
-    Pass pass = moving ? (mode == DisplayQuality.LIVE_SMOOTH ? Pass.MOTION : Pass.DETAIL)
-                       : (stage == 0 ? Pass.DRAFT : Pass.STILL);
-    long pixels = switch (pass) {
-      case MOTION -> 320L * 180;
-      case DRAFT -> 640L * 360;
-      default -> 1920L * 1080;
-    };
-    double scale = Math.min(1, Math.sqrt((double)pixels / width / height));
-    int rw = Math.max(4, (int)Math.round(width * scale));
-    int rh = Math.max(4, (int)Math.round(height * scale));
+    if (moving && stage != 0) return;
+    Pass pass = nextPass(mode, moving, stage);
+    Dimension size = renderSize(mode, pass, width, height);
+    int rw = size.width, rh = size.height;
     CyclesRenderer session = cycles;
     Camera camera = home.getCamera().clone();
     // The interactive Java 3D pane always uses perspective, including for a saved panorama.
@@ -170,9 +167,31 @@ final class RenderPreview {
     });
   }
 
+  // In Maximum detail the sampling budget changes, never the pixel grid. A detail
+  // frame that arrives after motion stops is also the first refinement for that pose.
+  static Pass nextPass(DisplayQuality mode, boolean moving, int stage) {
+    if (mode == DisplayQuality.LIVE_DETAIL) {
+      return stage == 0 ? Pass.DETAIL : stage == 1 ? Pass.MEDIUM : Pass.FINAL;
+    }
+    if (moving) return Pass.MOTION;
+    return stage == 0 ? Pass.DRAFT : Pass.STILL;
+  }
+
+  static Dimension renderSize(DisplayQuality mode, Pass pass, int width, int height) {
+    if (mode == DisplayQuality.LIVE_DETAIL) return new Dimension(width, height);
+    long budget = switch (pass) {
+      case MOTION -> 320L * 180;
+      case DRAFT -> 640L * 360;
+      default -> 1920L * 1080;
+    };
+    double scale = Math.min(1, Math.sqrt((double)budget / width / height));
+    return new Dimension(Math.max(4, (int)Math.round(width * scale)),
+        Math.max(4, (int)Math.round(height * scale)));
+  }
+
   private void raster() {
     int quality = mode == DisplayQuality.ENHANCED ? 2 : level;
-    stage = 2;
+    stage = COMPLETE;
     if (quality == 0) return;
     double budget = quality == 1 ? 1280.0 * 720 : 1920.0 * 1080;
     double scale = Math.min(3, Math.sqrt(budget / width / height));
@@ -218,7 +237,7 @@ final class RenderPreview {
   private void submit(Pass pass, Callable<BufferedImage> work) {
     busy = true;
     running = pass;
-    long revision = scene, camera = pose, gesture = movement;
+    long revision = scene, camera = pose;
     int requestedWidth = width, requestedHeight = height;
     CyclesRenderer session = cycles;
     executor.execute(() -> {
@@ -227,11 +246,20 @@ final class RenderPreview {
         EventQueue.invokeLater(() -> {
           busy = false;
           if (closed || revision != scene || session != cycles || RenderJob.exporting()) return;
-          boolean motion = pass == Pass.MOTION || pass == Pass.DETAIL;
-          if (requestedWidth != width || requestedHeight != height || gesture != movement) return;
-          if (camera != pose && !(motion && live() && System.nanoTime() - lastMotion < 200_000_000L)) return;
+          if (requestedWidth != width || requestedHeight != height || camera != pose
+              || mode != preferences.getDisplayQuality() || !canvas.isShowing()) return;
           overlay = rendered;
-          stage = motion ? 0 : pass == Pass.DRAFT ? 1 : 2;
+          refresh.run();
+          stage = switch (pass) {
+            case MOTION -> 0;
+            case DETAIL, DRAFT -> 1;
+            case MEDIUM -> 2;
+            case null, default -> COMPLETE;
+          };
+          if (Boolean.getBoolean("arwana.tracePreview")) {
+            System.out.printf("Preview %s %s scene=%d pose=%d input=%dx%d pane=%dx%d%n",
+                mode, pass, revision, camera, rendered.getWidth(), rendered.getHeight(), width, height);
+          }
           view.repaint();
           canvas.repaint();
         });
@@ -263,6 +291,7 @@ final class RenderPreview {
     home.getCompass().removePropertyChangeListener(settings);
     canvas.removeMouseListener(picking);
     overlay = null;
+    refresh.run();
     release();
     executor.shutdown();
   }

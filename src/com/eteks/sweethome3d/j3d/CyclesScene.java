@@ -85,7 +85,8 @@ final class CyclesScene {
     if (item instanceof Room room && room.isCeilingVisible() && home.getEnvironment().getCeillingLightColor() > 0) {
       Level level = room.getLevel();
       float height = level != null ? level.getElevation() + level.getHeight() : home.getWallHeight();
-      light(new Point3f(room.getXCenter(), height - 25, room.getYCenter()),
+      var center = AbstractPhotoRenderer.ceilingLightCenter(room);
+      light(new Point3f(center.x, height - 25, center.y),
           home.getEnvironment().getCeillingLightColor(), 24, (float)Math.sqrt(room.getArea()) * .16f);
     }
     if (item instanceof HomeLight lamp && lamp.getPower() > 0 && lamp.getLightSourceMaterialNames().length == 0) {

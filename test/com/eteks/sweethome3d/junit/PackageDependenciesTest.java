@@ -75,6 +75,10 @@ public class PackageDependenciesTest extends TestCase {
       String from = fields[0].replace(ROOT + ".", "");
       String to = fields[2].replace(ROOT + ".", "");
       analyzed.add(from);
+      // The packaged JDK includes jdk.management. Only the renderer and the
+      // export size policy query its operating-system memory counters.
+      if (to.equals("com.sun.management") && fields.length > 3 && fields[3].equals("jdk.management")
+          && (from.equals("j3d") || from.equals("viewcontroller"))) continue;
       if (!from.equals(to) && !to.startsWith("java.")) {
         assertTrue(line, ALLOWED.getOrDefault(from, Set.of()).contains(to));
       }

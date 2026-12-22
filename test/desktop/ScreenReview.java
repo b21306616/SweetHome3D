@@ -153,6 +153,69 @@ public class ScreenReview {
     }
   }
 
+  private static JComboBox<?> qualityControl(JComponent panel) {
+    for (Component child : panel.getComponents()) {
+      if (child instanceof JComboBox<?> box && box.getSelectedItem() instanceof UserPreferences.ExportQuality)
+        return box;
+      if (child instanceof JComponent nested) {
+        var found = qualityControl(nested);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  static void checkExportControls() throws Exception {
+    var view = ctrl.getHomeController3D().getView();
+    var factory = new SwingViewFactory();
+    var content = new FileContentManager(prefs);
+    var photo = new PhotoController(home, prefs, view, factory, content);
+    var batch = new PhotosController(home, prefs, view, factory, content);
+    var video = new VideoController(home, prefs, factory, content);
+    for (String kind : List.of("photo", "batch", "video")) {
+      var open = new java.util.concurrent.FutureTask<JComponent>(() -> {
+        switch (kind) {
+          case "photo" -> { photo.displayView(pane); return (JComponent)photo.getView(); }
+          case "batch" -> { batch.displayView(pane); return (JComponent)batch.getView(); }
+          default -> { video.displayView(pane); return (JComponent)video.getView(); }
+        }
+      });
+      SwingUtilities.invokeAndWait(open);
+      JComponent panel = open.get();
+      Thread.sleep(600);
+      Window dialog = SwingUtilities.getWindowAncestor(panel);
+      shot(dialog, "quality-" + kind);
+      SwingUtilities.invokeAndWait(() -> {
+        var selector = qualityControl(panel);
+        int expected = kind.equals("batch") ? 2 : 3;
+        if (selector == null || selector.getItemCount() != 4 || selector.getSelectedIndex() != expected)
+          throw new AssertionError("Wrong quality choices or defaults in " + kind);
+        int w = photo.getWidth(), h = photo.getHeight(), vw = video.getWidth(), vh = video.getHeight();
+        int rate = video.getFrameRate();
+        int bw = batch.getWidth(), bh = batch.getHeight();
+        boolean modified = home.isModified();
+        for (int i : new int[] {0, 1, 3, 2}) {
+          selector.setSelectedIndex(i);
+          if (kind.equals("video") ? video.getQuality() != i || photo.getQuality() != 2
+              : photo.getQuality() != i || batch.getQuality() != i || video.getQuality() != 3)
+            throw new AssertionError("Incorrect quality binding in " + kind);
+          if (photo.getWidth() != w || photo.getHeight() != h || video.getWidth() != vw
+              || video.getHeight() != vh || video.getFrameRate() != rate || home.isModified() != modified
+              || batch.getWidth() != bw || batch.getHeight() != bh)
+            throw new AssertionError("Quality changed the home, dimensions or fps in " + kind);
+        }
+        selector.showPopup();
+      });
+      Thread.sleep(400);
+      nativeShot(dialog, "choices-" + kind);
+      SwingUtilities.invokeAndWait(() -> {
+        qualityControl(panel).hidePopup();
+        dialog.dispose();
+      });
+    }
+    System.out.println("All four export choices, independent sizes and shared photo settings passed");
+  }
+
   // These dialogs use a custom header, artwork or a list of project previews.
   // Check their packed size and placement separately on very short work areas.
   static void checkProjectDialogs() throws Exception {
@@ -178,8 +241,8 @@ public class ScreenReview {
     for (var mode : List.of(UserPreferences.DisplayQuality.ENHANCED, UserPreferences.DisplayQuality.REFINE,
                             UserPreferences.DisplayQuality.LIVE_SMOOTH, UserPreferences.DisplayQuality.LIVE_DETAIL)) {
       SwingUtilities.invokeAndWait(() -> {
-        home.setSelectedItems(List.of());
         home.setCamera(home.getObserverCamera());
+        home.setSelectedItems(List.of(home.getObserverCamera()));
         prefs.setDisplayQuality(mode);
         home.getCamera().setYaw(home.getCamera().getYaw() + .08f);
       });
@@ -248,6 +311,16 @@ public class ScreenReview {
     }
   }
 
+  static void waitFor(java.util.function.BooleanSupplier condition) throws Exception {
+    for (int i=0; i<600; i++) {
+      var result = new java.util.concurrent.FutureTask<Boolean>(condition::getAsBoolean);
+      SwingUtilities.invokeAndWait(result);
+      if (result.get()) return;
+      Thread.sleep(100);
+    }
+    throw new AssertionError("Video control timeout");
+  }
+
   static void checkMovie() throws Exception {
     File target = new File(java.nio.file.Files.createTempDirectory(dir.toPath(),"movie ").toFile(),"Studio.mov");
     var output = new FileContentManager(prefs) {
@@ -262,7 +335,7 @@ public class ScreenReview {
     SwingUtilities.invokeAndWait(() -> {
       var start = home.getCamera().clone();
       var end = start.clone();
-      end.setX(start.getX()+12);
+      end.setX(start.getX()+10);
       video.setCameraPath(List.of(start,end));
       video.displayView(pane);
       var panel = (VideoPanel)video.getView();
@@ -271,8 +344,9 @@ public class ScreenReview {
         var create = VideoPanel.class.getDeclaredField("createButton");
         var save = VideoPanel.class.getDeclaredField("saveButton");
         for (var field : List.of(format,create,save)) field.setAccessible(true);
-        ((JComboBox<?>)format.get(panel)).setSelectedIndex(0);
-        video.setQuality(0);
+        ((JComboBox<?>)format.get(panel)).setSelectedIndex(1);
+        video.setRenderer(com.eteks.sweethome3d.j3d.CyclesRenderer.class.getName());
+        video.setQuality(2);
         var saveButton = (JButton)save.get(panel);
         saveButton.addPropertyChangeListener("enabled",e -> {
           if (Boolean.TRUE.equals(e.getNewValue())) {
@@ -288,6 +362,41 @@ public class ScreenReview {
       } catch (ReflectiveOperationException ex) {
         throw new AssertionError(ex);
       }
+    });
+    var panel = (VideoPanel)video.getView();
+    var createField = VideoPanel.class.getDeclaredField("createButton");
+    createField.setAccessible(true);
+    var createButton = (JButton)createField.get(panel);
+    var bar = WelcomeTest.find(panel,JProgressBar.class,null);
+    var pause = WelcomeTest.find(panel,JButton.class,"Pause");
+    if (pause == null || bar == null) throw new AssertionError("Missing render controls");
+    waitFor(() -> pause.isEnabled() && bar.getValue() > 0);
+    SwingUtilities.invokeAndWait(() -> pause.doClick(0));
+    Thread.sleep(950);
+    shot(SwingUtilities.getWindowAncestor(panel), "video-pause");
+    if (!pause.getText().equals("Resume")) throw new AssertionError("Pause missing");
+    SwingUtilities.invokeAndWait(() -> pause.doClick(0));
+    Thread.sleep(650);
+    shot(SwingUtilities.getWindowAncestor(panel), "video-render");
+    java.nio.file.Path jobs = java.nio.file.Path.of(System.getProperty("com.eteks.sweethome3d.preferencesFolder"),"video-recovery");
+    waitFor(() -> {
+      try (var paths = java.nio.file.Files.list(jobs)) {
+        return paths.anyMatch(f -> f.resolve("frames").toFile().length() >= 8);
+      } catch (java.io.IOException unavailable) { return false; }
+    });
+    SwingUtilities.invokeAndWait(() -> createButton.doClick(0));
+    var recover = WelcomeTest.find(panel,JButton.class,"Recover video\u2026");
+    waitFor(() -> recover.isShowing() && recover.isEnabled());
+    shot(SwingUtilities.getWindowAncestor(panel), "video-stop");
+    SwingUtilities.invokeLater(() -> recover.doClick(0));
+    waitFor(() -> {
+      for (Window w : Window.getWindows()) {
+        if (w instanceof JDialog dialog && dialog.isShowing() && dialog.isModal()) {
+          JButton option = WelcomeTest.find(dialog, JButton.class, "Resume");
+          if (option != null) { option.doClick(0); return true; }
+        }
+      }
+      return false;
     });
     if (!ready.await(150,java.util.concurrent.TimeUnit.SECONDS)
         || !saved.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Movie not saved");
@@ -611,6 +720,10 @@ public class ScreenReview {
       shot(frame,"editor");
       shot((Component)plan.getView(),"plan");
       shot((Component)ctrl.getFurnitureCatalogController().getView(),"catalog");
+      if (args[1].equals("quality")) {
+        checkExportControls();
+        finish();
+      }
       if (args[1].equals("rendererRecovery")) {
         checkRendererRecovery();
         finish();

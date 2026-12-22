@@ -49,7 +49,7 @@ public abstract class AbstractPhotoController implements Controller {
   protected boolean readingSettings;
   private int                         width;
   private int                         height;
-  private int                         quality;
+  private final UserPreferences       qualityPreferences;
   private float                       view3DAspectRatio;
   private int                         ceilingLightColor;
 
@@ -59,6 +59,7 @@ public abstract class AbstractPhotoController implements Controller {
                                  ContentManager contentManager) {
     this.home = home;
     this.view3D = view3D;
+    this.qualityPreferences = preferences;
     this.contentManager = contentManager;
     this.propertyChangeSupport = new PropertyChangeSupport(this);
     this.view3DAspectRatio = 1;
@@ -67,7 +68,8 @@ public abstract class AbstractPhotoController implements Controller {
     home.getEnvironment().addPropertyChangeListener(HomeEnvironment.Property.PHOTO_WIDTH, listener);
     home.getEnvironment().addPropertyChangeListener(HomeEnvironment.Property.PHOTO_HEIGHT, listener);
     home.getEnvironment().addPropertyChangeListener(HomeEnvironment.Property.PHOTO_ASPECT_RATIO, listener);
-    home.getEnvironment().addPropertyChangeListener(HomeEnvironment.Property.PHOTO_QUALITY, listener);
+    ExportQualityListener.bind(preferences, UserPreferences.Property.PHOTO_EXPORT_QUALITY,
+        this.propertyChangeSupport);
     home.getEnvironment().addPropertyChangeListener(HomeEnvironment.Property.CEILING_LIGHT_COLOR, listener);
     updateProperties();
   }
@@ -90,7 +92,6 @@ public abstract class AbstractPhotoController implements Controller {
         ((HomeEnvironment)ev.getSource()).removePropertyChangeListener(HomeEnvironment.Property.PHOTO_WIDTH, this);
         ((HomeEnvironment)ev.getSource()).removePropertyChangeListener(HomeEnvironment.Property.PHOTO_HEIGHT, this);
         ((HomeEnvironment)ev.getSource()).removePropertyChangeListener(HomeEnvironment.Property.PHOTO_ASPECT_RATIO, this);
-        ((HomeEnvironment)ev.getSource()).removePropertyChangeListener(HomeEnvironment.Property.PHOTO_QUALITY, this);
         ((HomeEnvironment)ev.getSource()).removePropertyChangeListener(HomeEnvironment.Property.CEILING_LIGHT_COLOR, this);
       } else if (HomeEnvironment.Property.PHOTO_WIDTH.name().equals(ev.getPropertyName())) {
         controller.setWidth((Integer)ev.getNewValue(), false);
@@ -98,8 +99,6 @@ public abstract class AbstractPhotoController implements Controller {
         controller.setHeight((Integer)ev.getNewValue(), false);
       } else if (HomeEnvironment.Property.PHOTO_ASPECT_RATIO.name().equals(ev.getPropertyName())) {
         controller.setAspectRatio((AspectRatio)ev.getNewValue());
-      } else if (HomeEnvironment.Property.PHOTO_QUALITY.name().equals(ev.getPropertyName())) {
-        controller.setQuality((Integer)ev.getNewValue());
       } else if (HomeEnvironment.Property.CEILING_LIGHT_COLOR.name().equals(ev.getPropertyName())) {
         controller.setCeilingLightColor((Integer)ev.getNewValue());
       }
@@ -137,13 +136,12 @@ public abstract class AbstractPhotoController implements Controller {
     readingSettings = true;
     try {
       setAspectRatio(homeEnvironment.getPhotoAspectRatio());
-      setWidth(auto ? RenderSize.width(home, false) : homeEnvironment.getPhotoWidth(), false);
+      setWidth(auto ? RenderSize.width(home, false, qualityPreferences) : homeEnvironment.getPhotoWidth(), false);
       Float ratio = this.aspectRatio.getValue();
       setHeight(auto ? (ratio != null ? Math.round(width / ratio) : width * 3 / 4) : homeEnvironment.getPhotoHeight(), false);
     } finally {
       readingSettings = false;
     }
-    setQuality(homeEnvironment.getPhotoQuality());
     setCeilingLightColor(homeEnvironment.getCeillingLightColor());
   }
   
@@ -247,27 +245,22 @@ public abstract class AbstractPhotoController implements Controller {
    * Sets the rendering quality of the photo.
    */
   public void setQuality(int quality) {
-    quality = Math.clamp(quality, 0, getQualityLevelCount() - 1);
-    if (this.quality != quality) {
-      int oldQuality = this.quality;
-      this.quality = quality;
-      this.propertyChangeSupport.firePropertyChange(Property.QUALITY.name(), oldQuality, quality);
-      this.home.getEnvironment().setPhotoQuality(this.quality);
-    }
+    this.qualityPreferences.setPhotoExportQuality(UserPreferences.ExportQuality.values()[
+        Math.clamp(quality, 0, getQualityLevelCount() - 1)]);
   }
   
   /**
    * Returns the rendering quality of the photo.
    */
   public int getQuality() {
-    return this.quality;
+    return this.qualityPreferences.getPhotoExportQuality().ordinal();
   }
 
   /**
    * Returns the maximum value for quality.
    */
   public int getQualityLevelCount() {
-    return 4;
+    return UserPreferences.ExportQuality.values().length;
   }
   
   /**

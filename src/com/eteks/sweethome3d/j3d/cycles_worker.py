@@ -157,6 +157,20 @@ def load_room():
     return bg, sun
 
 
+# Samples, bounce limit, adaptive threshold, minimum adaptive samples, denoise.
+# Motion profiles are never used for exported photos or movie frames.
+PROFILES = {
+    "motion": (1, 3, 0, 0, False),
+    "detail": (2, 5, 0, 0, True),
+    "draft": (3, 5, 0, 0, True),
+    "still": (32, 6, .05, 4, True),
+    "low": (4, 3, 0, 0, True),
+    "medium": (16, 5, .065, 4, True),
+    "high": (48, 7, .028, 8, True),
+    "final": (128, 8, .012, 12, True),
+}
+
+
 def render(request):
     number, width, height, mode, lens, *values = request.split()
     x, y, z, yaw, pitch, fov, sx, sy, sz, clip = map(float, values)
@@ -180,15 +194,21 @@ def render(request):
     sky.inputs["Strength"].default_value = .012 + 1.15 * max(0, sy + .065) ** .48
     scene.render.resolution_x, scene.render.resolution_y = int(width), int(height)
     settings = scene.cycles
-    settings.samples = {"motion": 1, "detail": 5, "draft": 3, "still": 32, "final": 128}[mode]
-    settings.max_bounces = 8 if mode == "final" else 5
-    settings.use_denoising = mode != "motion"
-    settings.use_adaptive_sampling = mode in ("final", "still")
-    settings.adaptive_threshold = .012 if mode == "final" else .05
-    settings.adaptive_min_samples = 12 if mode == "final" else 4
+    samples, bounces, threshold, minimum, denoise = PROFILES[mode]
+    settings.samples = samples
+    settings.max_bounces = bounces
+    settings.use_denoising = denoise
+    settings.use_adaptive_sampling = threshold > 0
+    settings.adaptive_threshold = threshold
+    settings.adaptive_min_samples = minimum
     if "FINISHED" not in bpy.ops.render.render():
         raise RuntimeError("Incomplete render")
-    bpy.data.images["Render Result"].save_render(str(root / "frame.png"), scene=scene)
+    try:
+        reply("SAVING")
+        bpy.data.images["Render Result"].save_render(str(root / "frame.png"), scene=scene)
+    except (OSError, RuntimeError) as exc:
+        reply("STORAGE " + " ".join(str(exc).splitlines()))
+        raise
     reply("FRAME " + number)
 
 

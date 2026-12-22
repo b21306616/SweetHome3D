@@ -19,18 +19,29 @@ public final class CyclesTest {
   }
 
   private static void run(String[] args) throws Exception {
+    if (args.length == 2 && "--failure".equals(args[0])) {
+      checkFailure(args[1]);
+      return;
+    }
     var prefs = new DefaultUserPreferences();
     var recorder = new HomeFileRecorder(0, false, prefs, false, true, true);
-    if (args.length == 1 && args[0].equals("--examples")) {
-      Path folder = Files.createDirectories(Path.of("out", "cycles-test", "examples"));
+    boolean allViews = args.length == 1 && args[0].equals("--views");
+    if (allViews || args.length == 1 && args[0].equals("--examples")) {
+      Path folder = Files.createDirectories(Path.of("out", "cycles-test", allViews ? "views" : "examples"));
       int count = 0;
+      var blank = new java.util.ArrayList<String>();
       for (var sample : prefs.getHomeExamples()) {
         String path = ((URLContent)sample.getContent()).getURL().toString();
         var design = recorder.readHome(path);
+        if (allViews) {
+          String stem = path.substring(path.lastIndexOf('/') + 1).replace(".xml", "");
+          count += com.eteks.sweethome3d.swing.ExportMatrixTest.checkViews(design, prefs, folder, stem, blank);
+          continue;
+        }
         var sceneCamera = design.getStoredCameras().isEmpty()
             ? design.getCamera() : design.getStoredCameras().getFirst();
         design.setCamera(sceneCamera);
-        var engine = AbstractPhotoRenderer.createInstance(null, design, null, AbstractPhotoRenderer.Quality.HIGH);
+        var engine = AbstractPhotoRenderer.createInstance(null, design, null, AbstractPhotoRenderer.Quality.PHOTOREALISTIC);
         try {
           BufferedImage frame = new BufferedImage(160, 90, BufferedImage.TYPE_INT_RGB);
           engine.render(frame, sceneCamera, null);
@@ -44,7 +55,8 @@ public final class CyclesTest {
           engine.dispose();
         }
       }
-      if (count != 9) throw new AssertionError("Missing examples");
+      if (!blank.isEmpty()) throw new AssertionError("Inspect near-blank views " + blank);
+      if (count != (allViews ? 51 : 9)) throw new AssertionError("Missing examples");
       return;
     }
     String example = args.length > 0 ? args[0] : "Studio";
@@ -55,7 +67,7 @@ public final class CyclesTest {
     var home = recorder.readHome(url);
     var camera = home.getStoredCameras().stream().filter(c -> view.equals(c.getName())).findFirst().orElseThrow().clone();
     home.setCamera(home.getObserverCamera());
-    var renderer = new CyclesRenderer(home, null, AbstractPhotoRenderer.Quality.HIGH);
+    var renderer = new CyclesRenderer(home, null, AbstractPhotoRenderer.Quality.PHOTOREALISTIC);
     var retries = new java.util.concurrent.atomic.AtomicInteger();
     renderer.onCpuRetry(retries::incrementAndGet);
     Path folder = Files.createDirectories(Path.of("out", "cycles-test"));
@@ -96,6 +108,48 @@ public final class CyclesTest {
       }
     } finally {
       renderer.dispose();
+    }
+  }
+
+  // CheckCyclesRetry.ps1 supplies a test-only worker through the class path.
+  private static void checkFailure(String scenario) throws Exception {
+    var home = new com.eteks.sweethome3d.model.Home();
+    var worker = new CyclesRenderer(home, null, AbstractPhotoRenderer.Quality.HIGH);
+    worker.monitorVideo();
+    var retries = new java.util.concurrent.atomic.AtomicInteger();
+    var retrying = new java.util.concurrent.CountDownLatch(1);
+    worker.onCpuRetry(() -> {
+      retries.incrementAndGet();
+      retrying.countDown();
+    });
+    var task = new java.util.concurrent.FutureTask<java.io.IOException>(() -> {
+      try {
+        worker.render(new BufferedImage(32, 20, BufferedImage.TYPE_INT_RGB), home.getCamera(), null);
+        throw new AssertionError("Failed render reported success");
+      } catch (java.io.IOException expected) {
+        return expected;
+      }
+    });
+    try {
+      Thread.ofPlatform().start(task);
+      var seconds = java.util.concurrent.TimeUnit.SECONDS;
+      if ("cancel".equals(scenario)) {
+        if (!retrying.await(45, seconds)) throw new AssertionError("No retry");
+        Thread.sleep(1500);
+        worker.stop();
+      }
+      var ex = task.get("cancel".equals(scenario) ? 10 : 60, seconds);
+      boolean ok = switch (scenario) {
+        case "storage" -> retries.get() == 0 && ex instanceof FileSystemException;
+        case "cpu" -> retries.get() == 1 && ex.getSuppressed().length == 1;
+        case "cancel" -> retries.get() == 1 && ex instanceof java.io.InterruptedIOException;
+        default -> false;
+      };
+      if (!ok) throw new AssertionError("Failed " + scenario + " with " + retries.get() + " retries", ex);
+      System.out.println("Verified " + scenario + " failure, CPU retries " + retries.get());
+    } finally {
+      worker.stop();
+      worker.dispose();
     }
   }
 

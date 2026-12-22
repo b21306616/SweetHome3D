@@ -15,7 +15,7 @@
   <camera attribute='topCamera' lens='PINHOLE' x='589.3016' y='330.15897' z='1340.663' yaw='3.14163' pitch='1.5707964' fieldOfView='1.0995575' time='1495454400000'/>
   <observerCamera attribute='storedCamera' name='Living room' lens='PINHOLE' x='511.7588' y='641.2398' z='146.62366' yaw='-3.5322282' pitch='0.16079843' fieldOfView='1.0995575' time='1495454400000'/>
   <observerCamera attribute='storedCamera' name='Entrance' lens='PINHOLE' x='32.999115' y='412.99133' z='165.19641' yaw='-1.5722284' pitch='0.16579843' fieldOfView='1.0995575' time='1495454400000'/>
-  <observerCamera attribute='storedCamera' name='Corridor' lens='PINHOLE' x='569.00995' y='417.087' z='163.508' yaw='-1.6172284' pitch='0.2057984' fieldOfView='1.0995575' time='1495454400000'/>
+  <observerCamera attribute='storedCamera' name='Corridor' lens='PINHOLE' x='615.0' y='420.0' z='163.508' yaw='-1.6172284' pitch='0.2057984' fieldOfView='1.0995575' time='1495454400000'/>
   <observerCamera attribute='storedCamera' name='Kitchen' lens='PINHOLE' x='124.21774' y='746.1394' z='160.1311' yaw='-2.6522264' pitch='0.1857985' fieldOfView='1.0995575' time='1495454400000'/>
   <observerCamera attribute='storedCamera' name='Bedroom #1' lens='PINHOLE' x='842.45056' y='331.8428' z='158.27303' yaw='2.6277752' pitch='0.24079847' fieldOfView='1.0995575' time='1495454400000'/>
   <observerCamera attribute='storedCamera' name='Bedroom #2' lens='PINHOLE' x='589.2989' y='717.94183' z='141.55835' yaw='-2.3772242' pitch='0.24579844' fieldOfView='1.0995575' time='1495454400000'/>

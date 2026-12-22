@@ -410,6 +410,8 @@ public class FileUserPreferences extends UserPreferences {
     } catch (IllegalArgumentException ex) {
       setDisplayQuality(DisplayQuality.ADAPTIVE);
     }
+    setPhotoExportQuality(readExportQuality(preferences.get("photoExportQuality", "")));
+    setVideoExportQuality(readExportQuality(preferences.get("videoExportQuality", "")));
     setPhotoRenderer(preferences.get(PHOTO_RENDERER,  defaultPreferences.getPhotoRenderer()));
 
     setHomeExamples(defaultPreferences.getHomeExamples());
@@ -1070,6 +1072,8 @@ public class FileUserPreferences extends UserPreferences {
       preferences.remove(AUTO_COMPLETION_STRINGS + i);
     }
     preferences.put("displayQuality", getDisplayQuality().name());
+    preferences.put("photoExportQuality", getPhotoExportQuality().name());
+    preferences.put("videoExportQuality", getVideoExportQuality().name());
     String photoRenderer = getPhotoRenderer();
     if (photoRenderer != null) {
       preferences.put(PHOTO_RENDERER, photoRenderer);
@@ -1816,6 +1820,14 @@ public class FileUserPreferences extends UserPreferences {
           this.exist = true;
         }
       }
+    }
+  }
+
+  private static ExportQuality readExportQuality(String key) {
+    try {
+      return ExportQuality.valueOf(key);
+    } catch (IllegalArgumentException ex) {
+      return ExportQuality.PHOTOREALISTIC;
     }
   }
 }

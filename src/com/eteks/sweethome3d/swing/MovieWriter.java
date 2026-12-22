@@ -2,6 +2,7 @@ package com.eteks.sweethome3d.swing;
 
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.util.zip.CRC32;
 import javax.imageio.*;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
@@ -12,10 +13,20 @@ final class MovieWriter implements Closeable {
   private final long[] offsets;
   private final int[] sizes;
   private final ImageWriter writer;
+  private RandomAccessFile journal;
   private int count;
   private long media;
 
   MovieWriter(File file, int width, int height, int fps, int frames) throws IOException {
+    this(file, width, height, fps, frames, null);
+  }
+
+  MovieWriter(File file, int width, int height, int fps, int frames, File index) throws IOException {
+    this(file, width, height, fps, frames, index, () -> false);
+  }
+
+  MovieWriter(File file, int width, int height, int fps, int frames, File index,
+              java.util.function.BooleanSupplier cancelled) throws IOException {
     this.width = width;
     this.height = height;
     this.fps = fps;
@@ -24,26 +35,60 @@ final class MovieWriter implements Closeable {
     this.writer = ImageIO.getImageWritersByFormatName("JPEG").next();
     this.out = new RandomAccessFile(file, "rw");
     try {
-      out.setLength(0);
+      if (index != null) journal = new RandomAccessFile(index, "rw");
+      // Rebuild the fixed header even after interruption while patching the mdat size.
+      out.seek(0);
       atom("ftyp", () -> { tag("qt  "); integer(0); tag("qt  "); });
       media = out.getFilePointer();
       integer(1);
       tag("mdat");
       out.writeLong(0);
+      if (journal != null) recover(cancelled);
+      out.setLength(out.getFilePointer());
     } catch (IOException ex) {
       close();
       throw ex;
     }
   }
 
+  int completed() { return count; }
+
+  // Only an intact prefix of durable, checksummed chunks is reusable. Never trust a
+  // partial last record or a moov atom left by a previous attempt.
+  private void recover(java.util.function.BooleanSupplier cancelled) throws IOException {
+    byte[] buffer = new byte[65536];
+    long length = out.length();
+    long start = out.getFilePointer();
+    while (count < sizes.length && journal.getFilePointer() + 8 <= journal.length()) {
+      int size = journal.readInt(), expected = journal.readInt();
+      if (size < 4 || size > length - start) break;
+      CRC32 crc = new CRC32();
+      for (int left = size; left > 0;) {
+        if (cancelled.getAsBoolean()) throw new InterruptedIOException("Recovery stopped");
+        int n = Math.min(left, buffer.length);
+        out.readFully(buffer, 0, n);
+        crc.update(buffer, 0, n);
+        left -= n;
+      }
+      if ((int)crc.getValue() != expected) break;
+      offsets[count] = start;
+      sizes[count++] = size;
+      start += size;
+    }
+    out.seek(start);
+    journal.setLength(8L * count);
+    journal.seek(8L * count);
+  }
+
   void append(BufferedImage frame) throws IOException {
     if (count >= sizes.length || frame.getWidth() != width || frame.getHeight() != height)
       throw new IOException("Unexpected movie frame");
     long start = out.getFilePointer();
-    try (var stream = new MemoryCacheImageOutputStream(new OutputStream() {
+    CRC32 crc = new CRC32();
+    try (var stream = new MemoryCacheImageOutputStream(new java.util.zip.CheckedOutputStream(new OutputStream() {
       public void write(int b) throws IOException { out.write(b); }
       public void write(byte[] b, int off, int len) throws IOException { out.write(b, off, len); }
-    })) {
+    }, crc))) {
       writer.setOutput(stream);
       ImageWriteParam params = writer.getDefaultWriteParam();
       params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -55,6 +100,12 @@ final class MovieWriter implements Closeable {
     offsets[count] = start;
     sizes[count] = Math.toIntExact(out.getFilePointer() - start);
     if (sizes[count] < 4) throw new IOException("Empty JPEG frame");
+    if (journal != null) {
+      out.getFD().sync();
+      journal.writeInt(sizes[count]);
+      journal.writeInt((int)crc.getValue());
+      journal.getFD().sync();
+    }
     count++;
   }
 
@@ -159,6 +210,7 @@ final class MovieWriter implements Closeable {
 
   public void close() throws IOException {
     writer.dispose();
-    out.close();
+    try { out.close(); }
+    finally { if (journal != null) journal.close(); }
   }
 }

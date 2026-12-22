@@ -598,7 +598,7 @@ public class PhotosPanel extends JPanel implements DialogView {
       home.setSelectedItems(emptySelection);
       this.photosCancelled = false;
       this.photosRunning = true;
-      this.activeRenderer = new RenderJob(this, preferences, home, object3dFactory);
+      this.activeRenderer = new RenderJob(this, preferences, home, object3dFactory, preferences.getPhotoExportQuality());
       Thread.ofPlatform().name("Render photos").start(() ->
           computePhotos(home, cameraFiles, width, height, format, preferred));
     }

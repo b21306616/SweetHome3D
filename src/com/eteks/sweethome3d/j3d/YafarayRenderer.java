@@ -406,8 +406,9 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
         Level roomLevel = room.getLevel();
         if (room.isCeilingVisible()
             && (roomLevel == null || roomLevel.isViewableAndVisible())) {
-          float xCenter = room.getXCenter();
-          float yCenter = room.getYCenter();
+          var center = ceilingLightCenter(room);
+          float xCenter = center.x;
+          float yCenter = center.y;
 
           double smallestDistance = Float.POSITIVE_INFINITY;
           float roomElevation = roomLevel != null
@@ -453,7 +454,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
           params.put("power", Math.sqrt(room.getArea()) / 3);
           params.put("from", new float [] {xCenter, -yCenter, roomHeight - 25});
           params.put("radius", 20f);
-          params.put("samples", 4);
+          params.put("samples", lightSamples(4));
           createLight(UUID.randomUUID().toString(), params);
         }
       }
@@ -600,7 +601,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
         params.put("from", new float [] {sunDirection [0], -sunDirection [2], sunDirection [1]});
         params.put("turbidity", 6f);
         params.put("power", 1.5f);
-        params.put("light_samples", 12);
+        params.put("light_samples", lightSamples(12));
         params.put("background_light", this.useSunskyLight);
         createBackground("background", params);
       }
@@ -616,7 +617,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
       params.put("power", sunPower);
       params.put("from", new float [] {1000000 * sunDirection [0], -1000000 * sunDirection [2], 1000000 * sunDirection [1]});
       params.put("radius", 10000f);
-      params.put("samples", 4);
+      params.put("samples", lightSamples(4));
       createLight("sun", params);
     }
 
@@ -647,7 +648,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
                         (sunColor [0] + sunColor [2]) / 100,
                         (sunColor [0] + sunColor [1]) / 100, 1f});
       params.put("AO_distance", 1f);
-      params.put("AO_samples", 4);
+      params.put("AO_samples", lightSamples(4));
       params.put("do_AO", true);
     }
     createIntegrator("integrator", params);
@@ -759,7 +760,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
    * Returns <code>true</code> if silk shader should be used.
    */
   private boolean isSilkShaderUsed(Quality quality) {
-    boolean silk = !this.useSunskyLight && quality == Quality.HIGH;
+    boolean silk = !this.useSunskyLight && quality.detailedMaterials();
     String shininessShader = getRenderingParameterValue("shininessShader");
     if ("glossy".equals(shininessShader)) {
       silk = false;
@@ -1335,7 +1336,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
             params.put("color", new float [] {
                 lightSourceRadiance.getX(), lightSourceRadiance.getY(), lightSourceRadiance.getZ(), 1});
             params.put("power", 10 * lightPower * lightPower);
-            params.put("samples", 64);
+            params.put("samples", lightSamples(64));
             createLight(objectNameBase, params);
             return new String [] {objectNameBase};
           } else if (!transparent) {
@@ -1669,7 +1670,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
         -lightSourceLocation.getZ(),
         lightSourceLocation.getY()});
     params.put("radius", lightRadius);
-    params.put("samples", 4);
+    params.put("samples", lightSamples(4));
     createLight(UUID.randomUUID().toString(), params);
   }
 
@@ -1686,7 +1687,7 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
   /**
    * An image output that updates an existing image.
    */
-  private static final class BufferedImageOutput implements ImageOutput {
+  private final class BufferedImageOutput implements ImageOutput {
     private static final int BASE_INFO_FLAGS = ImageObserver.WIDTH | ImageObserver.HEIGHT | ImageObserver.PROPERTIES;
     private static final int [] BORDERS = {Color.RED.getRGB(), Color.GREEN.getRGB(), Color.BLUE.getRGB(),
                                            Color.YELLOW.getRGB(), Color.CYAN.getRGB(), Color.MAGENTA.getRGB(),
@@ -1701,11 +1702,16 @@ public class YafarayRenderer extends AbstractPhotoRenderer {
     }
 
     public void setPixel(int x, int y, float r, float g, float b, float a, boolean hasAlpha) {
-      this.image.setRGB(x, y, new Color(Math.clamp(r, 0f, 1f), Math.clamp(g, 0f, 1f),
-          Math.clamp(b, 0f, 1f), Math.clamp(a, 0f, 1f)).getRGB());
+      this.image.setRGB(x, y, displayPixel(linear(r), linear(g), linear(b), hasAlpha ? a : 1f));
+    }
+
+    // The native output callback supplies extended sRGB, including highlights above 1.
+    private static float linear(float channel) {
+      return channel <= .04045f ? channel / 12.92f : (float)Math.pow((channel + .055) / 1.055, 2.4);
     }
 
     public void flushArea(int x0, int y0, int x1, int y1) {
+      tileCompleted(x1 - x0, y1 - y0);
       notifyObserver(ImageObserver.SOMEBITS | BASE_INFO_FLAGS, x0, y0, x1 - x0, y1 - y0);
     }
 

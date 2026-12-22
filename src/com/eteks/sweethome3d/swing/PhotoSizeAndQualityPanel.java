@@ -65,7 +65,8 @@ public class PhotoSizeAndQualityPanel extends JPanel {
   private JSpinner                      heightSpinner;
   private JCheckBox                     applyProportionsCheckBox;
   private JComboBox<AspectRatio> aspectRatioComboBox;
-  private JLabel                        qualityLabel;
+  private JLabel                qualityLabel;
+  private ExportQualityComboBox qualityComboBox;
   private javax.swing.JButton           autoSize;
   private int                           recommendedWidth;
 
@@ -200,7 +201,14 @@ public class PhotoSizeAndQualityPanel extends JPanel {
         });
 
     this.qualityLabel = new JLabel();
-    this.recommendedWidth = com.eteks.sweethome3d.viewcontroller.RenderSize.width(home, false);
+    this.qualityComboBox = new ExportQualityComboBox(preferences, controller::getQuality, controller::setQuality);
+    this.qualityLabel.setLabelFor(this.qualityComboBox);
+    controller.addPropertyChangeListener(AbstractPhotoController.Property.QUALITY, event -> {
+      qualityComboBox.refresh();
+      recommendedWidth = com.eteks.sweethome3d.viewcontroller.RenderSize.width(home, false, preferences);
+      autoSize.setText(preferences.getLocalizedString(RenderJob.class, "auto.text", recommendedWidth));
+    });
+    this.recommendedWidth = com.eteks.sweethome3d.viewcontroller.RenderSize.width(home, false, preferences);
     this.autoSize = new javax.swing.JButton();
     this.autoSize.addActionListener(ev -> {
       int oldWidth = controller.getWidth();
@@ -264,7 +272,6 @@ public class PhotoSizeAndQualityPanel extends JPanel {
           PhotoSizeAndQualityPanel.class, "applyProportionsCheckBox.mnemonic")).getKeyCode());
       this.qualityLabel.setDisplayedMnemonic(KeyStroke.getKeyStroke(preferences.getLocalizedString(
           PhotoSizeAndQualityPanel.class, "qualityLabel.mnemonic")).getKeyCode());
-      this.qualityLabel.setLabelFor(this.autoSize);
     }
   }
 
@@ -324,6 +331,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
     JPanel proportionsPanel = new JPanel();
     proportionsPanel.add(this.applyProportionsCheckBox);
     proportionsPanel.add(this.aspectRatioComboBox);
+    proportionsPanel.add(this.autoSize);
     add(proportionsPanel, new GridBagConstraints(
         0, 1, 4, 1, 0, 0, GridBagConstraints.CENTER,
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, 0), 0, 0));
@@ -332,7 +340,7 @@ public class PhotoSizeAndQualityPanel extends JPanel {
         0, 3, 1, 1, 0, 0, GridBagConstraints.CENTER,
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, standardGap), 0, 0));
     this.qualityLabel.setHorizontalAlignment(labelAlignment);
-    add(this.autoSize, new GridBagConstraints(
+    add(this.qualityComboBox, new GridBagConstraints(
         1, 3, 3, 1, 0, 0, GridBagConstraints.LINE_START,
         GridBagConstraints.HORIZONTAL, new Insets(0, 0, 0, 0), 0, 0));
   }
@@ -346,8 +354,9 @@ public class PhotoSizeAndQualityPanel extends JPanel {
     this.widthSpinner.setEnabled(enabled);
     this.heightSpinner.setEnabled(enabled);
     this.applyProportionsCheckBox.setEnabled(enabled);
-    this.aspectRatioComboBox.setEnabled(enabled);
+    this.aspectRatioComboBox.setEnabled(enabled && this.applyProportionsCheckBox.isSelected());
     this.autoSize.setEnabled(enabled);
+    this.qualityComboBox.setEnabled(enabled);
   }
 
   /**

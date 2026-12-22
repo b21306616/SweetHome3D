@@ -159,11 +159,15 @@ public final class StudioTheme {
     return fit(content,owner,0);
   }
 
+  static int contentHeight(Rectangle screen) {
+    return screen.height - Math.round(158 * textScale);
+  }
+
   static JComponent fit(JComponent content, Component owner, int headerHeight) {
     Rectangle screen = workArea(owner);
     Dimension d = content.getPreferredSize();
     int width = Math.max(280, screen.width - Math.round(100*textScale));
-    int height = Math.max(80, screen.height - Math.round(158*textScale) - headerHeight);
+    int height = Math.max(80, contentHeight(screen) - headerHeight);
     if (d.width <= width && d.height <= height) return content;
     JScrollPane pane = new JScrollPane(content);
     pane.setBorder(BorderFactory.createEmptyBorder());

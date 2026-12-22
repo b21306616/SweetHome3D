@@ -369,7 +369,13 @@ public class UserPreferencesPanelTest extends TestCase {
   /**
    * Tests language changes on the GUI.
    */
-  public void testLanguageChange() {
+  public void testLanguageChange() throws Exception {
+    // The background image wizard updates its Swing document on the event thread.
+    // Building panels on the JUnit thread can deadlock layout against that update.
+    java.awt.EventQueue.invokeAndWait(this::checkLanguageChange);
+  }
+
+  private void checkLanguageChange() {
     System.setProperty("com.eteks.sweethome3d.j3d.rendererClassNames", PhotoRenderer.class.getName());
     Locale defaultLocale = Locale.getDefault();
     Locale.setDefault(Locale.US);

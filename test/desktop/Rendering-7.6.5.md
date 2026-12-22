@@ -1,5 +1,7 @@
 # Rendering verification for Arwana 7.6.5
 
+This report describes the earlier build. The [follow-up audit and results](Rendering-audit-7.6.5.md) cover the current preview, export profiles and tests.
+
 This development build uses Blender 5.3.0 x64 (02f0899d78e3) in background mode for Cycles. The Windows installer stages its own copy. The Java application remains the editor. The render service starts on demand and communicates locally. A scene edit can require re-exporting the snapshot. Camera-only updates reuse the process while it is available.
 
 ## How quality behaves

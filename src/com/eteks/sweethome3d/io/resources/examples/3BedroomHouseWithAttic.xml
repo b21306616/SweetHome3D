@@ -18,10 +18,14 @@
   <observerCamera attribute='storedCamera' name='Bedroom #2' lens='PINHOLE' x='353.6242' y='423.67896' z='396.28955' yaw='26.162064' pitch='0.22579749' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
   <observerCamera attribute='storedCamera' name='Bedroom #3' lens='PINHOLE' x='709.6086' y='304.09042' z='396.28955' yaw='21.756632' pitch='0.06579736' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
   <observerCamera attribute='storedCamera' name='2nd floor corridor' lens='PINHOLE' x='253.50363' y='326.33945' z='396.28955' yaw='22.29693' pitch='0.18579733' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Exterior' lens='PINHOLE' x='-136.01825' y='2101.5466' z='160.0' yaw='22.310034' pitch='-0.12500001' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
+  <observerCamera attribute='storedCamera' name='Exterior' lens='PINHOLE' x='-136.01825' y='2101.5466' z='160.0' yaw='22.310034' pitch='-0.12500001' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="*"/>
+  </observerCamera>
   <observerCamera attribute='storedCamera' name='Kitchen' lens='PINHOLE' x='88.54874' y='26.709824' z='154.80832' yaw='18.479628' pitch='0.1257973' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Attic' lens='PINHOLE' x='167.35632' y='550.84094' z='702.87476' yaw='16.790068' pitch='0.2268928' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
-  <observerCamera attribute='storedCamera' name='Living room' lens='PINHOLE' x='835.7778' y='22.031189' z='154.80832' yaw='19.4446' pitch='0.13579726' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
+  <observerCamera attribute='storedCamera' name='Attic' lens='PINHOLE' x='382.0' y='550.84094' z='666.0' yaw='15.87' pitch='0.2268928' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'>
+    <property name="arwana.viewLevel" value="level2"/>
+  </observerCamera>
+  <observerCamera attribute='storedCamera' name='Living room' lens='PINHOLE' x='819.5' y='46.0' z='154.80832' yaw='19.4446' pitch='0.13579726' fieldOfView='1.0995574' time='1492862400000' fixedSize='true'/>
   <level id='level0' name='1st floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
   <level id='level1' name='2nd floor' elevation='262.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
   <level id='level2' name='Attic' elevation='524.0' floorThickness='12.0' height='250.0' elevationIndex='0' visible='false'/>

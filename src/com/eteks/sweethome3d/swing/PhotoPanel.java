@@ -738,7 +738,7 @@ public class PhotoPanel extends JPanel implements DialogView {
     this.photoCreationStartTime = System.currentTimeMillis();
     this.photoCancelled = false;
     this.photoRunning = true;
-    this.photoRenderer = new RenderJob(this, preferences, home, object3dFactory);
+    this.photoRenderer = new RenderJob(this, preferences, home, object3dFactory, preferences.getPhotoExportQuality());
     Thread.ofPlatform().name("Render photo").start(() -> computePhoto(home, width, height, engine));
   }
 

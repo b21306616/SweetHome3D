@@ -9,7 +9,7 @@
   <furnitureVisibleProperty name='DEPTH'/>
   <furnitureVisibleProperty name='HEIGHT'/>
   <furnitureVisibleProperty name='VISIBLE'/>
-  <environment groundColor='FF598700' skyColor='00CCE4FC' lightColor='00D0D0D0' ceillingLightColor='00D0D0D0' photoWidth='400' photoHeight='216' photoAspectRatio='VIEW_3D_RATIO' photoQuality='2' videoWidth='320' videoAspectRatio='RATIO_4_3' videoQuality='0' videoFrameRate='25'/>
+  <environment groundColor='FF598700' skyColor='00CCE4FC' lightColor='00D0D0D0' ceillingLightColor='00D0D0D0' photoWidth='400' photoHeight='300' photoAspectRatio='VIEW_3D_RATIO' photoQuality='2' videoWidth='320' videoAspectRatio='RATIO_4_3' videoQuality='0' videoFrameRate='25'/>
   <compass x='-125.818756' y='50.0' diameter='100.0' northDirection='0.0' longitude='0.040724345' latitude='0.8528843' timeZone='Europe/Paris'/>
   <observerCamera attribute='observerCamera' lens='PINHOLE' x='160.2674' y='613.3228' z='167.51031' yaw='-38.8728' pitch='0.04420632' fieldOfView='1.012291' time='1492084800000'/>
   <camera attribute='topCamera' lens='PINHOLE' x='329.28595' y='529.2522' z='1276.0331' yaw='4.714197' pitch='1.5707964' fieldOfView='1.0995575' time='1492084800000'/>

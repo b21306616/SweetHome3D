@@ -33,6 +33,24 @@ The executable JAR also recognizes `cycles\blender.exe` beside it. A developer m
 
 `CyclesScene` writes versioned triangle and material data from a detached home. `CyclesRenderer` starts one worker in a private temporary folder and sends one camera request per frame. After a GPU failure it starts a fresh CPU process once. Final renders share a semaphore and suspend previews. `MovieWriter` streams JPEG frames to a 64-bit QuickTime file and refuses to complete short jobs. The old JMF helper remains available to existing integrations.
 
+**Display and export quality** are independent. Adaptive HD is the initial display mode. Live – Maximum detail keeps the device pixel dimensions through the 2, 16 and 128 sample Cycles passes. The latter two can finish early with adaptive sampling. A moving camera immediately exposes the interactive view and invalidates old frames. Smooth movement still allows reduced preview sizes. A selected model stays in the interactive view so it can be edited. Selecting the virtual visitor alone allows refinement.
+
+The photo and batch dialogs share a profile. Movies have a separate profile. Both initially use Photorealistic. User preferences store the enum names, and the older numeric values in home files remain readable. Changing a profile leaves dimensions, frame rate and renderer alone. Auto suggests a size separately. Camera bookmarks in multilevel homes can carry the visible floor range in `arwana.viewLevel`. A level ID means through that level and `*` means all viewable levels. Older bookmarks use the active range.
+
+### Long video renders
+
+Create video shows the active frame, playback duration, elapsed time, estimated time left for the frame and video, and the active engine. For example, 16 frames at 25 fps play for 0.64 seconds. The 8K preset processes 33,177,600 pixels per frame. Playback duration alone cannot predict render time.
+
+Cycles reports samples, tiles and render phases through the private worker log. The sample limit is an upper bound with adaptive sampling. Only the worker's completion message and an image of the requested dimensions complete a render. Sunflow and YafaRay report their finished image areas. CPU is the process share of the computer's logical processors. On Windows, GPU shows the busiest GPU engine for the Cycles process when the driver exposes it. An em dash means a reading or estimate is unavailable. The in-process engines show CPU for all of Arwana.
+
+No elapsed-time limit ends a Cycles frame. Video offers **Retry frame** after two minutes without progress or measurable activity, or after ten minutes without progress messages even if the device remains active. The second warning also covers missing measurements. Neither warning discards work automatically. A worker exit or protocol failure still follows the normal error handling and device retry rules.
+
+**Pause** holds the private Cycles process on supported Windows x64 systems. It resumes in place. If process suspension is unavailable, or for Sunflow and YafaRay, pause takes effect between frames. Active rendering time excludes pauses. **Stop** retains the saved scene and completed frames. Open **Create video → Recover video** to continue or discard a job. Recovery restores the captured camera path, quality, engine and format without modifying the open project. An unfinished frame starts again. Choosing a different engine after an error restarts the movie to avoid combining engines.
+
+Recovery stores a full local scene and a partial MOV under `%LOCALAPPDATA%\Arwana 3D Home Design\video-recovery`, or under the configured preferences directory in isolated profiles. Treat that data as private project material. Each frame is flushed before its size and CRC32 record is committed. Recovery verifies the continuous prefix before appending to the movie. Save removes the recovery record and scene after the destination copy succeeds. Closing the dialog releases the remaining working movie. Unsaved jobs stay available until saved or discarded.
+
+### Rendering checks
+
 For a real smoke test, build the JAR and run the desktop Ant checks below. Then run these commands in PowerShell from the repository root. Leave the staging image unchanged during the run.
 
 ```powershell
@@ -45,15 +63,30 @@ $vm = @('--enable-native-access=ALL-UNNAMED','--add-opens=java.desktop/java.awt=
 java @vm CyclesTest Studio Kitchen 384
 java @vm CyclesTest 2BedroomApartmentWithBowWindow Hall 384
 java @vm CyclesTest --examples
+java @vm CyclesTest --views
+java @vm com.eteks.sweethome3d.j3d.SceneFidelityTest out/render-review/fidelity
+java @vm com.eteks.sweethome3d.swing.ExportMatrixTest out/render-review/matrix 32
+java @vm com.eteks.sweethome3d.swing.ExportMatrixTest out/render-review/kitchen 96 --stills
+java @vm LiveDetailTest out/render-review/viewport
 java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 96
+java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 1280 Cycles LOW
+java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest --verify 1280 Cycles LOW
 java @vm com.eteks.sweethome3d.swing.MovieWriterTest out/cycles-test/presets.mov --presets
 # Use --sparse on NTFS volumes with room for a temporary 4 GiB file.
 java @vm com.eteks.sweethome3d.swing.MovieWriterTest out/cycles-test/index.mov --sparse
 .\test\desktop\CheckCyclesRetry.ps1
+.\test\desktop\CheckCyclesRetry.ps1 -Stall
+java @vm com.eteks.sweethome3d.j3d.CyclesProgressTest --live
+# Optional memory-intensive first-sample, pause and stop test.
+java @vm com.eteks.sweethome3d.j3d.CyclesProgressTest --8k
+$job = "out/recovery-$([guid]::NewGuid())"
+java @vm com.eteks.sweethome3d.swing.VideoRecoveryTest $job interrupt
+java @vm com.eteks.sweethome3d.swing.VideoRecoveryTest $job recover
+.\test\desktop\ReviewUI.ps1 -Scenarios quality -Scales 1,1.25,1.5,2
 .\test\desktop\ReviewUI.ps1 -Scenarios rendering,video,batch,rendererRecovery
 ```
 
-The walkthrough renders 250 final-quality frames in the four-bedroom house. A width of 96 tests the pipeline quickly. Repeat at 1280 or 1920 on the target hardware for delivery quality. Measure total editor and worker memory, startup time, frame times and paging separately. Review a daylight and night view, transparent panes, mirrors, texture orientation and moving shadow edges. The 8 GB target still needs a physical machine test. The supplied smoke tests cannot certify photorealism for arbitrary imported assets.
+The walkthrough renders 250 frames in the four-bedroom house. The default is Cycles Photorealistic. An optional engine and profile select other configurations. The 1280 example measures HD delivery at Low. Verification compares decoded frames 0, 124 and 249 with the saved originals and checks timing, repeated frames and brightness changes across the movie. The 36-case matrix uses small real frames to check all export paths. Run the native viewport test on an unlocked display without other GUI automation. See the [rendering audit](test/desktop/Rendering-audit-7.6.5.md) for measured results and remaining hardware tests.
 
 The full JDK supplies jpackage and jlink. Building the installer also requires WiX Toolset 6.0.2 with its matching UI and Util extensions. Verify them with the two WiX commands below.
 

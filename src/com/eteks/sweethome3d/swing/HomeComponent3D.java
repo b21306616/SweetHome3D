@@ -213,6 +213,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   private Collection<Selectable>                   lightScopeObjectsToUpdate;
   private volatile RenderPreview                   preview;
   private Component                                component3D;
+  private PreviewLayer                             previewLayer;
   private SimpleUniverse                           onscreenUniverse;
   private Camera                                   camera;
   // Listeners bound to home that updates 3D scene objects
@@ -401,7 +402,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
               // Bind universe to canvas3D
               onscreenUniverse.getViewer().getView().addCanvas3D(getCanvas3D());
               if (controller != null && preferences != null && projection == Projection.PERSPECTIVE) {
-                preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView());
+                preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView(),
+                    HomeComponent3D.this::refreshPreview);
               }
               component3D.setFocusable(false);
               updateNavigationPanelImage();
@@ -504,9 +506,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                 // Copy reference to navigation panel image to avoid concurrency problems
                 // if it's modified in the EDT while this method draws it
                 BufferedImage navigationPanelImage = HomeComponent3D.this.navigationPanelImage;
-                RenderPreview active = preview;
-                BufferedImage rendered = active != null ? active.image() : null;
-                if (navigationPanelImage != null || rendered != null) {
+                if (navigationPanelImage != null) {
                   if (JAVA3D_1_5) {
                     // Render trivial transparent shape to reset the possible transformation set on the last rendered texture
                     // See https://jogamp.org/bugzilla/show_bug.cgi?id=1006#c1
@@ -520,10 +520,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                     canvas3D.getGraphicsContext3D().draw(this.dummyShape);
                   }
                   J3DGraphics2D g2D = canvas3D.getGraphics2D();
-                  if (rendered != null) {
-                    g2D.drawImage(rendered, 0, 0, canvas3D.getWidth(), canvas3D.getHeight(), null);
-                  }
-                  if (navigationPanelImage != null) g2D.drawImage(navigationPanelImage, null, 0, 0);
+                  g2D.drawImage(navigationPanelImage, null, 0, 0);
                   g2D.flush(true);
                 }
               }
@@ -548,6 +545,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
         public void layoutContainer(Container parent) {
           component3D.setBounds(0, 0, Math.max(1, parent.getWidth()), Math.max(1, parent.getHeight()));
+          if (previewLayer != null) previewLayer.setBounds(component3D.getBounds());
           if (navigationPanel != null
               && navigationPanel.isVisible()) {
             // Ensure that navigationPanel is always in top corner
@@ -557,6 +555,11 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         }
       });
 
+    if (controller != null && preferences != null && this.component3D instanceof Canvas3D
+        && this.projection == Projection.PERSPECTIVE) {
+      this.previewLayer = new PreviewLayer();
+      canvasPanel.add(this.previewLayer);
+    }
     canvasPanel.add(this.component3D);
     setLayout(new GridLayout());
     add(canvasPanel);
@@ -600,6 +603,54 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
           preferencesChangeListener);
       preferences.addPropertyChangeListener(UserPreferences.Property.DEFAULT_FONT_NAME,
           preferencesChangeListener);
+    }
+  }
+
+  // J3DGraphics2D allocates its backing image in logical pixels. Going through it
+  // downsamples the Cycles result before Windows scales the whole image up again.
+  // Composite over the heavyweight canvas in Swing at the actual device scale.
+  private final class PreviewLayer extends JComponent {
+    PreviewLayer() {
+      setOpaque(true);
+      setVisible(false);
+      setFocusable(false);
+      enableEvents(java.awt.AWTEvent.MOUSE_EVENT_MASK | java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK
+          | java.awt.AWTEvent.MOUSE_WHEEL_EVENT_MASK);
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+      RenderPreview current = preview;
+      BufferedImage image = current == null ? null : current.image();
+      if (image == null) return;
+      Graphics2D g = (Graphics2D)graphics.create();
+      try {
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(image, 0, 0, getWidth(), getHeight(), null);
+        BufferedImage controls = navigationPanelImage;
+        if (controls != null && navigationPanel != null && navigationPanel.isVisible()) {
+          g.drawImage(controls, 0, 0, navigationPanel.getWidth(), navigationPanel.getHeight(), null);
+        }
+      } finally {
+        g.dispose();
+      }
+    }
+
+    @Override
+    protected void processEvent(java.awt.AWTEvent event) {
+      if (event instanceof MouseEvent mouse) {
+        // The canvas owns navigation, picking, wheel zoom and the popup menu.
+        component3D.dispatchEvent(SwingUtilities.convertMouseEvent(this, mouse, component3D));
+      } else {
+        super.processEvent(event);
+      }
+    }
+  }
+
+  private void refreshPreview() {
+    if (this.previewLayer != null) {
+      this.previewLayer.setVisible(this.preview != null && this.preview.image() != null);
+      this.previewLayer.repaint();
     }
   }
 
@@ -854,10 +905,12 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         g2D.dispose();
         // Navigation panel image ready to be displayed
         this.navigationPanelImage = updatedImage;
+        if (this.previewLayer != null) this.previewLayer.repaint();
         return;
       }
     }
     this.navigationPanelImage = null;
+    if (this.previewLayer != null) this.previewLayer.repaint();
   }
 
   /**
