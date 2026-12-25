@@ -61,6 +61,9 @@ public class HomeFileRecorderTest extends TestCase {
     // Create an empty home with a wall and a group with two pieces of furniture
     Home home1 = new Home();
     home1.setProperty("id", "home1");
+    home1.setProperty("arwana.frontYaw", "1.25");
+    home1.getTopCamera().setProperty("arwana.orbitDistance", "245.5");
+    home1.getTopCamera().setProperty("arwana.orthographic", "true");
     Wall wall = new Wall(0, 10, 100, 80, 10, home1.getWallHeight());
     wall.setProperty("id", "wall1");
     home1.addWall(wall);
@@ -100,6 +103,9 @@ public class HomeFileRecorderTest extends TestCase {
     assertNotSame("Home not loaded", home, readHome);
     assertEquals("Different home property id",
         home.getProperty("id"), readHome.getProperty("id"));
+    assertEquals("1.25", readHome.getProperty("arwana.frontYaw"));
+    assertEquals("245.5", readHome.getTopCamera().getProperty("arwana.orbitDistance"));
+    assertEquals("true", readHome.getTopCamera().getProperty("arwana.orthographic"));
     assertEquals("Home wall height",
         home.getWallHeight(), readHome.getWallHeight());
     assertEquals("Home walls wrong count",

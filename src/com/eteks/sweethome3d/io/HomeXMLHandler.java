@@ -634,6 +634,9 @@ public class HomeXMLHandler extends DefaultHandler {
       } else if ("topCamera".equals(attribute)) {
         Camera topCamera = this.home.getTopCamera();
         topCamera.setCamera(camera);
+        for (String property : camera.getPropertyNames()) {
+          topCamera.setProperty(property, camera.getProperty(property));
+        }
         topCamera.setTime(camera.getTime());
         topCamera.setLens(camera.getLens());
         topCamera.setRenderer(camera.getRenderer());

@@ -38,38 +38,32 @@
 	      <td>Virtual visit</td>
 	      </tr>
 	    </table>	 
-		<p>When <i>Aerial view</i> is selected, the 3D view displays your home 
-          in 3 dimensions seen from a top point of view. In this mode, moving 
-          the mouse to the left or to the right with its left button pressed makes 
-          the home turn around a vertical axis located at home center&nbsp;; moving 
-          the mouse forward or backward with its left button pressed makes the 
-          home turn around an horizontal axis&nbsp;; rolling the mouse wheel zooms 
-          in or out in the 3D view. <br>
-          When <i>Virtual visit </i> is selected, the 3D view displays your home 
-          in 3 dimensions seen from the point of view of a virtual visitor. In 
-          this mode, moving the mouse to the left or to the right with its left 
-          button pressed makes the visitor body turn to the left or to the right&nbsp;; 
-          moving the mouse forward or backward with its left button pressed makes 
-          the visitor head turn up or down&nbsp;; rolling the mouse wheel makes 
-          the visitor move backward or forward. <br>
-          In both modes, the <i>left arrow</i> and <i>right arrow</i> keys have 
-          the same effect as mouse lateral moves ; <i>page up</i> and <i>page 
-          down</i> keys have the same effect as mouse moves forward and backward&nbsp;; 
-          <i>up arrow</i> and <i>down arrow</i> keys have the same effect as mouse 
-          wheel. In <i>Virtual visit </i>mode, you can also use the <i>home</i> 
-          and <i>end</i> keys to move up or down the visitor's point of view, as well as 
-          the <i>alt + left arrow</i> and <i>alt + right arrow</i> keys to move it sideways.</p>
-		<table border="0" align="center" cellpadding="0" cellspacing="5">
-          <tr> 
-            <td align="center"><img src="../images/3DNavigationPanel.png" alt="3D navigation arrows" width="58" height="61"></td>
-            <td><a href="editingPreferences.html">User preferences</a> 
-                let you display or hide navigation arrows in the top left corner 
-                of the 3D view. The left, right, up and down navigation arrows 
-                have the same effect as the matching keys of the keyboard, whereas 
-                the two small up and down arrows at center have the same effect 
-                as the <i>page up</i> and <i>page down</i> keys.</td>
-          </tr>
-        </table>
+        <p><b>Aerial view.</b> Drag with the left mouse button to orbit around the current focus.
+          Point at a detail and scroll to zoom. Five wheel steps double or halve its apparent size.
+          In perspective, the camera stops just before the first solid surface.
+          Scroll through clear window glass to inspect the room beyond it.</p>
+        <p>Drag with the middle button to pan in any direction. You can also click the hand in the
+          upper left and drag with the left button. Press <i>Escape</i> or click the hand again to
+          leave the tool. Click <i>Fit home</i> beside the hand to frame all visible levels at
+          the current angle.</p>
+        <p>Click a cube face or choose <i>Front</i>, <i>Right</i>, <i>Back</i>, <i>Left</i> or
+          <i>Top</i> from the menu below the cube. These flat views keep your focus and zoom.
+          You can pan, zoom and fit the home in orthographic projection. Rotate freely to return
+          to perspective. Flat views use HD temporarily when you have selected a live or
+          photorealistic preview.</p>
+        <p>Front initially looks in from the bottom edge of the plan. To change it, look toward
+          the building from the desired side and choose <i>Set current direction as Front</i>
+          in the cube menu. This changes only the current project. <i>Reset Front</i> restores
+          the default. Top always follows the plan.</p>
+        <p><b>Virtual visit.</b> Drag with the left button to look around and use the wheel to walk.
+          Drag with the middle button to move sideways or change eye height. The straight arrows
+          walk forward and backward. The other arrows turn and tilt the view.</p>
+        <p>In both modes, click a turn or tilt arrow for a 5&deg; step or hold it to keep moving.
+          You can hide the panel in <a href="editingPreferences.html">User preferences</a>.
+          With the 3D view focused, use <i>Left</i> and <i>Right</i> to turn, <i>Page Up</i> and
+          <i>Page Down</i> to tilt, and <i>Up</i> and <i>Down</i> to move forward or backward.
+          In Virtual visit, use <i>Home</i> and <i>End</i> for eye height, and <i>Alt + Left</i>
+          and <i>Alt + Right</i> to move sideways.</p>
         <p>When <i>Virtual visit </i> is selected, a virtual visitor seen from 
           top is drawn simultaneously in the home plan. Its location and its angle 
           is updated simultaneously in the plan and 3D view with each move of 
@@ -152,10 +146,9 @@
 	  </tr>
 	  <tr valign="top">
 	    <td width="16"><p>&#149;</p></td>
-	    <td><p>The moves in the 3D view and the modification of the virtual visitor aren't considered as undoable
-	        operations, but the current position in the 3D view is <a href="savingHome.html">saved</a> in an Arwana 3D Home Design file
-	        when you choose <i>File &gt; Save</i> or <i>File &gt; Save
-	        as...</i>.</p>
+	    <td><p>Choose <i>File &gt; Save</i> to <a href="savingHome.html">save</a> the current camera,
+          focus, zoom, projection and visible levels with your home. Navigation alone does not prompt you to save.
+          Changing the Front direction marks the project as modified.</p>
 	      </td>
 	  </tr>
 	  <tr valign="top">
@@ -167,8 +160,7 @@
 	  </tr>
 	  <tr valign="top">
         <td><p>&#149;</p></td>
-        <td><p>Moving the mouse forward and backward with its left button and the <i>alt</i> key pressed has the same effect as
-            mouse wheel.</p>
+        <td><p>Hold <i>Alt</i> and drag vertically with the left button to move forward or backward along the viewing direction.</p>
         </td>
 	  </tr>
 	  <tr valign="top">
@@ -198,12 +190,10 @@
 	  </tr>
 	  <tr valign="top">
 	    <td><p>&#149;</p></td>
-	    <td><p>In <i>Aerial view</i> mode, the observer  turns around the center of the home in the 3D view and this center is automatically 
-	    	updated each time the objects are moved or resized. This behavior ensures you always see your home entirely with no way to get 
-	    	lost in the 3D view. If you want to use a point of view that won't depend on this centered mode, you may enable the 
-	    	<i>Aerial view centered on selection</i> option in the <a href="editingPreferences.html">preferences</a> pane to center the 3D 
-	    	aerial view on the selected items in the 2D plan, or  use the <i>Virtual visit</i> mode which lets you choose any point of view. 
-	    	If you want to see some rooms hidden by walls, you may also set the walls transparency in the modification pane of the 3D view.</p></td>
+	    <td><p>After you pan, zoom or rotate, the camera keeps your chosen focus while you edit.
+          To focus on a new selection, enable <i>Aerial view centered on selection</i> in
+          <a href="editingPreferences.html">User preferences</a>. Clear the selection to keep that focus,
+          or click <i>Fit home</i> to see the whole building again.</p></td>
 	  </tr>
 	  <tr valign="top">
 	    <td><p>&#149;</p></td>

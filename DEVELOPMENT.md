@@ -67,6 +67,10 @@ java @vm CyclesTest --views
 java @vm com.eteks.sweethome3d.j3d.SceneFidelityTest out/render-review/fidelity
 java @vm com.eteks.sweethome3d.swing.ExportMatrixTest out/render-review/matrix 32
 java @vm com.eteks.sweethome3d.swing.ExportMatrixTest out/render-review/kitchen 96 --stills
+foreach ($scale in 1,1.25,1.5,2) {
+    java @vm "-Dsun.java2d.uiScale=$scale" NavigationTest "out/render-review/navigation-$scale"
+    if ($LASTEXITCODE) { throw "Navigation check failed at $scale" }
+}
 java @vm LiveDetailTest out/render-review/viewport
 java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 96
 java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 1280 Cycles LOW
@@ -85,6 +89,8 @@ java @vm com.eteks.sweethome3d.swing.VideoRecoveryTest $job recover
 .\test\desktop\ReviewUI.ps1 -Scenarios quality -Scales 1,1.25,1.5,2
 .\test\desktop\ReviewUI.ps1 -Scenarios rendering,video,batch,rendererRecovery
 ```
+
+The NavigationTest window needs an unlocked desktop with enough space for the whole 800 by 500 logical pixel window and title bar at the selected scale. The test checks arrow alignment in Java 3D and Enhanced HD, quick taps, holds, zoom through glass, solid frames, panning over selected furniture, editing after Escape and reattaching a short pane. The desktop Ant suite runs the camera math and file checks without opening this window.
 
 The walkthrough renders 250 frames in the four-bedroom house. The default is Cycles Photorealistic. An optional engine and profile select other configurations. The 1280 example measures HD delivery at Low. Verification compares decoded frames 0, 124 and 249 with the saved originals and checks timing, repeated frames and brightness changes across the movie. The 36-case matrix uses small real frames to check all export paths. Run the native viewport test on an unlocked display without other GUI automation. See the [rendering audit](test/desktop/Rendering-audit-7.6.5.md) for measured results and remaining hardware tests.
 

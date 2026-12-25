@@ -13,6 +13,7 @@ import com.eteks.sweethome3d.j3d.*;
 import com.eteks.sweethome3d.j3d.CyclesRenderer.Pass;
 import com.eteks.sweethome3d.model.*;
 import com.eteks.sweethome3d.model.UserPreferences.DisplayQuality;
+import com.eteks.sweethome3d.viewcontroller.AerialView;
 
 /** EDT-owned scheduler, with one pending render at most and a read-only canvas overlay. */
 final class RenderPreview {
@@ -75,7 +76,8 @@ final class RenderPreview {
     // Never let an older camera cover the current Java 3D view during a gesture.
     clear();
     lastMotion = System.nanoTime();
-    if (busy && (running == Pass.STILL || running == Pass.MEDIUM || running == Pass.FINAL)) release();
+    if (AerialView.isParallel(home.getCamera())
+        || busy && (running == Pass.STILL || running == Pass.MEDIUM || running == Pass.FINAL)) release();
   }
 
   void sceneChanged() {
@@ -126,6 +128,9 @@ final class RenderPreview {
       sceneChanged();
     }
     if (pause || failed) return;
+    // The camera property is synchronous, the Java 3D view update is coalesced on the EDT.
+    boolean flat = AerialView.isParallel(home.getCamera());
+    if (flat != (view.getProjectionPolicy() == View.PARALLEL_PROJECTION)) return;
     var transform = canvas.getGraphicsConfiguration().getDefaultTransform();
     int w = (int)Math.round(canvas.getWidth() * transform.getScaleX());
     int h = (int)Math.round(canvas.getHeight() * transform.getScaleY());
@@ -139,7 +144,7 @@ final class RenderPreview {
     boolean moving = now - lastMotion < 240_000_000L;
     if (moving) adapt();
     if (busy || stage == COMPLETE || now - changed < 350_000_000L) return;
-    if (mode == DisplayQuality.ADAPTIVE || mode == DisplayQuality.ENHANCED) {
+    if (flat || mode == DisplayQuality.ADAPTIVE || mode == DisplayQuality.ENHANCED) {
       if (!moving) raster();
       return;
     }
@@ -158,7 +163,7 @@ final class RenderPreview {
     int rw = size.width, rh = size.height;
     CyclesRenderer session = cycles;
     Camera camera = home.getCamera().clone();
-    // The interactive Java 3D pane always uses perspective, including for a saved panorama.
+    // Perspective previews use a pinhole lens even for a saved panorama.
     camera.setLens(Camera.Lens.PINHOLE);
     submit(pass, () -> {
       BufferedImage image = new BufferedImage(rw, rh, BufferedImage.TYPE_INT_RGB);
@@ -246,6 +251,7 @@ final class RenderPreview {
         EventQueue.invokeLater(() -> {
           busy = false;
           if (closed || revision != scene || session != cycles || RenderJob.exporting()) return;
+          if (pass != null && view.getProjectionPolicy() == View.PARALLEL_PROJECTION) return;
           if (requestedWidth != width || requestedHeight != height || camera != pose
               || mode != preferences.getDisplayQuality() || !canvas.isShowing()) return;
           overlay = rendered;

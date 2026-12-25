@@ -27,6 +27,11 @@ import com.eteks.sweethome3d.model.Selectable;
  * @since 7.2
  */
 public interface View3D extends View {
+  /** Distance in centimeters to a solid object straight ahead, or zero when no surface is available. */
+  default double getForwardSurfaceDepth() {
+    return 0;
+  }
+
   /**
    * Returns the closest {@link Selectable} object at component coordinates (x, y),
    * or <code>null</code> if not found.

@@ -33,6 +33,7 @@ public class DesktopTest {
       checkRenderDefaults();
       com.eteks.sweethome3d.j3d.SceneFidelityTest.checkLightPosition();
       checkStoredLevels();
+      NavigationTest.check();
       com.eteks.sweethome3d.ActivationTest.check();
       checkNotifications();
       com.eteks.sweethome3d.swing.MediaOutputTest.check();
@@ -73,6 +74,16 @@ public class DesktopTest {
     check(!snapshot.getLevels().getLast().isVisible(), "Batch leaked floor visibility");
     check(HomeController3D.viewLevel(snapshot, home.getTopCamera(), "legacy").equals("legacy"),
         "Legacy viewpoint overrode visible floors");
+    controller.viewFromTop();
+    controller.viewPreset(com.eteks.sweethome3d.viewcontroller.AerialView.Preset.TOP);
+    controller.storeCamera("Ground plan");
+    var plan = home.getStoredCameras().getFirst();
+    home.setSelectedLevel(upper);
+    controller.rotateCameraYaw(.25f);
+    controller.goToCamera(plan);
+    check(home.getSelectedLevel() == lower && !upper.isVisible()
+        && com.eteks.sweethome3d.viewcontroller.AerialView.isParallel(home.getCamera()),
+        "Restoring the flat view lost its floor or projection");
   }
 
   private static void checkRenderDefaults() throws Exception {

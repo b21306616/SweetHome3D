@@ -63,7 +63,7 @@ public class HomeController3D implements Controller {
   private PlanController              planController;
   private View                        home3DView;
   // Possibles states
-  private final CameraControllerState topCameraState;
+  private final TopCameraState        topCameraState;
   private final CameraControllerState observerCameraState;
   // Current state
   private CameraControllerState       cameraState;
@@ -216,7 +216,11 @@ public class HomeController3D implements Controller {
     for (int i = storedCameras.size() - 1; i >= 0; i--) {
       Camera storedCamera = storedCameras.get(i);
       if (name.equals(storedCamera.getName())
-          || (camera.getX() == storedCamera.getX()
+          || (camera.getClass() == storedCamera.getClass()
+              && AerialView.distance(camera) == AerialView.distance(storedCamera)
+              && AerialView.isParallel(camera) == AerialView.isParallel(storedCamera)
+              && java.util.Objects.equals(camera.getProperty("arwana.viewLevel"), storedCamera.getProperty("arwana.viewLevel"))
+              && camera.getX() == storedCamera.getX()
               && camera.getY() == storedCamera.getY()
               && camera.getZ() == storedCamera.getZ()
               && camera.getPitch() == storedCamera.getPitch()
@@ -332,6 +336,54 @@ public class HomeController3D implements Controller {
     }
     this.cameraState = state;
     this.cameraState.enter();
+  }
+
+  /** Apply all wheel input, including fractional high resolution scroll events. */
+  public void zoom(double steps, double x, double y, int width, int height, double surfaceDepth) {
+    if (steps == 0 || !Double.isFinite(steps) || isEditingState()) return;
+    if (this.cameraState == this.topCameraState) {
+      new AerialView(this.home.getCamera()).zoom(this.topCameraState.orbitDistance(), steps,
+          x - width / 2., y - height / 2., width, surfaceDepth);
+    } else {
+      moveCamera((float)(-2.5 * steps));
+    }
+  }
+
+  public void pan(int dx, int dy, int width) {
+    if (isEditingState() || dx == 0 && dy == 0) return;
+    if (this.cameraState == this.topCameraState) {
+      AerialView view = new AerialView(this.home.getCamera());
+      double distance = this.topCameraState.orbitDistance();
+      view.place(view.focus(distance).plus(view.offset(dx, dy, width).times(-distance)), distance);
+    } else {
+      if (dx != 0) moveCameraSideways(-dx * .5f);
+      if (dy != 0) elevateCamera(dy * .5f);
+    }
+  }
+
+  public void fitHome(int width, int height, int panelWidth, int panelHeight) {
+    if (this.cameraState == this.topCameraState && !isEditingState() && width > 0 && height > 0) {
+      this.topCameraState.updateAerialViewBoundsFromHomeBounds(false, true);
+      new AerialView(this.home.getCamera()).fit(this.topCameraState.aerialViewBoundsLowerPoint,
+          this.topCameraState.aerialViewBoundsUpperPoint, width, height, panelWidth, panelHeight);
+    }
+  }
+
+  public void viewPreset(AerialView.Preset preset) {
+    if (this.cameraState == this.topCameraState && !isEditingState()) {
+      new AerialView(this.home.getCamera()).rotate(this.topCameraState.orbitDistance(),
+          AerialView.yaw(this.home, preset), preset == AerialView.Preset.TOP ? (float)Math.PI / 2 : 0, true);
+    }
+  }
+
+  public void setFrontDirection(boolean reset) {
+    Camera camera = this.home.getCamera();
+    if (camera != this.home.getTopCamera() || !reset && camera.getPitch() >= (float)Math.PI / 2) return;
+    String yaw = reset ? null : Double.toString(Math.IEEEremainder(camera.getYaw(), 2 * Math.PI));
+    if (!java.util.Objects.equals(this.home.getProperty(AerialView.FRONT), yaw)) {
+      this.home.setProperty(AerialView.FRONT, yaw);
+      this.home.setModified(true);
+    }
   }
 
   /**
@@ -659,7 +711,8 @@ public class HomeController3D implements Controller {
                   + (home.getCamera().getY() - this.lastMousePressedPoint3D [1]) * (home.getCamera().getY() - this.lastMousePressedPoint3D [1])
                   + (home.getCamera().getZ() - this.lastMousePressedPoint3D [2]) * (home.getCamera().getZ() - this.lastMousePressedPoint3D [2]));
               // Prepare Thales ratio
-              this.distancesRatio = cameraToClosestPieceDistance / cameraToMousePressedPoint3DDistance;
+              this.distancesRatio = AerialView.isParallel(home.getCamera()) ? 1
+                  : cameraToClosestPieceDistance / cameraToMousePressedPoint3DDistance;
             }
             this.movedItemsDeltaX = null;
             this.movedItemsDeltaY = null;
@@ -952,7 +1005,16 @@ public class HomeController3D implements Controller {
     private SelectionListener selectionListener = new SelectionListener() {
         public void selectionChanged(SelectionEvent ev) {
           boolean selectionEmpty = ev.getSelectedItems().isEmpty();
-          updateCameraFromHomeBounds(false, previousSelectionEmpty && !selectionEmpty);
+          if (!selectionEmpty && aerialViewCenteredOnSelectionEnabled && !isEditingState()
+              && AerialView.distance(topCamera) > 0) {
+            updateAerialViewBoundsFromHomeBounds(true);
+            new AerialView(topCamera).place(new AerialView.Vector(
+                (aerialViewBoundsLowerPoint[0] + aerialViewBoundsUpperPoint[0]) / 2.,
+                (aerialViewBoundsLowerPoint[1] + aerialViewBoundsUpperPoint[1]) / 2.,
+                (aerialViewBoundsLowerPoint[2] + aerialViewBoundsUpperPoint[2]) / 2.), orbitDistance());
+          } else {
+            updateCameraFromHomeBounds(false, previousSelectionEmpty && !selectionEmpty);
+          }
           previousSelectionEmpty = selectionEmpty;
         }
       };
@@ -1033,7 +1095,12 @@ public class HomeController3D implements Controller {
      * Updates camera location from home bounds.
      */
     private void updateCameraFromHomeBounds(boolean firstPieceOfFurnitureAddedToEmptyHome, boolean selectionChange) {
-      if (!isEditingState()) {
+      // A saved or manually positioned view owns its focus, including during edits.
+      if (!isEditingState() && AerialView.distance(this.topCamera) == 0) {
+        // An invalid or partial saved view must not become flat on the next pan.
+        if (this.topCamera.getProperty(AerialView.PARALLEL) != null) {
+          this.topCamera.setProperty(AerialView.PARALLEL, null);
+        }
         if (this.aerialViewBoundsLowerPoint == null) {
           updateAerialViewBoundsFromHomeBounds(this.aerialViewCenteredOnSelectionEnabled);
         }
@@ -1068,6 +1135,10 @@ public class HomeController3D implements Controller {
      * if <code>centerOnSelection</code> is <code>true</code>.
      */
     private void updateAerialViewBoundsFromHomeBounds(boolean centerOnSelection) {
+      updateAerialViewBoundsFromHomeBounds(centerOnSelection, false);
+    }
+
+    private void updateAerialViewBoundsFromHomeBounds(boolean centerOnSelection, boolean fitAllLevels) {
       this.aerialViewBoundsLowerPoint =
       this.aerialViewBoundsUpperPoint = null;
       List<Selectable> selectedItems = Collections.emptyList();
@@ -1089,6 +1160,8 @@ public class HomeController3D implements Controller {
         }
       }
       boolean selectionEmpty = selectedItems.size() == 0 || !centerOnSelection;
+      // The legacy overview clips the basement. Explicit Fit includes visible floors below zero.
+      boolean automaticOverview = selectionEmpty && !fitAllLevels;
 
       // Compute plan bounds to include rooms, walls and furniture
       boolean containsVisibleWalls = false;
@@ -1101,7 +1174,7 @@ public class HomeController3D implements Controller {
           float wallElevation = wall.getLevel() != null
               ? wall.getLevel().getElevation()
               : 0;
-          float minZ = selectionEmpty
+          float minZ = automaticOverview
               ? 0
               : wallElevation;
 
@@ -1128,7 +1201,7 @@ public class HomeController3D implements Controller {
         if (piece.isVisible() && isItemAtVisibleLevel(piece)) {
           float minZ;
           float maxZ;
-          if (selectionEmpty) {
+          if (automaticOverview) {
             minZ = Math.max(0, piece.getGroundElevation());
             maxZ = Math.max(0, piece.getGroundElevation() + piece.getHeightInPlan());
           } else {
@@ -1151,7 +1224,7 @@ public class HomeController3D implements Controller {
           if (roomLevel != null) {
             minZ = roomLevel.getElevation() - roomLevel.getFloorThickness();
             maxZ = roomLevel.getElevation();
-            if (selectionEmpty) {
+            if (automaticOverview) {
               minZ = Math.max(0, minZ);
               maxZ = Math.max(MIN_HEIGHT, roomLevel.getElevation());
             }
@@ -1168,7 +1241,7 @@ public class HomeController3D implements Controller {
         if (polyline.isVisibleIn3D() && isItemAtVisibleLevel(polyline)) {
           float minZ;
           float maxZ;
-          if (selectionEmpty) {
+          if (automaticOverview) {
             minZ = Math.max(0, polyline.getGroundElevation());
             maxZ = Math.max(MIN_HEIGHT, polyline.getGroundElevation());
           } else {
@@ -1188,7 +1261,7 @@ public class HomeController3D implements Controller {
           float levelElevation = dimensionLine.getLevel() != null ? dimensionLine.getLevel().getElevation() : 0;
           float minZ;
           float maxZ;
-          if (selectionEmpty) {
+          if (automaticOverview) {
             minZ = Math.max(0, levelElevation + dimensionLine.getElevationStart());
             maxZ = Math.max(MIN_HEIGHT, levelElevation + dimensionLine.getElevationEnd());
           } else {
@@ -1207,7 +1280,7 @@ public class HomeController3D implements Controller {
         if (label.getPitch() != null && isItemAtVisibleLevel(label)) {
           float minZ;
           float maxZ;
-          if (selectionEmpty) {
+          if (automaticOverview) {
             minZ = Math.max(0, label.getGroundElevation());
             maxZ = Math.max(MIN_HEIGHT, label.getGroundElevation());
           } else {
@@ -1278,13 +1351,16 @@ public class HomeController3D implements Controller {
       this.maxDistanceToAerialViewCenter = Math.max(5 * this.minDistanceToAerialViewCenter, 5000);
     }
 
+    private double orbitDistance() {
+      double saved = AerialView.distance(this.topCamera);
+      return saved > 0 ? saved : Math.max(4, getCameraToAerialViewCenterDistance());
+    }
+
     @Override
     public void moveCamera(float delta) {
       super.moveCamera(delta);
-      // Use a 5 times bigger delta for top camera move
-      delta *= 5;
-      float newDistanceToCenter = getCameraToAerialViewCenterDistance() - delta;
-      placeCameraAt(newDistanceToCenter, false);
+      double depth = delta > 0 && home3DView instanceof View3D view ? view.getForwardSurfaceDepth() : 0;
+      new AerialView(this.topCamera).move(orbitDistance(), 5 * delta, depth);
     }
 
     public void placeCameraAt(float distanceToCenter, boolean firstPieceOfFurnitureAddedToEmptyHome) {
@@ -1308,47 +1384,34 @@ public class HomeController3D implements Controller {
     @Override
     public void rotateCameraYaw(float delta) {
       super.rotateCameraYaw(delta);
-      float newYaw = this.topCamera.getYaw() + delta;
-      double distanceToCenterAtGroundLevel = getCameraToAerialViewCenterDistance() * Math.cos(this.topCamera.getPitch());
-      // Change camera yaw and location so user turns around home
-      this.topCamera.setYaw(newYaw);
-      this.topCamera.setX((this.aerialViewBoundsLowerPoint [0] + this.aerialViewBoundsUpperPoint [0]) / 2
-          + (float)(Math.sin(newYaw) * distanceToCenterAtGroundLevel));
-      this.topCamera.setY((this.aerialViewBoundsLowerPoint [1] + this.aerialViewBoundsUpperPoint [1]) / 2
-          - (float)(Math.cos(newYaw) * distanceToCenterAtGroundLevel));
+      if (delta != 0) {
+        new AerialView(this.topCamera).rotate(orbitDistance(), this.topCamera.getYaw() + delta,
+            this.topCamera.getPitch(), false);
+      }
     }
 
     @Override
     public void rotateCameraPitch(float delta) {
       super.rotateCameraPitch(delta);
-      float newPitch = this.topCamera.getPitch() + delta;
-      // Check new pitch is between 0 and PI / 2
-      newPitch = Math.max(newPitch, (float)0);
-      newPitch = Math.min(newPitch, (float)Math.PI / 2);
-      // Compute new z to keep the same distance to view center
-      double distanceToCenter = getCameraToAerialViewCenterDistance();
-      double distanceToCenterAtGroundLevel = distanceToCenter * Math.cos(newPitch);
-      // Change camera pitch
-      this.topCamera.setPitch(newPitch);
-      this.topCamera.setX((this.aerialViewBoundsLowerPoint [0] + this.aerialViewBoundsUpperPoint [0]) / 2
-          + (float)(Math.sin(this.topCamera.getYaw()) * distanceToCenterAtGroundLevel));
-      this.topCamera.setY((this.aerialViewBoundsLowerPoint [1] + this.aerialViewBoundsUpperPoint [1]) / 2
-          - (float)(Math.cos(this.topCamera.getYaw()) * distanceToCenterAtGroundLevel));
-      this.topCamera.setZ((this.aerialViewBoundsLowerPoint [2] + this.aerialViewBoundsUpperPoint [2]) / 2
-          + (float)(distanceToCenter * Math.sin(newPitch)));
+      float pitch = Math.clamp(this.topCamera.getPitch() + delta, 0, (float)Math.PI / 2);
+      if (pitch != this.topCamera.getPitch()) {
+        new AerialView(this.topCamera).rotate(orbitDistance(), this.topCamera.getYaw(), pitch, false);
+      }
     }
 
     @Override
     public void goToCamera(Camera camera) {
       super.goToCamera(camera);
       this.topCamera.setCamera(camera);
+      this.topCamera.setProperty(AerialView.DISTANCE, camera.getProperty(AerialView.DISTANCE));
+      this.topCamera.setProperty(AerialView.PARALLEL, camera.getProperty(AerialView.PARALLEL));
       this.topCamera.setTime(camera.getTime());
       this.topCamera.setLens(camera.getLens());
       this.topCamera.setRenderer(camera.getRenderer());
       updateCameraFromHomeBounds(false, false);
     }
 
-   @Override
+    @Override
     public void releaseMouse(float x, float y) {
       super.releaseMouse(x, y);
       updateCameraFromHomeBounds(false, false);

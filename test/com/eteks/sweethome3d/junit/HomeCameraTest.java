@@ -240,10 +240,13 @@ public class HomeCameraTest extends ComponentTestFixture {
         100 + 1 / planComponent.getScale(), 170, 
         2.5097f, 0.1639f, home.getCamera());
     
+    // Keep scene drags clear of the open navigation controls.
+    int sceneX = component3D.getWidth() - 40;
+    int sceneY = component3D.getHeight() / 2;
     // 9. Change observer camera location with mouse in 3D view
-    tester.actionMousePress(component3D, new ComponentLocation(new Point(10, 10)));
+    tester.actionMousePress(component3D, new ComponentLocation(new Point(sceneX, sceneY)));
     tester.actionKeyPress(KeyEvent.VK_ALT);
-    tester.actionMouseMove(component3D, new ComponentLocation(new Point(10, 20)));
+    tester.actionMouseMove(component3D, new ComponentLocation(new Point(sceneX, sceneY + 10)));
     tester.actionKeyRelease(KeyEvent.VK_ALT);
     tester.actionMouseRelease();
     // Check camera location changed
@@ -251,21 +254,32 @@ public class HomeCameraTest extends ComponentTestFixture {
         2.5097f, 0.1639f, home.getCamera());
 
     // 10. Change observer camera yaw with mouse in 3D view
-    tester.actionMousePress(component3D, new ComponentLocation(new Point(10, 20)));
-    tester.actionMouseMove(component3D, new ComponentLocation(new Point(20, 20)));
+    tester.actionMousePress(component3D, new ComponentLocation(new Point(sceneX, sceneY + 10)));
+    tester.actionMouseMove(component3D, new ComponentLocation(new Point(sceneX + 10, sceneY + 10)));
     tester.actionMouseRelease();
     // Check camera yaw changed
     assertCoordinatesAndAnglesEqualCameraLocationAndAngles(108.716f, 111.42f, 170, 
         2.5597f, 0.1639f, home.getCamera());
     
     // Change camera pitch with mouse in 3D view
-    tester.actionMousePress(component3D, new ComponentLocation(new Point(20, 20)));
-    tester.actionMouseMove(component3D, new ComponentLocation(new Point(20, 30)));
+    tester.actionMousePress(component3D, new ComponentLocation(new Point(sceneX + 10, sceneY + 10)));
+    tester.actionMouseMove(component3D, new ComponentLocation(new Point(sceneX + 10, sceneY + 20)));
     tester.actionMouseRelease();
     // Check camera yaw changed
     assertCoordinatesAndAnglesEqualCameraLocationAndAngles(108.716f, 111.42f, 170, 
         2.5597f, 0.2139f, home.getCamera());
     
+    // A turn tap in Virtual visit should be visible before the repeat timer runs.
+    if (component3D.getWidth() >= 210 && component3D.getHeight() >= 164) {
+      float yaw = observerCamera.getYaw();
+      tester.actionClick(component3D, 164, 79);
+      tester.waitForIdle();
+      assertEquals(yaw + Math.toRadians(5), observerCamera.getYaw(), .001);
+      tester.actionClick(component3D, 40, 79);
+      tester.waitForIdle();
+      assertEquals(yaw, observerCamera.getYaw(), .001f);
+    }
+
     // 11. Edit 3D view modal dialog box
     JDialog attributesDialog = showHome3DAttributesPanel(preferences, controller, frame, tester);
     // Retrieve Home3DAttributesPanel components

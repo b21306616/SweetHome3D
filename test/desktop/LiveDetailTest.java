@@ -3,6 +3,7 @@ import com.eteks.sweethome3d.model.*;
 import com.eteks.sweethome3d.swing.*;
 import com.eteks.sweethome3d.tools.URLContent;
 import com.eteks.sweethome3d.viewcontroller.HomeController3D;
+import com.eteks.sweethome3d.viewcontroller.AerialView.Preset;
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -83,8 +84,8 @@ public final class LiveDetailTest {
       if (count < (baseline ? 1 : 3)) throw new AssertionError("Refinement timed out");
       if (baseline) return;
       var screenshot = ImageIO.read(folder.resolve("pane-3-native.png").toFile());
-      // Ignore only the navigation pad and allow for fractional DPI rounding.
-      compare(last, screenshot, 160, 3);
+      // Compare scene pixels even inside the transparent margins of both controls.
+      compare(last, screenshot, overlayImage(pane, "navigationPanelImage"), overlayImage(pane, "axesImage"), 3);
       Home frozen = home.clone();
       var layerField = HomeComponent3D.class.getDeclaredField("previewLayer");
       layerField.setAccessible(true);
@@ -101,8 +102,42 @@ public final class LiveDetailTest {
         layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_RELEASED, time + 20,
             0, x + 30, y, 1, false, MouseEvent.BUTTON1));
         if (home.getCamera().getYaw() == yaw) throw new AssertionError("Overlay blocked orbit");
+        yaw = home.getCamera().getYaw();
+        for (int i = 0; i < 20; i++) {
+          layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_PRESSED, time,
+              MouseEvent.BUTTON1_DOWN_MASK, 166, 100, 1, false, MouseEvent.BUTTON1));
+          layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_RELEASED, time,
+              0, 166, 100, 1, false, MouseEvent.BUTTON1));
+        }
+        if (Math.abs(home.getCamera().getYaw() - yaw - Math.toRadians(100)) > .001)
+          throw new AssertionError("Preview lost taps");
       });
       if (overlay.get(preview) != null) throw new AssertionError("Stale camera");
+      var viewField = preview.getClass().getDeclaredField("view");
+      var cycles = preview.getClass().getDeclaredField("cycles");
+      viewField.setAccessible(true);
+      cycles.setAccessible(true);
+      var view = (javax.media.j3d.View)viewField.get(preview);
+      for (var mode : UserPreferences.DisplayQuality.values()) {
+        SwingUtilities.invokeAndWait(() -> {
+          prefs.setDisplayQuality(mode);
+          controller.viewPreset(Preset.FRONT);
+          controller.fitHome(canvas.getWidth(), canvas.getHeight(), 200, 278);
+        });
+        Thread.sleep(800);
+        SwingUtilities.invokeAndWait(() -> {
+          if (view.getProjectionPolicy() != javax.media.j3d.View.PARALLEL_PROJECTION
+              || prefs.getDisplayQuality() != mode) throw new AssertionError("Preset in " + mode);
+        });
+        if (cycles.get(preview) != null) throw new AssertionError("Cycles active during elevation");
+        if (mode == UserPreferences.DisplayQuality.LIVE_DETAIL) ScreenReview.nativeShot(canvas, "elevation");
+        SwingUtilities.invokeAndWait(() -> controller.rotateCameraYaw(.005f));
+        SwingUtilities.invokeAndWait(() -> {
+          if (view.getProjectionPolicy() != javax.media.j3d.View.PERSPECTIVE_PROJECTION
+              || prefs.getDisplayQuality() != mode) throw new AssertionError("Perspective in " + mode);
+        });
+      }
+      System.out.println("Projection and display quality checks passed");
       SwingUtilities.invokeAndWait(frame::dispose);
       var renderer = new com.eteks.sweethome3d.j3d.CyclesRenderer(frozen, null,
           com.eteks.sweethome3d.j3d.AbstractPhotoRenderer.Quality.PHOTOREALISTIC);
@@ -111,7 +146,7 @@ public final class LiveDetailTest {
         frozen.getCamera().setLens(Camera.Lens.PINHOLE);
         renderer.render(photo, frozen.getCamera(), null);
         ImageIO.write(photo, "png", folder.resolve("photo.png").toFile());
-        compare(last, photo, 0, 2);
+        compare(last, photo, null, null, 2);
       } finally {
         renderer.dispose();
       }
@@ -120,19 +155,34 @@ public final class LiveDetailTest {
     }
   }
 
-  private static void compare(BufferedImage reference, BufferedImage actual, int margin, double maximum) {
+  private static BufferedImage overlayImage(Container pane, String name) throws ReflectiveOperationException {
+    var field = HomeComponent3D.class.getDeclaredField(name);
+    field.setAccessible(true);
+    return (BufferedImage)field.get(pane);
+  }
+
+  private static boolean painted(BufferedImage image, int x, int y) {
+    return image != null && x >= 0 && y >= 0 && x < image.getWidth() && y < image.getHeight()
+        && (image.getRGB(x, y) >>> 24) != 0;
+  }
+
+  private static void compare(BufferedImage reference, BufferedImage actual, BufferedImage panel,
+                              BufferedImage axes, double maximum) {
     int w = reference.getWidth(), h = reference.getHeight();
     if (Math.abs(actual.getWidth() - w) > 1 || Math.abs(actual.getHeight() - h) > 1)
       throw new AssertionError("Image dimensions");
-    long delta = 0;
+    long delta = 0, pixels = 0;
     for (int y = 0; y < h - 1; y++) {
-      for (int x = margin; x < w - 1; x++) {
+      for (int x = 0; x < w - 1; x++) {
+        if (painted(panel, x, y) || axes != null && painted(axes, x - w + axes.getWidth(), y - h + axes.getHeight()))
+          continue;
+        pixels++;
         int a = reference.getRGB(x, y), b = actual.getRGB(x, y);
         for (int shift = 0; shift <= 16; shift += 8)
           delta += Math.abs(((a >> shift) & 255) - ((b >> shift) & 255));
       }
     }
-    double error = delta / (3.0 * (w - margin - 1) * (h - 1));
+    double error = delta / (3.0 * pixels);
     System.out.println("Mean channel difference: " + error);
     if (error > maximum) throw new AssertionError("Image mismatch");
   }

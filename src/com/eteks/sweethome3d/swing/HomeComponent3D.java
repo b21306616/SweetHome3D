@@ -19,10 +19,8 @@
  */
 package com.eteks.sweethome3d.swing;
 
-import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.ComponentOrientation;
 import java.awt.Composite;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -31,27 +29,19 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsEnvironment;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.KeyEventPostProcessor;
 import java.awt.KeyboardFocusManager;
 import java.awt.LayoutManager;
 import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import java.awt.event.ComponentListener;
-import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
-import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseMotionListener;
-import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.geom.Area;
 import java.awt.geom.GeneralPath;
@@ -101,6 +91,8 @@ import javax.media.j3d.Light;
 import javax.media.j3d.Link;
 import javax.media.j3d.Material;
 import javax.media.j3d.Node;
+import javax.media.j3d.PickInfo;
+import javax.media.j3d.PickRay;
 import javax.media.j3d.PointArray;
 import javax.media.j3d.RenderingAttributes;
 import javax.media.j3d.Shape3D;
@@ -115,21 +107,14 @@ import javax.media.j3d.View;
 import javax.media.j3d.VirtualUniverse;
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
-import javax.swing.ImageIcon;
 import javax.swing.InputMap;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
-import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
-import javax.swing.border.Border;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
-import javax.swing.event.ChangeEvent;
-import javax.swing.event.ChangeListener;
 import javax.swing.event.MouseInputAdapter;
 import javax.vecmath.Color3f;
 import javax.vecmath.Point2d;
@@ -172,6 +157,7 @@ import com.eteks.sweethome3d.model.Wall;
 import com.eteks.sweethome3d.tools.OperatingSystem;
 import com.eteks.sweethome3d.viewcontroller.HomeController3D;
 import com.eteks.sweethome3d.viewcontroller.Object3DFactory;
+import com.eteks.sweethome3d.viewcontroller.AerialView;
 import com.eteks.sweethome3d.viewcontroller.View3D;
 import com.sun.j3d.exp.swing.JCanvas3D;
 import com.sun.j3d.utils.geometry.GeometryInfo;
@@ -250,8 +236,13 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   private Float                                    homeHeightCache;
   private SimpleUniverse                           offscreenUniverse;
 
-  private JComponent                               navigationPanel;
-  private ComponentListener                        navigationPanelListener;
+  private final HomeController3D                   controller;
+  private NavigationPanel                          navigationPanel;
+  private int                                      panelWidth;
+  private int                                      panelHeight;
+  private volatile BufferedImage                   axesImage;
+  private boolean                                  controlPress;
+  private boolean                                  panning;
   private volatile BufferedImage                   navigationPanelImage;
   private Area                                     lightScopeOutsideWallsAreaCache;
 
@@ -351,8 +342,14 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         ? object3dFactory
         : new Object3DBranchFactory(preferences, this);
     this.projection = projection;
+    this.controller = controller;
 
     if (controller != null) {
+      addFocusListener(new java.awt.event.FocusAdapter() {
+          public void focusLost(java.awt.event.FocusEvent ev) {
+            cancelNavigation(false);
+          }
+        });
       createActions(controller);
       installKeyboardActions();
       // Let this component manage focus
@@ -412,6 +409,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         }
 
         public void ancestorRemoved(AncestorEvent ev) {
+          cancelNavigation(true);
           if (onscreenUniverse != null) {
             if (preview != null) {
               preview.close();
@@ -434,6 +432,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
             }
             component3D = null;
             navigationPanel = null;
+            navigationPanelImage = axesImage = null;
           }
         }
 
@@ -520,7 +519,15 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                     canvas3D.getGraphicsContext3D().draw(this.dummyShape);
                   }
                   J3DGraphics2D g2D = canvas3D.getGraphics2D();
-                  g2D.drawImage(navigationPanelImage, null, 0, 0);
+                  // J3DGraphics2D uses logical coordinates. A native-sized blit
+                  // would apply Windows scaling a second time during motion.
+                  g2D.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                  g2D.drawImage(navigationPanelImage, 0, 0, panelWidth, panelHeight, null);
+                  int size = NavigationPanel.AXES;
+                  BufferedImage axes = axesImage;
+                  if (axes != null) {
+                    g2D.drawImage(axes, canvas3D.getWidth() - size, canvas3D.getHeight() - size, size, size, null);
+                  }
                   g2D.flush(true);
                 }
               }
@@ -546,12 +553,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         public void layoutContainer(Container parent) {
           component3D.setBounds(0, 0, Math.max(1, parent.getWidth()), Math.max(1, parent.getHeight()));
           if (previewLayer != null) previewLayer.setBounds(component3D.getBounds());
-          if (navigationPanel != null
-              && navigationPanel.isVisible()) {
-            // Ensure that navigationPanel is always in top corner
-            Dimension preferredSize = navigationPanel.getPreferredSize();
-            navigationPanel.setBounds(0, 0, preferredSize.width, preferredSize.height);
-          }
+          updateNavigationPanelImage();
         }
       });
 
@@ -581,7 +583,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                 || OperatingSystem.isMacOSXLeopardOrSuperior())) {
           // No support for navigation panel under Mac OS X Tiger
           // (too unstable, may crash system at 3D view resizing)
-          this.navigationPanel = createNavigationPanel(this.home, preferences, controller);
+          this.navigationPanel = new NavigationPanel(this.home, controller, this.component3D,
+              this::updateNavigationPanelImage, steps -> zoomAt(steps, this.component3D.getWidth() / 2.,
+                  this.component3D.getHeight() / 2.));
           this.component3D.addPropertyChangeListener("graphicsConfiguration",
               e -> EventQueue.invokeLater(this::updateNavigationPanelImage));
           setNavigationPanelVisible(preferences.isNavigationPanelVisible() && isVisible());
@@ -630,6 +634,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         BufferedImage controls = navigationPanelImage;
         if (controls != null && navigationPanel != null && navigationPanel.isVisible()) {
           g.drawImage(controls, 0, 0, navigationPanel.getWidth(), navigationPanel.getHeight(), null);
+          drawAxes(g, getWidth(), getHeight());
         }
       } finally {
         g.dispose();
@@ -671,6 +676,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       RenderPreview active = this.homeComponent3D.preview;
       if (active != null) g.drawImage(active.image(), 0, 0, getWidth(), getHeight(), this);
       g.drawImage(this.homeComponent3D.navigationPanelImage, 0, 0, this);
+      this.homeComponent3D.drawAxes(g, getWidth(), getHeight());
     }
   }
 
@@ -694,223 +700,84 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
   @Override
   public void setVisible(boolean visible) {
+    if (!visible) cancelNavigation(true);
     super.setVisible(visible);
     if (this.component3D != null) {
       this.component3D.setVisible(visible);
+      if (this.navigationPanel != null && visible) {
+        setNavigationPanelVisible(this.preferences.isNavigationPanelVisible());
+      }
     }
   }
 
-  /**
-   * Returns the component displayed as navigation panel by this 3D view.
-   */
-  private JComponent createNavigationPanel(Home home,
-                                           UserPreferences preferences,
-                                           HomeController3D controller) {
-    JPanel navigationPanel = new JPanel(new GridBagLayout()) {
-        @Override
-        public void applyComponentOrientation(ComponentOrientation o) {
-          // Ignore orientation
-        }
-      };
-    String navigationPanelIconPath = preferences.getLocalizedString(HomeComponent3D.class, "navigationPanel.icon");
-    final ImageIcon nagivationPanelIcon = navigationPanelIconPath.length() > 0
-        ? new ImageIcon(HomeComponent3D.class.getResource(navigationPanelIconPath))
-        : null;
-    navigationPanel.setBorder(new Border() {
-        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-          if (nagivationPanelIcon != null) {
-            nagivationPanelIcon.paintIcon(c, g, x, y);
-          } else {
-            // Keep navigation legible against both light and dark rooms.
-            Graphics2D g2D = (Graphics2D)g;
-            g2D.setColor(new Color(255,255,255,225));
-            g2D.fillRoundRect(x,y,width-1,height-1,20,20);
-            g2D.setColor(StudioTheme.LINE);
-            g2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2D.drawRoundRect(x,y,width-1,height-1,20,20);
-          }
-        }
-
-        public Insets getBorderInsets(Component c) {
-          return new Insets(2, 2, 2, 2);
-        }
-
-        public boolean isBorderOpaque() {
-          return false;
-        }
-      });
-    navigationPanel.setOpaque(false);
-    navigationPanel.add(new NavigationButton(0, -(float)Math.PI / 36, 0, "TURN_LEFT", preferences, controller),
-        new GridBagConstraints(0, 1, 1, 2, 0, 0,
-            GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(0, 3, 0, 0), 0, 0));
-    navigationPanel.add(new NavigationButton(12.5f, 0, 0, "GO_FORWARD", preferences, controller),
-        new GridBagConstraints(1, 0, 1, 1, 0, 0,
-            GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(3, 0, 0, 0), 0, 0));
-    navigationPanel.add(new NavigationButton(0, (float)Math.PI / 36, 0, "TURN_RIGHT", preferences, controller),
-        new GridBagConstraints(2, 1, 1, 2, 0, 0,
-            GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(0, 0, 0, 2), 0, 0));
-    navigationPanel.add(new NavigationButton(-12.5f, 0, 0, "GO_BACKWARD", preferences, controller),
-        new GridBagConstraints(1, 3, 1, 1, 0, 0,
-            GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(0, 0, 2, 0), 0, 0));
-    navigationPanel.add(new NavigationButton(0, 0, -(float)Math.PI / 100, "TURN_UP", preferences, controller),
-        new GridBagConstraints(1, 1, 1, 1, 0, 0,
-            GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(1, 1, 1, 1), 0, 0));
-    navigationPanel.add(new NavigationButton(0, 0, (float)Math.PI / 100, "TURN_DOWN", preferences, controller),
-        new GridBagConstraints(1, 2, 1, 1, 0, 0,
-            GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(0, 0, 1, 0), 0, 0));
-    return navigationPanel;
-  }
-
-  /**
-   * An icon button that changes camera location and angles when pressed.
-   */
-  private static class NavigationButton extends JButton {
-    private boolean shiftDown;
-
-    public NavigationButton(final float moveDelta,
-                            final float yawDelta,
-                            final float pitchDelta,
-                            String actionName,
-                            UserPreferences preferences,
-                            final HomeController3D controller) {
-      super(new ResourceAction(preferences, HomeComponent3D.class, actionName, true) {
-          @Override
-          public void actionPerformed(ActionEvent ev) {
-            // Manage auto repeat button with mouse listener
-          }
-        });
-      // Preserve all resolution variants while providing pressed feedback.
-      setPressedIcon(new javax.swing.Icon() {
-        public int getIconWidth() { return getIcon().getIconWidth(); }
-        public int getIconHeight() { return getIcon().getIconHeight(); }
-        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
-          g.setColor(new Color(0xA3E1D9));
-          g.fillRoundRect(x,y,getIconWidth(),getIconHeight(),6,6);
-          getIcon().paintIcon(c,g,x,y);
-        }
-      });
-
-      // Track shift key press
-      addMouseMotionListener(new MouseMotionAdapter() {
-          @Override
-          public void mouseDragged(MouseEvent ev) {
-            shiftDown = ev.isShiftDown();
-          }
-        });
-      addMouseListener(new MouseAdapter() {
-          @Override
-          public void mousePressed(MouseEvent ev) {
-            shiftDown = ev.isShiftDown();
-            SwingUtilities.getAncestorOfClass(HomeComponent3D.class,
-                NavigationButton.this).requestFocusInWindow();
-          }
-        });
-
-      // Create a timer that will update camera angles and location
-      final Timer timer = new Timer(50, new ActionListener() {
-          public void actionPerformed(ActionEvent ev) {
-            controller.moveCamera(shiftDown ? moveDelta : moveDelta / 5);
-            controller.rotateCameraYaw(shiftDown ? yawDelta : yawDelta / 5);
-            controller.rotateCameraPitch(pitchDelta);
-          }
-        });
-      timer.setInitialDelay(0);
-
-      // Update camera when button is armed
-      addChangeListener(new ChangeListener() {
-          public void stateChanged(ChangeEvent ev) {
-            if (getModel().isArmed()
-                && !timer.isRunning()) {
-              timer.restart();
-            } else if (!getModel().isArmed()
-                       && timer.isRunning()) {
-              timer.stop();
-            }
-          }
-        });
-      setFocusable(false);
-      setBorder(null);
-      setContentAreaFilled(false);
-      // Force preferred size to ensure button isn't larger
-      setPreferredSize(new Dimension(getIcon().getIconWidth(), getIcon().getIconHeight()));
-      addPropertyChangeListener(JButton.ICON_CHANGED_PROPERTY, new PropertyChangeListener() {
-          public void propertyChange(PropertyChangeEvent ev) {
-            // Reset border when icon is reset after a resource action change
-            setBorder(null);
-          }
-        });
-    }
-  }
-
-  /**
-   * Sets the component that will be drawn upon the heavyweight 3D component shown by this component.
-   * Mouse events will targeted to the navigation panel when needed.
-   * Supports transparent components.
-   */
   private void setNavigationPanelVisible(boolean visible) {
     if (this.navigationPanel != null) {
       this.navigationPanel.setVisible(visible);
-      if (visible) {
-        // Add a component listener that updates navigation panel image
-        this.navigationPanelListener = new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent ev) {
-              updateNavigationPanelImage();
-            }
-
-            @Override
-            public void componentMoved(ComponentEvent e) {
-              updateNavigationPanelImage();
-            }
-          };
-        this.navigationPanel.addComponentListener(this.navigationPanelListener);
-        // Add the navigation panel to this component to be able to paint it
-        // but show it behind canvas 3D
-        this.component3D.getParent().add(this.navigationPanel);
-      } else {
-        this.navigationPanel.removeComponentListener(this.navigationPanelListener);
-        if (this.navigationPanel.getParent() != null) {
-          this.navigationPanel.getParent().remove(this.navigationPanel);
-        }
-      }
-      revalidate();
       updateNavigationPanelImage();
-      this.component3D.repaint();
     }
   }
 
-  /**
-   * Updates the image of the components that may overlap canvas 3D
-   * (with a Z order smaller than the one of the canvas 3D).
-   */
+  private void cancelNavigation(boolean exitTool) {
+    this.panning = false;
+    this.controlPress = false;
+    if (this.navigationPanel != null) this.navigationPanel.cancel(exitTool);
+  }
+
+  private void drawAxes(Graphics g, int width, int height) {
+    int size = NavigationPanel.AXES;
+    if (this.axesImage != null) g.drawImage(this.axesImage, width - size, height - size, size, size, null);
+  }
+
+  // Publish complete images to the Java 3D render thread. Hit testing stays on the EDT.
   private void updateNavigationPanelImage() {
-    if (this.navigationPanel != null
-        && this.navigationPanel.isVisible()) {
-      Rectangle componentBounds = this.navigationPanel.getBounds();
-      Rectangle imageSize = new Rectangle(this.component3D.getX(), this.component3D.getY());
-      imageSize.add(componentBounds.x + componentBounds.width,
-          componentBounds.y + componentBounds.height);
-      if (!imageSize.isEmpty()) {
-        // J3DGraphics2D composites in framebuffer pixels. JCanvas3D
-        // instead composites via Swing, whose Graphics already has a transform.
-        Point2d pixels = this.component3D instanceof Canvas3D
-            ? scalePoint(imageSize.width,imageSize.height)
-            : new Point2d(imageSize.width,imageSize.height);
-        BufferedImage updatedImage = new BufferedImage(
-            Math.max(1,(int)Math.round(pixels.x)), Math.max(1,(int)Math.round(pixels.y)),
-            BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2D = updatedImage.createGraphics();
-        g2D.scale(pixels.x / imageSize.width,pixels.y / imageSize.height);
-        this.navigationPanel.paintAll(g2D);
-        g2D.dispose();
-        // Navigation panel image ready to be displayed
-        this.navigationPanelImage = updatedImage;
-        if (this.previewLayer != null) this.previewLayer.repaint();
-        return;
-      }
+    if (this.navigationPanel == null || this.component3D == null) return;
+    if (this.navigationPanel.isVisible() && this.component3D.getWidth() > 0 && this.component3D.getHeight() > 0) {
+      double dpi = this.component3D instanceof Canvas3D ? scalePoint(1, 1).x : 1;
+      BufferedImage controls = this.navigationPanel.render(dpi);
+      this.panelWidth = this.navigationPanel.getWidth();
+      this.panelHeight = this.navigationPanel.getHeight();
+      this.axesImage = this.navigationPanel.axes(dpi);
+      this.navigationPanelImage = controls;
+    } else {
+      this.navigationPanelImage = this.axesImage = null;
     }
-    this.navigationPanelImage = null;
     if (this.previewLayer != null) this.previewLayer.repaint();
+    this.component3D.repaint();
+  }
+
+  private boolean parallelView() {
+    return this.controller != null && this.projection == Projection.PERSPECTIVE
+        && this.home.getCamera() == this.home.getTopCamera() && AerialView.isParallel(this.home.getCamera());
+  }
+
+  private void zoomAt(double steps, double x, double y) {
+    int width = this.component3D.getWidth(), height = this.component3D.getHeight();
+    if (width <= 0 || height <= 0 || this.controller.isEditingState()) return;
+    this.controller.zoom(steps, x, y, width, height, surfaceDepth(x, y, width, height));
+  }
+
+  @Override
+  public double getForwardSurfaceDepth() {
+    if (this.component3D == null) return 0;
+    int width = this.component3D.getWidth(), height = this.component3D.getHeight();
+    return surfaceDepth(width / 2., height / 2., width, height);
+  }
+
+  private double surfaceDepth(double x, double y, int width, int height) {
+    Camera camera = this.home.getCamera();
+    if (camera == this.home.getTopCamera() && !parallelView() && this.onscreenUniverse != null) {
+      // Use the latest model pose, even if the renderer hasn't presented it yet.
+      // A geometry ray tests the entire path including thin and locked surfaces.
+      AerialView.Vector ray = new AerialView(camera).ray(x, y, width, height);
+      Vector3d direction = new Vector3d(ray.x(), ray.z(), ray.y());
+      double length = direction.length();
+      direction.normalize();
+      PickRay pick = new PickRay(new Point3d(camera.getX(), camera.getZ(), camera.getY()), direction);
+      PickInfo hit = this.onscreenUniverse.getLocale().pickClosest(PickInfo.PICK_GEOMETRY,
+          PickInfo.CLOSEST_DISTANCE, pick);
+      if (hit != null) return hit.getClosestDistance() / length;
+    }
+    return 0;
   }
 
   /**
@@ -1206,12 +1073,16 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         private Runnable updater;
         public void propertyChange(PropertyChangeEvent ev) {
           if (preview != null) preview.cameraChanged();
+          if (navigationPanel != null) navigationPanel.cameraChanged();
           if (this.updater == null) {
             // Update view transform later to avoid flickering in case of multiple camera changes
             EventQueue.invokeLater(this.updater = new Runnable () {
                 public void run() {
-                  updateView(view, home.getCamera());
-                  updateViewPlatformTransform(viewPlatformTransform, home.getCamera(), true);
+                  if (view.getViewPlatform() != null) {
+                    updateView(view, home.getCamera());
+                    updateViewPlatformTransform(viewPlatformTransform, home.getCamera(), controller == null);
+                  }
+                  updateNavigationPanelImage();
                   updater = null;
                 }
               });
@@ -1221,6 +1092,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     this.home.getCamera().addPropertyChangeListener(this.cameraChangeListener);
     this.homeCameraListener = new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {
+          cancelNavigation(true);
           if (preview != null) preview.sceneChanged();
           updateView(view, home.getCamera());
           updateViewPlatformTransform(viewPlatformTransform, home.getCamera(), false);
@@ -1249,7 +1121,16 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       fieldOfView = (float)(Math.PI * 63 / 180);
     }
     view.setFieldOfView(fieldOfView);
-    if (this.projection != Projection.PERSPECTIVE) {
+    boolean parallel = parallelView();
+    if (this.projection == Projection.PERSPECTIVE) {
+      view.setProjectionPolicy(parallel ? View.PARALLEL_PROJECTION : View.PERSPECTIVE_PROJECTION);
+      view.setFrontClipPolicy(parallel ? View.VIRTUAL_EYE : View.PHYSICAL_EYE);
+      view.setBackClipPolicy(parallel ? View.VIRTUAL_EYE : View.PHYSICAL_EYE);
+    }
+    if (parallel) {
+      view.setFrontClipDistance(.01);
+      view.setBackClipDistance(2 * parallelDepth(camera) + 5 * AerialView.distance(camera));
+    } else if (this.projection != Projection.PERSPECTIVE) {
       view.setFrontClipDistance(0.001f);
       view.setBackClipDistance(5000);
     } else {
@@ -1726,6 +1607,17 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     }
   }
 
+  // In an elevation the near face must stay visible even at very high magnification.
+  private double parallelDepth(Camera camera) {
+    BoundingBox bounds = getApproximateHomeBounds();
+    if (bounds == null) return 10000;
+    Point3d lower = new Point3d(), upper = new Point3d();
+    bounds.getLower(lower);
+    bounds.getUpper(upper);
+    Point3d eye = new Point3d(camera.getX(), camera.getY(), camera.getZ());
+    return eye.distance(lower) + lower.distance(upper) + 1000;
+  }
+
   /**
    * Updates <code>viewPlatformTransform</code> transform from camera angles and location.
    */
@@ -1745,7 +1637,13 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
     this.camera = new Camera(cameraX, cameraY, cameraZ, cameraYaw, cameraPitch, 0);
 
-    if (this.projection == Projection.SIDE_VIEW) {
+    if (parallelView()) {
+      Camera current = this.home.getCamera();
+      AerialView view = new AerialView(current);
+      AerialView.Vector eye = view.eye.plus(view.forward.times(-parallelDepth(current)));
+      transform.setScale(view.tangent * AerialView.distance(current));
+      transform.setTranslation(new Vector3d(eye.x(), eye.z(), eye.y()));
+    } else if (this.projection == Projection.SIDE_VIEW) {
       BoundingBox homeBounds = getApproximateHomeBounds();
       if (homeBounds != null) {
         Point3d lower = new Point3d();
@@ -1770,76 +1668,98 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     MouseInputAdapter mouseListener = new MouseInputAdapter() {
         private int        xLastMouseMove;
         private int        yLastMouseMove;
-        private Component  grabComponent;
-        private Component  previousMouseEventTarget;
+        private boolean sceneDrag;
         private KeyEventPostProcessor windowsAltPostProcessor;
 
         @Override
         public void mousePressed(MouseEvent ev) {
-          if (!retargetMouseEventToNavigationPanelChildren(ev)) {
-            if (ev.isPopupTrigger()) {
-              mouseReleased(ev);
-            } else if (isEnabled()) {
-              requestFocusInWindow();
-              this.xLastMouseMove = ev.getX();
-              this.yLastMouseMove = ev.getY();
+          if (!isEnabled() || controlPress || panning) return;
+          if (ev.isPopupTrigger()) {
+            mouseReleased(ev);
+            return;
+          }
+          requestFocusInWindow();
+          this.xLastMouseMove = ev.getX();
+          this.yLastMouseMove = ev.getY();
+          boolean left = SwingUtilities.isLeftMouseButton(ev);
+          boolean middle = SwingUtilities.isMiddleMouseButton(ev);
+          if (!controller.isEditingState()) {
+            if (left && navigationPanel != null && navigationPanel.contains(ev.getX(), ev.getY())) {
+              controlPress = true;
+              navigationPanel.press(ev.getX(), ev.getY());
+              return;
+            }
+            if (middle && !Boolean.getBoolean("com.eteks.sweethome3d.interpretMiddleButtonAsLeftButtonWithAltKey")
+                || left && navigationPanel != null && navigationPanel.isPan()) {
+              panning = true;
+              return;
+            }
+          }
+          sceneDrag = left || middle;
+          if (SwingUtilities.isLeftMouseButton(ev)) {
+            boolean alignmentActivated = OperatingSystem.isWindows() || OperatingSystem.isMacOSX()
+                ? ev.isShiftDown()
+                : ev.isShiftDown() && !ev.isAltDown();
+            boolean duplicationActivated = OperatingSystem.isMacOSX()
+                ? ev.isAltDown()
+                : ev.isControlDown();
+            boolean magnetismToggled = OperatingSystem.isWindows()
+                ? ev.isAltDown()
+                : (OperatingSystem.isMacOSX()
+                       ? ev.isMetaDown()
+                       : ev.isShiftDown() && ev.isAltDown());
+            controller.pressMouse(ev.getX(), ev.getY(),
+                ev.getClickCount(), ev.isShiftDown() && !ev.isControlDown() && !ev.isAltDown() && !ev.isMetaDown(),
+                alignmentActivated, duplicationActivated, magnetismToggled, null);
 
-              if (SwingUtilities.isLeftMouseButton(ev)) {
-                boolean alignmentActivated = OperatingSystem.isWindows() || OperatingSystem.isMacOSX()
-                    ? ev.isShiftDown()
-                    : ev.isShiftDown() && !ev.isAltDown();
-                boolean duplicationActivated = OperatingSystem.isMacOSX()
-                    ? ev.isAltDown()
-                    : ev.isControlDown();
-                boolean magnetismToggled = OperatingSystem.isWindows()
-                    ? ev.isAltDown()
-                    : (OperatingSystem.isMacOSX()
-                           ? ev.isMetaDown()
-                           : ev.isShiftDown() && ev.isAltDown());
-                controller.pressMouse(ev.getX(), ev.getY(),
-                    ev.getClickCount(), ev.isShiftDown() && !ev.isControlDown() && !ev.isAltDown() && !ev.isMetaDown(),
-                    alignmentActivated, duplicationActivated, magnetismToggled, null);
-
-                if (OperatingSystem.isWindows()) {
-                  // While mouse is pressed, prevent Alt released event from transferring focus to menu bar and toggling magnetism
-                  // See https://stackoverflow.com/questions/56339708/disable-single-alt-type-to-activate-the-menu
-                  KeyboardFocusManager currentManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
-                  try {
-                    Method method = KeyboardFocusManager.class.getDeclaredMethod("getKeyEventPostProcessors");
-                    method.setAccessible(true);
-                    @SuppressWarnings("unchecked")
-                    List<KeyEventPostProcessor> processors = (List<KeyEventPostProcessor>)method.invoke(currentManager);
-                    for (KeyEventPostProcessor processor : processors) {
-                      if ("AltProcessor".equals(processor.getClass().getSimpleName())) {
-                        this.windowsAltPostProcessor = processor;
-                        currentManager.removeKeyEventPostProcessor(this.windowsAltPostProcessor);
-                        break;
-                      }
-                    }
-                  } catch (Exception ex) {
-                    ex.printStackTrace();
+            if (OperatingSystem.isWindows()) {
+              // While mouse is pressed, prevent Alt released event from transferring focus to menu bar and toggling magnetism
+              // See https://stackoverflow.com/questions/56339708/disable-single-alt-type-to-activate-the-menu
+              KeyboardFocusManager currentManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+              try {
+                Method method = KeyboardFocusManager.class.getDeclaredMethod("getKeyEventPostProcessors");
+                method.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                List<KeyEventPostProcessor> processors = (List<KeyEventPostProcessor>)method.invoke(currentManager);
+                for (KeyEventPostProcessor processor : processors) {
+                  if ("AltProcessor".equals(processor.getClass().getSimpleName())) {
+                    this.windowsAltPostProcessor = processor;
+                    currentManager.removeKeyEventPostProcessor(this.windowsAltPostProcessor);
+                    break;
                   }
                 }
+              } catch (Exception ex) {
+                ex.printStackTrace();
               }
             }
           }
         }
 
         @Override
-        public void mouseClicked(MouseEvent ev) {
-          retargetMouseEventToNavigationPanelChildren(ev);
+        public void mouseExited(MouseEvent ev) {
+          // A disappearing preview layer can send an exit while the pointer is
+          // still over the same button on the underlying canvas.
+          if (navigationPanel != null && !component3D.contains(ev.getPoint())) navigationPanel.move(-1, -1);
         }
 
         @Override
         public void mouseMoved(MouseEvent ev) {
-          if (!retargetMouseEventToNavigationPanelChildren(ev)) {
-            controller.moveMouse(ev.getX(), ev.getY());
+          if (navigationPanel != null) {
+            navigationPanel.move(ev.getX(), ev.getY());
+            if (navigationPanel.isPan() || navigationPanel.contains(ev.getX(), ev.getY())) return;
           }
+          controller.moveMouse(ev.getX(), ev.getY());
         }
 
         @Override
         public void mouseDragged(MouseEvent ev) {
-          if (!retargetMouseEventToNavigationPanelChildren(ev)) {
+          if (controlPress) {
+            navigationPanel.move(ev.getX(), ev.getY());
+          } else if (panning) {
+            controller.pan(ev.getX() - this.xLastMouseMove, ev.getY() - this.yLastMouseMove, component3D.getWidth());
+            this.xLastMouseMove = ev.getX();
+            this.yLastMouseMove = ev.getY();
+          } else if (sceneDrag) {
             if (isEnabled()
                 && !ev.isPopupTrigger()) {
               if (controller.isEditingState()) {
@@ -1877,130 +1797,33 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
         @Override
         public void mouseReleased(MouseEvent ev) {
-          if (!retargetMouseEventToNavigationPanelChildren(ev)) {
-            if (ev.isPopupTrigger()) {
-              JPopupMenu componentPopupMenu = getComponentPopupMenu();
-              if (componentPopupMenu != null) {
-                componentPopupMenu.show(HomeComponent3D.this, ev.getX(), ev.getY());
-              }
-            } else {
-              controller.releaseMouse(ev.getX(), ev.getY());
-
-              if (this.windowsAltPostProcessor != null) {
-                // Restore Alt release event behavior later to avoid focus issues when user pressed Alt key before moving an item
-                EventQueue.invokeLater(new Runnable() {
-                    public void run() {
-                      KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventPostProcessor(windowsAltPostProcessor);
-                    }
-                  });
-                this.windowsAltPostProcessor = null;
-              }
-            }
+          if (controlPress) {
+            controlPress = false;
+            navigationPanel.release(ev.getX(), ev.getY());
+          } else if (panning) {
+            panning = false;
+          } else if (ev.isPopupTrigger()) {
+            sceneDrag = false;
+            JPopupMenu popupMenu = getComponentPopupMenu();
+            if (popupMenu != null) popupMenu.show(HomeComponent3D.this, ev.getX(), ev.getY());
+          } else if (sceneDrag) {
+            sceneDrag = false;
+            controller.releaseMouse(ev.getX(), ev.getY());
           }
-        }
-
-        /**
-         * Retargets to the first component of navigation panel able to manage the given event
-         * and returns <code>true</code> if a component consumed the event
-         * or needs to be repainted (meaning its state changed).
-         * This implementation doesn't cover all the possible cases (mouseEntered and mouseExited
-         * events are managed only during mouseDragged event).
-         */
-        private boolean retargetMouseEventToNavigationPanelChildren(MouseEvent ev) {
-          if (navigationPanel != null
-              && navigationPanel.isVisible()) {
-            if (this.grabComponent != null
-                && (ev.getID() == MouseEvent.MOUSE_RELEASED
-                    || ev.getID() == MouseEvent.MOUSE_DRAGGED)) {
-              Point point = SwingUtilities.convertPoint(ev.getComponent(), ev.getPoint(), this.grabComponent);
-              dispatchRetargetedEvent(deriveEvent(ev, this.grabComponent, ev.getID(), point.x, point.y));
-              if (ev.getID() == MouseEvent.MOUSE_RELEASED) {
-                this.grabComponent = null;
-              } else {
-                if (this.previousMouseEventTarget == null
-                    && this.grabComponent.contains(point)) {
-                  dispatchRetargetedEvent(deriveEvent(ev, this.grabComponent, MouseEvent.MOUSE_ENTERED, point.x, point.y));
-                  this.previousMouseEventTarget = this.grabComponent;
-                } else if (this.previousMouseEventTarget != null
-                    && !this.grabComponent.contains(point)) {
-                  dispatchRetargetedEvent(deriveEvent(ev, this.grabComponent, MouseEvent.MOUSE_EXITED, point.x, point.y));
-                  this.previousMouseEventTarget = null;
-                }
-              }
-              return true;
-            } else {
-              Component mouseEventTarget = retargetMouseEvent(navigationPanel, ev);
-              if (mouseEventTarget != null) {
-                this.previousMouseEventTarget = mouseEventTarget;
-                return true;
-              }
-            }
-          }
-          return false;
-        }
-
-        private Component retargetMouseEvent(Component component, MouseEvent ev) {
-          if (component.getBounds().contains(ev.getPoint())) {
-            if (component instanceof Container) {
-              Container container = (Container)component;
-              for (int i = container.getComponentCount() - 1; i >= 0; i--) {
-                Component c = container.getComponent(i);
-                MouseEvent retargetedEvent = deriveEvent(ev, component, ev.getID(),
-                    ev.getX() - component.getX(), ev.getY() - component.getY());
-                Component mouseEventTarget = retargetMouseEvent(c, retargetedEvent);
-                if (mouseEventTarget != null) {
-                  return mouseEventTarget;
-                }
-              }
-            }
-            int newX = ev.getX() - component.getX();
-            int newY = ev.getY() - component.getY();
-            if (dispatchRetargetedEvent(deriveEvent(ev, component, ev.getID(), newX, newY))) {
-              if (ev.getID() == MouseEvent.MOUSE_PRESSED) {
-                this.grabComponent = component;
-              }
-              return component;
-            }
-          }
-          return null;
-        }
-
-        /**
-         * Dispatches the given event to its component and returns <code>true</code> if component needs to be redrawn.
-         */
-        private boolean dispatchRetargetedEvent(MouseEvent ev) {
-          ev.getComponent().dispatchEvent(ev);
-          if (!RepaintManager.currentManager(ev.getComponent()).getDirtyRegion((JComponent)ev.getComponent()).isEmpty()) {
-            updateNavigationPanelImage();
-            component3D.repaint();
-            return true;
-          }
-          return false;
-        }
-
-        /**
-         * Returns a new <code>MouseEvent</code> derived from the one given in parameter.
-         */
-        private MouseEvent deriveEvent(MouseEvent ev, Component component, int id, int x, int y) {
-          return new MouseEvent(component, id, ev.getWhen(),
-              ev.getModifiersEx(), x, y,
-              ev.getClickCount(), ev.isPopupTrigger(), ev.getButton());
-        }
-      };
-    MouseWheelListener mouseWheelListener = new MouseWheelListener() {
-        public void mouseWheelMoved(MouseWheelEvent ev) {
-          if (isEnabled()
-              && !controller.isEditingState()) {
-            // Mouse wheel changes camera location
-            float delta = -2.5f * ev.getWheelRotation();
-            // Multiply delta by 10 if shift is down
-            if (ev.isShiftDown()) {
-              delta *= 5;
-            }
-            controller.moveCamera(delta);
+          if (this.windowsAltPostProcessor != null) {
+            KeyEventPostProcessor processor = this.windowsAltPostProcessor;
+            EventQueue.invokeLater(() -> KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                .addKeyEventPostProcessor(processor));
+            this.windowsAltPostProcessor = null;
           }
         }
       };
+    MouseWheelListener mouseWheelListener = ev -> {
+      if (isEnabled() && !controller.isEditingState()) {
+        zoomAt(ev.getPreciseWheelRotation() * (ev.isShiftDown() ? 5 : 1), ev.getX(), ev.getY());
+        ev.consume();
+      }
+    };
 
     component3D.addMouseListener(mouseListener);
     component3D.addMouseMotionListener(mouseListener);
@@ -2222,7 +2045,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     actionMap.put(ActionType.ROTATE_CAMERA_PITCH_FAST_DOWN, new RotateCameraPitchAction((float)Math.PI / 24));
     actionMap.put(ActionType.ESCAPE, new AbstractAction() {
         public void actionPerformed(ActionEvent ev) {
-          controller.escape();
+          boolean navigating = panning || controlPress || navigationPanel != null && navigationPanel.isPan();
+          cancelNavigation(true);
+          if (!navigating) controller.escape();
         }
       });
     actionMap.put(ActionType.ACTIVATE_ALIGNMENT, new AbstractAction() {
@@ -2445,6 +2270,14 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   public float [] getVirtualWorldPointAt(int x, int y, float elevation) {
     Point3d point = convertPixelLocationToVirtualWorldPoint(x, y);
     Camera camera = this.home.getCamera();
+    if (parallelView()) {
+      // Side elevations have no unique intersection with the ground. Drop on
+      // the focus plane. In Top the same calculation gives the floor point.
+      AerialView view = new AerialView(camera);
+      AerialView.Vector p = view.eye.plus(view.ray(x, y, this.component3D.getWidth(),
+          this.component3D.getHeight()).times(AerialView.distance(camera)));
+      return new float[] {(float)p.x(), (float)p.y(), elevation};
+    }
     Point3d eye = new Point3d(camera.getX(), camera.getZ(), camera.getY());
     Vector3d eyePointDirection = new Vector3d(point);
     eyePointDirection.sub(eye);
@@ -2510,6 +2343,12 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       return background;
     } else {
       final Appearance skyBackgroundAppearance = new Appearance();
+      // The sky dome and horizon planes only cover the perspective frustum.
+      // Flat elevations use the same neutral background as a drawing.
+      RenderingAttributes skyVisibility = new RenderingAttributes();
+      skyVisibility.setCapability(RenderingAttributes.ALLOW_VISIBLE_WRITE);
+      skyVisibility.setVisible(!parallelView());
+      skyBackgroundAppearance.setRenderingAttributes(skyVisibility);
       ColoringAttributes skyBackgroundColoringAttributes = new ColoringAttributes();
       skyBackgroundAppearance.setColoringAttributes(skyBackgroundColoringAttributes);
       TextureAttributes skyBackgroundTextureAttributes = new TextureAttributes();
@@ -2528,7 +2367,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
       final Appearance bottomAppearance = new Appearance();
       final RenderingAttributes bottomRenderingAttributes = new RenderingAttributes();
-      bottomRenderingAttributes.setVisible(false);
+      bottomRenderingAttributes.setVisible(!parallelView() && this.home.getCamera().getZ() < 0);
       bottomAppearance.setRenderingAttributes(bottomRenderingAttributes);
       bottomRenderingAttributes.setCapability(RenderingAttributes.ALLOW_VISIBLE_WRITE);
       Shape3D bottomHalfSphere = new Shape3D(createHalfSphereGeometry(false), bottomAppearance);
@@ -2544,6 +2383,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
           new TexCoordGeneration(TexCoordGeneration.OBJECT_LINEAR, TexCoordGeneration.TEXTURE_COORDINATE_2,
               new Vector4f(1E5f, 0, 0, 0), new Vector4f(0, 0, 1E5f, 0)));
       final RenderingAttributes groundRenderingAttributes = new RenderingAttributes();
+      groundRenderingAttributes.setVisible(!parallelView() && this.home.getCamera().getZ() >= 0);
       groundBackgroundAppearance.setRenderingAttributes(groundRenderingAttributes);
       // Allow ground color and texture to change
       groundBackgroundAppearance.setCapability(Appearance.ALLOW_TEXTURE_WRITE);
@@ -2572,6 +2412,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       }
 
       final Background background = new Background(backgroundBranch);
+      background.setColor(new Color3f(.965f, .975f, .98f));
       updateBackgroundColorAndTexture(skyBackgroundAppearance, groundBackgroundAppearance, this.home, waitForLoading);
       background.setApplicationBounds(new BoundingBox(
           new Point3d(-1E7, -1E7, -1E7),
@@ -2601,9 +2442,12 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
                 home.getCamera().addPropertyChangeListener(this);
               }
               if (ev.getSource() == home
+                  || AerialView.PARALLEL.equals(ev.getPropertyName())
                   || Camera.Property.Z.name().equals(ev.getPropertyName())) {
-                groundRenderingAttributes.setVisible(home.getCamera().getZ() >= 0);
-                bottomRenderingAttributes.setVisible(home.getCamera().getZ() < 0);
+                boolean perspective = !parallelView();
+                skyVisibility.setVisible(perspective);
+                groundRenderingAttributes.setVisible(perspective && home.getCamera().getZ() >= 0);
+                bottomRenderingAttributes.setVisible(perspective && home.getCamera().getZ() < 0);
               }
             }
           };
