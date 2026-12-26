@@ -36,7 +36,6 @@ import javax.media.j3d.RenderingErrorListener;
 import javax.media.j3d.Screen3D;
 import javax.media.j3d.View;
 import javax.media.j3d.VirtualUniverse;
-import javax.swing.Timer;
 
 import com.sun.j3d.utils.universe.SimpleUniverse;
 import com.sun.j3d.utils.universe.Viewer;
@@ -389,7 +388,6 @@ public class Component3DManager {
    */
   private static class ObservedCanvas3D extends Canvas3D {
     private final RenderingObserver renderingObserver;
-    private Timer timer;
 
     private ObservedCanvas3D(GraphicsConfiguration graphicsConfiguration,
                              boolean offScreen,
@@ -414,28 +412,24 @@ public class Component3DManager {
     }
 
     @Override
-    public void paint(Graphics g) {
-      // During a Windows resize wait for the canvas to settle before repainting.
-      if (this.timer == null) {
-        this.timer = new Timer(100, ev -> {
-          Graphics graphics = getGraphics();
-          if (graphics != null) {
-            try {
-              ObservedCanvas3D.super.paint(graphics);
-            } finally {
-              graphics.dispose();
-            }
-          }
-        });
-        this.timer.setRepeats(false);
+    public void addNotify() {
+      super.addNotify();
+      // Windows also erases the native surface on resize and exposure, before
+      // AWT calls paint. Disable that erase for this peer only, on each attach.
+      // The desktop launchers open java.desktop/sun.awt for the Java 3D toolkit.
+      try {
+        Class.forName("sun.awt.SunToolkit").getMethod("disableBackgroundErase", java.awt.Canvas.class)
+            .invoke(getToolkit(), this);
+      } catch (ReflectiveOperationException | SecurityException ex) {
+        // Other toolkits may only support the non-clearing update below.
       }
-      this.timer.restart();
     }
 
     @Override
-    public void removeNotify() {
-      if (this.timer != null) this.timer.stop();
-      super.removeNotify();
+    public void update(Graphics g) {
+      // Canvas.update clears the displayed frame before paint. Java 3D renders
+      // asynchronously, so leave that frame visible until the next buffer swap.
+      paint(g);
     }
   }
 }

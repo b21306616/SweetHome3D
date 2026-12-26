@@ -21,7 +21,7 @@
       <compilerarg value="-Xlint:deprecation,unchecked,removal,dep-ann"/>
       <compilerarg value="-Werror"/>
       <classpath>
-        <fileset dir="lib/java3d-1.6" includes="j3dcore.jar,j3dutils.jar,vecmath.jar"/>
+        <fileset dir="lib/java3d-1.6" includes="j3dcore.jar,j3dutils.jar,vecmath.jar,jogl-all.jar,gluegen-rt.jar"/>
         <fileset dir="lib" includes="*.jar"/>
       </classpath>
     </javac>

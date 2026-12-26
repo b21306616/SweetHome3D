@@ -21,7 +21,6 @@ final class RenderPreview {
   private final UserPreferences preferences;
   private final Component canvas;
   private final View view;
-  private final Runnable refresh;
   private final Timer timer = new Timer(65, e -> tick());
   private final ExecutorService executor = Executors.newSingleThreadExecutor(
       Thread.ofPlatform().daemon().name("Arwana 3D preview").factory());
@@ -42,8 +41,7 @@ final class RenderPreview {
   private Pass running;
   private Canvas3D surface;
 
-  RenderPreview(Home home, UserPreferences preferences, Component canvas, View view, Runnable refresh) {
-    this.refresh = refresh;
+  RenderPreview(Home home, UserPreferences preferences, Component canvas, View view) {
     this.home = home;
     this.preferences = preferences;
     this.canvas = canvas;
@@ -63,7 +61,6 @@ final class RenderPreview {
   private void clear() {
     if (overlay != null) {
       overlay = null;
-      refresh.run();
       view.repaint();
       canvas.repaint();
     }
@@ -116,6 +113,20 @@ final class RenderPreview {
     }
   }
 
+  // Invalidate the previous size during layout. Waiting for the next timer
+  // tick lets an old preview cover (and stretch over) the resized canvas.
+  void updateSize() {
+    if (closed || canvas.getGraphicsConfiguration() == null) return;
+    var transform = canvas.getGraphicsConfiguration().getDefaultTransform();
+    int w = (int)Math.round(canvas.getWidth() * transform.getScaleX());
+    int h = (int)Math.round(canvas.getHeight() * transform.getScaleY());
+    if (w != width || h != height) {
+      width = w;
+      height = h;
+      cameraChanged();
+    }
+  }
+
   private void tick() {
     if (closed) return;
     boolean pause = !canvas.isShowing() || canvas.getWidth() <= 1 || canvas.getHeight() <= 1
@@ -131,15 +142,7 @@ final class RenderPreview {
     // The camera property is synchronous, the Java 3D view update is coalesced on the EDT.
     boolean flat = AerialView.isParallel(home.getCamera());
     if (flat != (view.getProjectionPolicy() == View.PARALLEL_PROJECTION)) return;
-    var transform = canvas.getGraphicsConfiguration().getDefaultTransform();
-    int w = (int)Math.round(canvas.getWidth() * transform.getScaleX());
-    int h = (int)Math.round(canvas.getHeight() * transform.getScaleY());
-    if (w != width || h != height) {
-      width = w;
-      height = h;
-      cameraChanged();
-      clear();
-    }
+    updateSize();
     long now = System.nanoTime();
     boolean moving = now - lastMotion < 240_000_000L;
     if (moving) adapt();
@@ -202,20 +205,21 @@ final class RenderPreview {
     double scale = Math.min(3, Math.sqrt(budget / width / height));
     if (scale < 1.10 || width * scale > 4096 || height * scale > 4096) return;
     int rw = (int)Math.round(width * scale), rh = (int)Math.round(height * scale);
-    int dw = width, dh = height;
-    submit(null, () -> {
-      BufferedImage source = drawSurface(rw, rh);
-      BufferedImage result = new BufferedImage(dw, dh, BufferedImage.TYPE_INT_RGB);
-      Graphics2D g = result.createGraphics();
-      try {
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(source, 0, 0, dw, dh, null);
-      } finally {
-        g.dispose();
-        source.flush();
-      }
-      return result;
-    });
+    submit(null, () -> drawSurface(rw, rh));
+  }
+
+  private static BufferedImage resize(BufferedImage source, int w, int h, Object interpolation) {
+    if (source.getWidth() == w && source.getHeight() == h) return source;
+    BufferedImage result = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+    Graphics2D g = result.createGraphics();
+    try {
+      g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolation);
+      g.drawImage(source, 0, 0, w, h, null);
+    } finally {
+      g.dispose();
+      source.flush();
+    }
+    return result;
   }
 
   // Keep the offscreen context with the universe. Destroying a newly detached WGL
@@ -248,14 +252,16 @@ final class RenderPreview {
     executor.execute(() -> {
       try {
         BufferedImage rendered = work.call();
+        // Scale once on the worker. Downsample HD and smooth low-resolution Cycles passes.
+        BufferedImage display = resize(rendered, requestedWidth, requestedHeight,
+            pass == null ? RenderingHints.VALUE_INTERPOLATION_BICUBIC : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         EventQueue.invokeLater(() -> {
           busy = false;
           if (closed || revision != scene || session != cycles || RenderJob.exporting()) return;
           if (pass != null && view.getProjectionPolicy() == View.PARALLEL_PROJECTION) return;
           if (requestedWidth != width || requestedHeight != height || camera != pose
               || mode != preferences.getDisplayQuality() || !canvas.isShowing()) return;
-          overlay = rendered;
-          refresh.run();
+          overlay = display;
           stage = switch (pass) {
             case MOTION -> 0;
             case DETAIL, DRAFT -> 1;
@@ -297,7 +303,6 @@ final class RenderPreview {
     home.getCompass().removePropertyChangeListener(settings);
     canvas.removeMouseListener(picking);
     overlay = null;
-    refresh.run();
     release();
     executor.shutdown();
   }

@@ -87,26 +87,24 @@ public final class LiveDetailTest {
       // Compare scene pixels even inside the transparent margins of both controls.
       compare(last, screenshot, overlayImage(pane, "navigationPanelImage"), overlayImage(pane, "axesImage"), 3);
       Home frozen = home.clone();
-      var layerField = HomeComponent3D.class.getDeclaredField("previewLayer");
-      layerField.setAccessible(true);
-      Component layer = (Component)layerField.get(pane);
+      if (overlay.get(preview) != last) throw new AssertionError("Missing final preview");
       SwingUtilities.invokeAndWait(() -> {
-        if (!layer.isShowing()) throw new AssertionError("Hidden overlay");
+        if (!canvas.isShowing()) throw new AssertionError("Hidden viewport");
         float yaw = home.getCamera().getYaw();
-        int x = layer.getWidth() - 90, y = layer.getHeight() - 40;
+        int x = canvas.getWidth() - 90, y = canvas.getHeight() - 40;
         long time = System.currentTimeMillis();
-        layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_PRESSED, time,
+        canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, time,
             MouseEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1));
-        layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_DRAGGED, time + 10,
+        canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_DRAGGED, time + 10,
             MouseEvent.BUTTON1_DOWN_MASK, x + 30, y, 0, false, MouseEvent.NOBUTTON));
-        layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_RELEASED, time + 20,
+        canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED, time + 20,
             0, x + 30, y, 1, false, MouseEvent.BUTTON1));
         if (home.getCamera().getYaw() == yaw) throw new AssertionError("Overlay blocked orbit");
         yaw = home.getCamera().getYaw();
         for (int i = 0; i < 20; i++) {
-          layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_PRESSED, time,
+          canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, time,
               MouseEvent.BUTTON1_DOWN_MASK, 166, 100, 1, false, MouseEvent.BUTTON1));
-          layer.dispatchEvent(new MouseEvent(layer, MouseEvent.MOUSE_RELEASED, time,
+          canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED, time,
               0, 166, 100, 1, false, MouseEvent.BUTTON1));
         }
         if (Math.abs(home.getCamera().getYaw() - yaw - Math.toRadians(100)) > .001)

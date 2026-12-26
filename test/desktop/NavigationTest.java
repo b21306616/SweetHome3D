@@ -192,6 +192,34 @@ public final class NavigationTest {
     near(home.getCamera().getYaw() - yaw, Math.toRadians(100));
   }
 
+  private void key(String stroke) {
+    pane.getActionMap().get(pane.getInputMap().get(KeyStroke.getKeyStroke(stroke))).actionPerformed(null);
+  }
+
+  private void checkCancellation() {
+    float yaw = home.getCamera().getYaw();
+    key("RIGHT");
+    near(home.getCamera().getYaw() - yaw, Math.toRadians(3));
+    key("LEFT");
+    near(home.getCamera().getYaw(), yaw);
+    for (boolean escape : new boolean[] {true, false}) {
+      for (int button : new int[] {1, 2}) {
+        event(MouseEvent.MOUSE_PRESSED, button, 400, 220);
+        event(MouseEvent.MOUSE_DRAGGED, button, 420, 220);
+        if (escape) {
+          key("ESCAPE");
+        } else {
+          var lost = new java.awt.event.FocusEvent(pane, java.awt.event.FocusEvent.FOCUS_LOST);
+          for (var listener : pane.getFocusListeners()) listener.focusLost(lost);
+        }
+        Camera stopped = home.getCamera().clone();
+        event(MouseEvent.MOUSE_DRAGGED, button, 450, 220);
+        event(MouseEvent.MOUSE_RELEASED, button, 450, 220);
+        same(home.getCamera(), stopped);
+      }
+    }
+  }
+
   private void checkWindow(DefaultUserPreferences prefs) throws Exception {
     var window = prefs.getFurnitureCatalog().getCategories().stream()
         .flatMap(category -> category.getFurniture().stream())
@@ -256,7 +284,7 @@ public final class NavigationTest {
       require(home.getSelectedItems().equals(List.of(bed)), "Pan changed selection");
       controller.pan(-40, -20, canvas.getWidth());
       same(camera, before);
-      pane.getActionMap().get(pane.getInputMap().get(KeyStroke.getKeyStroke("ESCAPE"))).actionPerformed(null);
+      key("ESCAPE");
     });
     Thread.sleep(200);
     SwingUtilities.invokeAndWait(() -> {
@@ -322,13 +350,25 @@ public final class NavigationTest {
         prefs.setDisplayQuality(UserPreferences.DisplayQuality.ENHANCED);
         home.setSelectedItems(List.of());
       });
-      var previewField = HomeComponent3D.class.getDeclaredField("previewLayer");
+      var previewField = HomeComponent3D.class.getDeclaredField("preview");
       previewField.setAccessible(true);
-      var layer = (Component)previewField.get(pane);
-      for (int i = 0; i < 80 && !layer.isShowing(); i++) Thread.sleep(100);
-      require(layer.isShowing(), "Enhanced HD preview never appeared");
+      Object preview = previewField.get(pane);
+      var overlay = preview.getClass().getDeclaredField("overlay");
+      overlay.setAccessible(true);
+      for (int i = 0; i < 80 && overlay.get(preview) == null; i++) Thread.sleep(100);
+      require(overlay.get(preview) != null, "Enhanced HD preview never appeared");
       checkArrowPositions(folder, "aerial");
       SwingUtilities.invokeAndWait(() -> {
+        Dimension original = frame.getSize();
+        frame.setSize(original.width - 60, original.height - 40);
+        frame.validate();
+        try {
+          require(overlay.get(preview) == null, "Stale preview stretched over resized canvas");
+        } catch (IllegalAccessException ex) {
+          throw new AssertionError(ex);
+        }
+        frame.setSize(original);
+        frame.validate();
         turns(166, 100);
         controller.viewFromObserver();
         turns(162, 77);
@@ -426,6 +466,9 @@ public final class NavigationTest {
       near(home.getCamera().getYaw(), stopped);
       checkWindow(prefs);
       checkEditing(prefs);
+      SwingUtilities.invokeAndWait(this::checkCancellation);
+      int mouseListeners = pane.getMouseListeners().length;
+      int focusListeners = pane.getFocusListeners().length;
       // Re-create the canvas as when detaching the pane, using a short viewport.
       SwingUtilities.invokeAndWait(() -> {
         frame.setContentPane(new JPanel());
@@ -440,6 +483,8 @@ public final class NavigationTest {
       Thread.sleep(800);
       canvas = (Component)field.get(pane);
       SwingUtilities.invokeAndWait(() -> {
+        require(pane.getMouseListeners().length == mouseListeners, "Reattachment duplicated mouse listeners");
+        require(pane.getFocusListeners().length == focusListeners, "Reattachment duplicated focus listeners");
         turns(166, 100);
         click(286, 101);
         controller.rotateCameraPitch(-.9f);
