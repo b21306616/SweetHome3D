@@ -405,11 +405,12 @@ public class FileUserPreferences extends UserPreferences {
         break;
       }
     }
-    try {
-      setDisplayQuality(DisplayQuality.valueOf(preferences.get("displayQuality", "ADAPTIVE")));
-    } catch (IllegalArgumentException ex) {
-      setDisplayQuality(DisplayQuality.ADAPTIVE);
-    }
+    // The former Live modes also produced realistic still images.
+    setDisplayQuality(switch (preferences.get("displayQuality", "HD")) {
+      case "REFINE", "LIVE_SMOOTH", "LIVE_DETAIL", "PHOTOREALISTIC" -> DisplayQuality.PHOTOREALISTIC;
+      case "ADAPTIVE", "ENHANCED", "HD" -> DisplayQuality.HD;
+      default -> DisplayQuality.HD;
+    });
     setPhotoExportQuality(readExportQuality(preferences.get("photoExportQuality", "")));
     setVideoExportQuality(readExportQuality(preferences.get("videoExportQuality", "")));
     setPhotoRenderer(preferences.get(PHOTO_RENDERER,  defaultPreferences.getPhotoRenderer()));

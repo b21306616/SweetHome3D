@@ -41,7 +41,7 @@ In Aerial view, the camera orbits the home. In Virtual visit, the user walks thr
 
 **Switch projection automatically.** Selecting Front, Back, Left, Right or Top produces a flat architectural view. Panning and zooming keep it flat. Free rotation by mouse or arrow restores perspective. In Virtual visit, keep perspective.
 
-**Keep the user’s display quality setting.** Adaptive HD and Enhanced HD stay as selected. With Photorealistic, Live – Smooth movement or Live – Maximum detail, use interactive HD while the view is flat. Return to the selected quality automatically when perspective resumes.
+**Keep the user's display quality setting.** Top, Front, Back, Left and Right always use HD. When perspective resumes, restore the selected mode, HD or Photorealistic.
 
 **Proposed orientation.** Use the bottom edge of the 2D plan as Front and align Top with the plan.
 

@@ -134,8 +134,8 @@ public abstract class UserPreferences {
   private ExportQuality photoExportQuality = ExportQuality.PHOTOREALISTIC;
   private ExportQuality videoExportQuality = ExportQuality.PHOTOREALISTIC;
 
-  public enum DisplayQuality { ADAPTIVE, ENHANCED, REFINE, LIVE_SMOOTH, LIVE_DETAIL }
-  private DisplayQuality       displayQuality = DisplayQuality.ADAPTIVE;
+  public enum DisplayQuality { HD, PHOTOREALISTIC }
+  private DisplayQuality       displayQuality = DisplayQuality.HD;
   private String               photoRenderer;
 
   /**
@@ -1355,7 +1355,7 @@ public abstract class UserPreferences {
 
   public void setDisplayQuality(DisplayQuality quality) {
     DisplayQuality old = displayQuality;
-    displayQuality = quality == null ? DisplayQuality.ADAPTIVE : quality;
+    displayQuality = quality == null ? DisplayQuality.HD : quality;
     this.propertyChangeSupport.firePropertyChange(Property.DISPLAY_QUALITY.name(), old, displayQuality);
   }
 

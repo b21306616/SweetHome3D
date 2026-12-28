@@ -328,7 +328,7 @@ public final class NavigationTest {
     home.setBasePlanLocked(true);
     // Keep an object selected so the first frame uses the direct Java 3D canvas.
     home.setSelectedItems(List.of(home.getWalls().iterator().next()));
-    prefs.setDisplayQuality(UserPreferences.DisplayQuality.REFINE);
+    prefs.setDisplayQuality(UserPreferences.DisplayQuality.PHOTOREALISTIC);
     SwingUtilities.invokeAndWait(() -> {
       controller = new com.eteks.sweethome3d.viewcontroller.HomeController(home, prefs, new SwingViewFactory())
           .getHomeController3D();
@@ -347,7 +347,7 @@ public final class NavigationTest {
       canvas = (Component)field.get(pane);
       checkArrowPositions(folder, "direct");
       SwingUtilities.invokeAndWait(() -> {
-        prefs.setDisplayQuality(UserPreferences.DisplayQuality.ENHANCED);
+        prefs.setDisplayQuality(UserPreferences.DisplayQuality.HD);
         home.setSelectedItems(List.of());
       });
       var previewField = HomeComponent3D.class.getDeclaredField("preview");
@@ -355,8 +355,8 @@ public final class NavigationTest {
       Object preview = previewField.get(pane);
       var overlay = preview.getClass().getDeclaredField("overlay");
       overlay.setAccessible(true);
-      for (int i = 0; i < 80 && overlay.get(preview) == null; i++) Thread.sleep(100);
-      require(overlay.get(preview) != null, "Enhanced HD preview never appeared");
+      Thread.sleep(500);
+      require(overlay.get(preview) == null, "HD should keep the interactive camera at rest");
       checkArrowPositions(folder, "aerial");
       SwingUtilities.invokeAndWait(() -> {
         Dimension original = frame.getSize();

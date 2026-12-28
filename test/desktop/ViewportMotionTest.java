@@ -46,7 +46,9 @@ public final class ViewportMotionTest {
   private void open() {
     HomeController controller = new HomeController(home, prefs, new SwingViewFactory(), new FileContentManager(prefs));
     frame = new JFrame("Arwana 3D motion test");
-    frame.setContentPane((HomePane)controller.getView());
+    HomePane rootPane = (HomePane)controller.getView();
+    verifyMenu(rootPane.getJMenuBar());
+    frame.setContentPane(rootPane);
     Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
     frame.setSize(Math.min(screen.width, 1200), Math.min(screen.height, 810));
     frame.setLocationRelativeTo(null);
@@ -60,6 +62,28 @@ public final class ViewportMotionTest {
     horizontal.setDividerLocation(left);
     vertical.setDividerLocation(top);
     frame.validate();
+  }
+
+  private void verifyMenu(JMenuBar bar) {
+    for (int i = 0; i < bar.getMenuCount(); i++) {
+      JMenu parent = bar.getMenu(i);
+      if (parent == null) continue;
+      for (Component child : parent.getMenuComponents()) {
+        if (child instanceof JMenu menu && "displayQuality".equals(menu.getName())) {
+          if (menu.getItemCount() != 2 || !"HD".equals(menu.getItem(0).getName())
+              || !"PHOTOREALISTIC".equals(menu.getItem(1).getName()) || !menu.getItem(0).isSelected())
+            throw new AssertionError("Incorrect display choices");
+          menu.getItem(1).doClick(0);
+          if (prefs.getDisplayQuality() != DisplayQuality.PHOTOREALISTIC || menu.getItem(0).isSelected())
+            throw new AssertionError("Could not select Photorealistic");
+          menu.getItem(0).doClick(0);
+          if (prefs.getDisplayQuality() != DisplayQuality.HD) throw new AssertionError("Could not select HD");
+          System.out.println("Quality menu: " + menu.getItem(0).getText() + ", " + menu.getItem(1).getText());
+          return;
+        }
+      }
+    }
+    throw new AssertionError("Display quality menu missing");
   }
 
   private void attach() {
@@ -114,8 +138,7 @@ public final class ViewportMotionTest {
     frame.validate();
   }
 
-  // The test home has a detailed center and dark navigation arrows on a light panel.
-  // Check them separately so a visible overlay cannot hide a missing scene.
+  // Check the room separately so controls cannot hide a missing scene.
   private static long fingerprint(BufferedImage image, Rectangle region) {
     int min = 255, max = 0;
     long hash = 1;
@@ -132,7 +155,11 @@ public final class ViewportMotionTest {
 
   private static long scene(BufferedImage shot) {
     int w = shot.getWidth(), h = shot.getHeight();
-    return fingerprint(shot, new Rectangle(w / 3, h / 4, w / 3, h / 2));
+    // In Virtual visit a flat wall can fill the center with one color.
+    // Include the rest of the room but leave both navigation overlays out.
+    int left = w >= 650 ? 220 : w / 3;
+    int right = w >= 650 ? w - 100 : 2 * w / 3;
+    return fingerprint(shot, new Rectangle(left, 8, right - left, h - 16));
   }
 
   private static boolean panelVisible(BufferedImage shot) {
@@ -198,7 +225,8 @@ public final class ViewportMotionTest {
     int initialUpdates = updates;
     long startFrame = canvas.getView().getFrameNumber();
     long previous = 0, lastChange = System.nanoTime(), longest = 0, lastCapture = lastChange, gap = 0;
-    String name = prefs.getDisplayQuality() + "-" + (expanded ? "FULL_" : "") + gesture;
+    String name = prefs.getDisplayQuality() + "-" + (home.getCamera() == home.getObserverCamera() ? "VISIT_" : "")
+        + (expanded ? "FULL_" : "") + gesture;
     BufferedImage failure = null, middle = null;
     Rectangle bounds = new Rectangle();
     for (int i = 0; i <= steps; i++) {
@@ -242,7 +270,9 @@ public final class ViewportMotionTest {
     System.out.printf("%s samples=%d blank=%d blankAfter=%d changes=%d longest=%dms sampleGap=%dms frames=%d updates=%d%n",
         name, steps + 1, blanks, after, changes, longest / 1000000, gap / 1000000,
         canvas.getView().getFrameNumber() - startFrame, updates - initialUpdates);
-    return blanks == 0 && after == 0 && changes > 2 && longest < 500_000_000L;
+    // Robot blocks while reading the screen. ViewportCadenceTest measures actual swaps,
+    // including the stricter 100 ms limit, without these pauses.
+    return blanks == 0 && after == 0 && changes > 2 && longest < 100_000_000L + gap;
   }
 
   public static void main(String[] args) {
@@ -255,6 +285,8 @@ public final class ViewportMotionTest {
         SwingUtilities.invokeAndWait(test::attach);
         test.robot = new Robot(test.canvas.getGraphicsConfiguration().getDevice());
         test.awaitHome();
+        if (scene(new BufferedImage(870, 400, BufferedImage.TYPE_INT_RGB)) != 0)
+          throw new AssertionError("Blank detection failed");
         for (DisplayQuality mode : args.length > 1
             ? new DisplayQuality[] {DisplayQuality.valueOf(args[1])} : DisplayQuality.values()) {
           SwingUtilities.invokeAndWait(() -> test.prefs.setDisplayQuality(mode));
@@ -272,6 +304,10 @@ public final class ViewportMotionTest {
               }
             }
           }
+          SwingUtilities.invokeAndWait(() -> test.home.setCamera(test.home.getObserverCamera()));
+          Thread.sleep(550);
+          passed &= test.exercise(Gesture.ROTATE, false);
+          SwingUtilities.invokeAndWait(() -> test.home.setCamera(test.home.getTopCamera()));
         }
         test.checkExposure();
       } finally {

@@ -33,7 +33,7 @@ public final class LiveDetailTest {
     Home home = new HomeFileRecorder(0, false, prefs, false, true, true).readHome(sample);
     home.setCamera(home.getTopCamera());
     home.setSelectedItems(java.util.List.of());
-    prefs.setDisplayQuality(UserPreferences.DisplayQuality.LIVE_DETAIL);
+    prefs.setDisplayQuality(UserPreferences.DisplayQuality.PHOTOREALISTIC);
     var controller = new HomeController3D(home, prefs, new SwingViewFactory(), null, null);
     var task = new java.util.concurrent.FutureTask<JFrame>(() -> {
       JFrame frame = new JFrame("Arwana preview test");
@@ -41,6 +41,7 @@ public final class LiveDetailTest {
       pane.setPreferredSize(new Dimension(800, 500));
       frame.setContentPane(pane);
       frame.pack();
+      frame.setAlwaysOnTop(true);
       frame.setLocationRelativeTo(null);
       frame.setVisible(true);
       return frame;
@@ -65,10 +66,31 @@ public final class LiveDetailTest {
       System.out.printf("Canvas %dx%d at %.2f%n", w, h, tx.getScaleX());
       BufferedImage last = null;
       long start = System.nanoTime();
+      var robot = new Robot(canvas.getGraphicsConfiguration().getDevice());
+      var area = new Rectangle(canvas.getLocationOnScreen(), canvas.getSize());
+      area.grow(-area.width / 3, -area.height / 4);
+      int samples = 0;
       int count = 0;
-      while (count < (baseline ? 1 : 3) && System.nanoTime() - start < 900_000_000_000L) {
+      while (count < (baseline ? 1 : 2) && System.nanoTime() - start < 900_000_000_000L) {
         Thread.sleep(65);
-        BufferedImage next = (BufferedImage)overlay.get(preview);
+        if (System.nanoTime() - start > 2_000_000_000L) {
+          // Include the wait and both blends. This room has high contrast at the center.
+          BufferedImage patch = robot.createScreenCapture(area);
+          int min = 255, max = 0;
+          for (int y = 0; y < patch.getHeight(); y += 4) {
+            for (int x = 0; x < patch.getWidth(); x += 4) {
+              int green = (patch.getRGB(x, y) >>> 8) & 255;
+              min = Math.min(min, green);
+              max = Math.max(max, green);
+            }
+          }
+          if (max - min < 32) {
+            ImageIO.write(patch, "png", folder.resolve("blank.png").toFile());
+            throw new AssertionError("Blank frame during refinement");
+          }
+          samples++;
+        }
+        BufferedImage next = completedImage(overlay.get(preview));
         if (next == null || last == next) continue;
         last = next;
         System.out.printf("Frame %d %dx%d after %.2f s%n", ++count, next.getWidth(), next.getHeight(),
@@ -76,18 +98,18 @@ public final class LiveDetailTest {
         ImageIO.write(next, "png", folder.resolve("source-" + count + ".png").toFile());
         if (!baseline && (next.getWidth() != w || next.getHeight() != h))
           throw new AssertionError("Stretched preview");
-        if (count == 1 || count == 3) {
-          ScreenReview.dir = folder.toFile();
-          ScreenReview.nativeShot(canvas, "pane-" + count);
-        }
+        Thread.sleep(150);
+        ScreenReview.dir = folder.toFile();
+        ScreenReview.nativeShot(canvas, "pane-" + count);
       }
-      if (count < (baseline ? 1 : 3)) throw new AssertionError("Refinement timed out");
+      if (count < (baseline ? 1 : 2)) throw new AssertionError("Refinement timed out");
       if (baseline) return;
-      var screenshot = ImageIO.read(folder.resolve("pane-3-native.png").toFile());
+      System.out.println("Nonblank samples during refinement: " + samples);
+      var screenshot = ImageIO.read(folder.resolve("pane-2-native.png").toFile());
       // Compare scene pixels even inside the transparent margins of both controls.
       compare(last, screenshot, overlayImage(pane, "navigationPanelImage"), overlayImage(pane, "axesImage"), 3);
       Home frozen = home.clone();
-      if (overlay.get(preview) != last) throw new AssertionError("Missing final preview");
+      if (completedImage(overlay.get(preview)) != last) throw new AssertionError("Missing final preview");
       SwingUtilities.invokeAndWait(() -> {
         if (!canvas.isShowing()) throw new AssertionError("Hidden viewport");
         float yaw = home.getCamera().getYaw();
@@ -111,6 +133,24 @@ public final class LiveDetailTest {
           throw new AssertionError("Preview lost taps");
       });
       if (overlay.get(preview) != null) throw new AssertionError("Stale camera");
+      // Restart, then interrupt a real render. A late completion must not cover the new pose.
+      var busy = preview.getClass().getDeclaredField("busy");
+      busy.setAccessible(true);
+      boolean started = false;
+      for (int i = 0; i < 100 && !started; i++) {
+        var reading = new java.util.concurrent.FutureTask<Boolean>(() -> busy.getBoolean(preview));
+        SwingUtilities.invokeAndWait(reading);
+        started = reading.get();
+        if (!started) Thread.sleep(35);
+      }
+      if (!started) throw new AssertionError("Preview did not restart");
+      SwingUtilities.invokeAndWait(() -> {
+        controller.rotateCameraYaw(.08f);
+        home.setSelectedItems(java.util.List.of(home.getFurniture().getFirst()));
+      });
+      Thread.sleep(700);
+      if (overlay.get(preview) != null) throw new AssertionError("Cancelled image reappeared");
+      SwingUtilities.invokeAndWait(() -> home.setSelectedItems(java.util.List.of()));
       var viewField = preview.getClass().getDeclaredField("view");
       var cycles = preview.getClass().getDeclaredField("cycles");
       viewField.setAccessible(true);
@@ -119,6 +159,11 @@ public final class LiveDetailTest {
       for (var mode : UserPreferences.DisplayQuality.values()) {
         SwingUtilities.invokeAndWait(() -> {
           prefs.setDisplayQuality(mode);
+          for (Preset preset : Preset.values()) {
+            controller.viewPreset(preset);
+            if (!com.eteks.sweethome3d.viewcontroller.AerialView.isParallel(home.getCamera()))
+              throw new AssertionError("Not flat: " + preset);
+          }
           controller.viewPreset(Preset.FRONT);
           controller.fitHome(canvas.getWidth(), canvas.getHeight(), 200, 278);
         });
@@ -128,7 +173,7 @@ public final class LiveDetailTest {
               || prefs.getDisplayQuality() != mode) throw new AssertionError("Preset in " + mode);
         });
         if (cycles.get(preview) != null) throw new AssertionError("Cycles active during elevation");
-        if (mode == UserPreferences.DisplayQuality.LIVE_DETAIL) ScreenReview.nativeShot(canvas, "elevation");
+        if (mode == UserPreferences.DisplayQuality.PHOTOREALISTIC) ScreenReview.nativeShot(canvas, "elevation");
         SwingUtilities.invokeAndWait(() -> controller.rotateCameraYaw(.005f));
         SwingUtilities.invokeAndWait(() -> {
           if (view.getProjectionPolicy() != javax.media.j3d.View.PERSPECTIVE_PROJECTION
@@ -151,6 +196,16 @@ public final class LiveDetailTest {
     } finally {
       SwingUtilities.invokeAndWait(frame::dispose);
     }
+  }
+
+  static BufferedImage completedImage(Object frame) throws ReflectiveOperationException {
+    if (frame == null) return null;
+    if (frame instanceof BufferedImage original) return original; // Baseline JAR
+    var start = frame.getClass().getDeclaredMethod("start");
+    var image = frame.getClass().getDeclaredMethod("image");
+    start.setAccessible(true);
+    image.setAccessible(true);
+    return (long)start.invoke(frame) == 0 ? (BufferedImage)image.invoke(frame) : null;
   }
 
   private static BufferedImage overlayImage(Container pane, String name) throws ReflectiveOperationException {

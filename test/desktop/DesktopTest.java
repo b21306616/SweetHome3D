@@ -90,7 +90,18 @@ public class DesktopTest {
     var folder = java.nio.file.Files.createTempDirectory("render-preferences").toFile();
     var profile = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
     var modes = com.eteks.sweethome3d.model.UserPreferences.DisplayQuality.values();
-    check(profile.getDisplayQuality() == modes[0], "Missing Adaptive HD default");
+    check(modes.length == 2 && profile.getDisplayQuality().name().equals("HD"), "Missing HD default");
+    for (var key : java.util.List.of("ADAPTIVE", "ENHANCED", "REFINE", "LIVE_SMOOTH", "LIVE_DETAIL",
+                                    "unknown", "HD", "PHOTOREALISTIC")) {
+      var saved = new java.util.Properties();
+      saved.setProperty("displayQuality", key);
+      try (var out = java.nio.file.Files.newOutputStream(folder.toPath().resolve("preferences.xml"))) {
+        saved.storeToXML(out, "test");
+      }
+      var migrated = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
+      boolean realistic = java.util.Set.of("REFINE", "LIVE_SMOOTH", "LIVE_DETAIL", "PHOTOREALISTIC").contains(key);
+      check(migrated.getDisplayQuality().name().equals(realistic ? "PHOTOREALISTIC" : "HD"), "Migration " + key);
+    }
     var legacy = new Home();
     legacy.getEnvironment().setPhotoQuality(0);
     legacy.getEnvironment().setVideoQuality(1);
@@ -106,10 +117,10 @@ public class DesktopTest {
     check(batch.getQuality() == 2 && notifications.equals(List.of(2)), "Photo dialogs out of sync");
     check(legacy.getEnvironment().getPhotoQuality() == 0 && legacy.getEnvironment().getVideoQuality() == 1,
         "Changing output preferences changed the home");
-    profile.setDisplayQuality(modes[4]);
+    profile.setDisplayQuality(modes[1]);
     profile.write();
     var reopened = new com.eteks.sweethome3d.io.FileUserPreferences(folder, new java.io.File[] {folder});
-    check(reopened.getDisplayQuality() == modes[4], "Lost Live priority");
+    check(reopened.getDisplayQuality() == modes[1], "Lost Photorealistic setting");
     var home = new Home();
     check(new PhotoController(home, reopened, null, null, null).getQuality() == 2
         && new VideoController(home, reopened, null, null).getQuality() == 0,

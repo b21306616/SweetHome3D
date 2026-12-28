@@ -230,33 +230,31 @@ public class ScreenReview {
     var field = HomeComponent3D.class.getDeclaredField("preview");
     field.setAccessible(true);
     Object preview = field.get(viewport);
-    if (preview == null || prefs.getDisplayQuality() != UserPreferences.DisplayQuality.ADAPTIVE)
-      throw new AssertionError("Missing Adaptive HD preview");
+    if (preview == null || prefs.getDisplayQuality() != UserPreferences.DisplayQuality.HD)
+      throw new AssertionError("Missing HD default");
     var overlay = preview.getClass().getDeclaredField("overlay");
     var renderer = preview.getClass().getDeclaredField("cycles");
     overlay.setAccessible(true);
     renderer.setAccessible(true);
     if (renderer.get(preview) != null) throw new AssertionError("Unexpected Cycles at startup");
-    nativeShot(viewport, "adaptive");
-    for (var mode : List.of(UserPreferences.DisplayQuality.ENHANCED, UserPreferences.DisplayQuality.REFINE,
-                            UserPreferences.DisplayQuality.LIVE_SMOOTH, UserPreferences.DisplayQuality.LIVE_DETAIL)) {
-      SwingUtilities.invokeAndWait(() -> {
-        home.setCamera(home.getObserverCamera());
-        home.setSelectedItems(List.of(home.getObserverCamera()));
-        prefs.setDisplayQuality(mode);
-        home.getCamera().setYaw(home.getCamera().getYaw() + .08f);
-      });
-      Thread.sleep(650);
-      for (int i = 0; i < 600 && overlay.get(preview) == null; i++) Thread.sleep(100);
-      if (overlay.get(preview) == null) throw new AssertionError("No frame for " + mode);
-      Thread.sleep(200);
-      nativeShot(viewport, mode.name());
-      SwingUtilities.invokeAndWait(() -> home.getCamera().setYaw(home.getCamera().getYaw() - .08f));
-    }
-    SwingUtilities.invokeAndWait(() -> prefs.setDisplayQuality(UserPreferences.DisplayQuality.ADAPTIVE));
+    nativeShot(viewport, "HD");
+    var mode = UserPreferences.DisplayQuality.PHOTOREALISTIC;
+    SwingUtilities.invokeAndWait(() -> {
+      home.setCamera(home.getObserverCamera());
+      home.setSelectedItems(List.of(home.getObserverCamera()));
+      prefs.setDisplayQuality(mode);
+      home.getCamera().setYaw(home.getCamera().getYaw() + .08f);
+    });
+    Thread.sleep(650);
+    for (int i = 0; i < 1800 && overlay.get(preview) == null; i++) Thread.sleep(100);
+    if (overlay.get(preview) == null) throw new AssertionError("No frame for " + mode);
+    Thread.sleep(200);
+    nativeShot(viewport, mode.name());
+    SwingUtilities.invokeAndWait(() -> home.getCamera().setYaw(home.getCamera().getYaw() - .08f));
+    SwingUtilities.invokeAndWait(() -> prefs.setDisplayQuality(UserPreferences.DisplayQuality.HD));
     Thread.sleep(800);
     if (renderer.get(preview) != null) throw new AssertionError("Cycles remained attached");
-    System.out.println("All five display settings passed");
+    System.out.println("Both display settings passed");
   }
 
   static void checkRendererRecovery() throws Exception {

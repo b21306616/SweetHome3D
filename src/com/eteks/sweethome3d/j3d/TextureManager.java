@@ -272,7 +272,9 @@ public class TextureManager {
       }
       contentStream.close();
       if (image != null) {
-        Texture texture = new TextureLoader(image).getTexture();
+        // Filter receding surfaces across neighboring levels instead of
+        // sampling a single texel from a distant tile or wood grain.
+        Texture texture = new TextureLoader(image, TextureLoader.GENERATE_MIPMAP).getTexture();
         // Keep in user data the URL of the texture image
         if (content instanceof URLContent && angle == 0) {
           texture.setUserData(((URLContent)content).getURL());
@@ -345,10 +347,11 @@ public class TextureManager {
    */
   private void setSharedTextureAttributesAndCapabilities(Texture texture) {
     if (!texture.isLive()) {
-      texture.setMinFilter(Texture.NICEST);
+      texture.setMinFilter(texture.getMipMapMode() == Texture.MULTI_LEVEL_MIPMAP
+          ? Texture.MULTI_LEVEL_LINEAR : Texture.NICEST);
       texture.setMagFilter(Texture.NICEST);
       texture.setAnisotropicFilterMode(Texture.ANISOTROPIC_SINGLE_VALUE);
-      texture.setAnisotropicFilterDegree(2f);
+      texture.setAnisotropicFilterDegree(4f);
       texture.setCapability(Texture.ALLOW_FORMAT_READ);
       texture.setCapability(Texture.ALLOW_IMAGE_READ);
       for (ImageComponent image : texture.getImages()) {

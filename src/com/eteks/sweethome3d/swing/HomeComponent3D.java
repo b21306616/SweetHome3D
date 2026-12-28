@@ -182,6 +182,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       ACTIVATE_ALIGNMENT, DEACTIVATE_ALIGNMENT,
       ACTIVATE_DUPLICATION, DEACTIVATE_DUPLICATION}
 
+  private static final Set<ActionType> NAVIGATION_ACTIONS = java.util.EnumSet.range(
+      ActionType.MOVE_CAMERA_FORWARD, ActionType.ELEVATE_CAMERA_FAST_DOWN);
+
   private static final boolean JAVA3D_1_5 = VirtualUniverse.getProperties().get("j3d.version") != null
       && ((String)VirtualUniverse.getProperties().get("j3d.version")).startsWith("1.5");
 
@@ -238,6 +241,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   private boolean                                  controlPress;
   private boolean                                  panning;
   private boolean                                  sceneDrag;
+  private final Set<Integer>                       navigationKeys = new HashSet<Integer>();
   private KeyEventPostProcessor                    windowsAltPostProcessor;
   private volatile BufferedImage                   navigationPanelImage;
   private Area                                     lightScopeOutsideWallsAreaCache;
@@ -365,6 +369,18 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         });
       createActions(controller);
       installKeyboardActions();
+      addKeyListener(new java.awt.event.KeyAdapter() {
+          public void keyPressed(java.awt.event.KeyEvent ev) {
+            Object action = getInputMap(WHEN_FOCUSED).get(KeyStroke.getKeyStrokeForEvent(ev));
+            if (NAVIGATION_ACTIONS.contains(action)) {
+              navigationKeys.add(ev.getKeyCode());
+            }
+          }
+
+          public void keyReleased(java.awt.event.KeyEvent ev) {
+            navigationKeys.remove(ev.getKeyCode());
+          }
+        });
       // Let this component manage focus
       setFocusable(true);
       SwingTools.installFocusBorder(this);
@@ -412,7 +428,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
               // Bind universe to canvas3D
               onscreenUniverse.getViewer().getView().addCanvas3D(getCanvas3D());
               if (controller != null && preferences != null && projection == Projection.PERSPECTIVE) {
-                preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView());
+                preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView(),
+                    () -> sceneDrag || controlPress || panning || !navigationKeys.isEmpty() || controller.isEditingState());
               }
               component3D.setFocusable(false);
               updateNavigationPanelImage();
@@ -506,6 +523,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       this.component3D = Component3DManager.getInstance().getOnscreenCanvas3D(configuration,
           new Component3DManager.RenderingObserver() {
               public void canvas3DSwapped(Canvas3D canvas3D) {
+                frameSwapped();
               }
 
               public void canvas3DPreRendered(Canvas3D canvas3D) {
@@ -513,7 +531,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
               public void canvas3DPostRendered(Canvas3D canvas3D) {
                 RenderPreview active = preview;
-                ViewportOverlay.draw(active == null ? null : active.image(), navigationPanelImage, axesImage);
+                ViewportOverlay.draw(active, navigationPanelImage, axesImage);
               }
             });
     }
@@ -587,7 +605,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     public void paintComponent(Graphics g) {
       super.paintComponent(g);
       RenderPreview active = this.homeComponent3D.preview;
-      if (active != null) g.drawImage(active.image(), 0, 0, getWidth(), getHeight(), this);
+      if (active != null) ViewportOverlay.paint((Graphics2D)g, active.frame(), active.notice(), getWidth(), getHeight());
       g.drawImage(this.homeComponent3D.navigationPanelImage, 0, 0, this);
       this.homeComponent3D.drawAxes(g, getWidth(), getHeight());
     }
@@ -623,6 +641,10 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     }
   }
 
+  // Package hook for measuring presentation intervals without screen capture on the render thread.
+  void frameSwapped() {
+  }
+
   private void setNavigationPanelVisible(boolean visible) {
     if (this.navigationPanel != null) {
       this.navigationPanel.setVisible(visible);
@@ -640,6 +662,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   }
 
   private void cancelNavigation(boolean exitTool) {
+    this.navigationKeys.clear();
     // A furniture edit still needs the button release when focus moves temporarily.
     if (exitTool || this.controller == null || !this.controller.isEditingState()) {
       this.sceneDrag = false;
@@ -726,6 +749,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
 
     View view = viewer.getView();
     view.setTransparencySortingPolicy(View.TRANSPARENCY_SORT_GEOMETRY);
+    if (this.controller != null && OperatingSystem.isWindows()) {
+      view.setMinimumFrameCycleTime(16);
+    }
 
     // Parallel or perspective projection
     view.setProjectionPolicy(this.projection == Projection.PERSPECTIVE
@@ -2588,10 +2614,12 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
    * Returns the lights of the scene.
    */
   private Light [] createLights(final Node groundNode, boolean listenToHomeUpdates) {
+    // Balance the key and fill lights to preserve highlights on pale tile and porcelain.
+    float fill = this.controller == null ? 1 : .74f;
     final Light [] lights = {
         new DirectionalLight(new Color3f(1, 1, 1), new Vector3f(1.5f, -0.8f, -1)),
-        new DirectionalLight(new Color3f(1, 1, 1), new Vector3f(-1.5f, -0.8f, -1)),
-        new DirectionalLight(new Color3f(1, 1, 1), new Vector3f(0, -0.8f, 1)),
+        new DirectionalLight(new Color3f(fill, fill, fill), new Vector3f(-1.5f, -0.8f, -1)),
+        new DirectionalLight(new Color3f(fill, fill, fill), new Vector3f(0, -0.8f, 1)),
         new DirectionalLight(new Color3f(0.7f, 0.7f, 0.7f), new Vector3f(0, 1f, 0)),
         new AmbientLight(new Color3f(0.2f, 0.2f, 0.2f))};
     for (int i = 0; i < lights.length - 1; i++) {
@@ -2809,6 +2837,12 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       addLabelListener(homeRoot);
       this.selectionListener = new SelectionListener() {
           public void selectionChanged(SelectionEvent ev) {
+            // Virtual visit reselects its plan symbol on every step. It has no 3D branch.
+            if (ev.getOldSelectedItems() != null
+                && ev.getOldSelectedItems().stream().allMatch(item -> item == home.getObserverCamera())
+                && ev.getSelectedItems().stream().allMatch(item -> item == home.getObserverCamera())) {
+              return;
+            }
             if (ev.getOldSelectedItems() != null) {
               updateObjectsAndFurnitureGroups(ev.getOldSelectedItems().stream().map(Selectable.class::cast).toList());
             }

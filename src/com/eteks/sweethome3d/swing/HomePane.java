@@ -1332,7 +1332,6 @@ public class HomePane extends JRootPane implements HomeView {
     displayMenu.setName("displayQuality");
     ButtonGroup qualityGroup = new ButtonGroup();
     for (UserPreferences.DisplayQuality mode : UserPreferences.DisplayQuality.values()) {
-      if (mode == UserPreferences.DisplayQuality.REFINE) displayMenu.addSeparator();
       JRadioButtonMenuItem item = new JRadioButtonMenuItem(
           preferences.getLocalizedString(HomePane.class, "displayQuality." + mode.name()));
       item.setName(mode.name());

@@ -14,8 +14,10 @@ The built-in catalogs include 1,688 furniture pieces and 423 textures, available
 
 ## Rendering
 
-Use **3D view > Display quality** to switch between Adaptive HD, Enhanced HD and three Cycles previews. Adaptive HD starts without a background renderer. Refine when still uses the native view while you move. Live lets you favor smooth movement or higher detail. Clear the selection to resume a photorealistic preview after editing. The editor keeps the native view while items are selected or an export is running.
+Choose **3D view > Display quality > HD** for a steady interactive image while moving and at rest. This is the default. **Photorealistic** keeps the same HD view while moving. When you stop in Virtual visit or a free aerial view, the lighting and shadows appear first, then the image sharpens. You can move again at any time.
 
-The Windows installer includes Cycles. Select **Auto** in a photo or video dialog for a suggested size, or set the dimensions yourself. The quality of a saved image or movie is independent of display quality. A movie renders each frame separately, so try a short camera path before committing to a long walkthrough. On integrated graphics, leave Adaptive HD on and expect the CPU to do most of the rendering.
+The five flat views on the navigation cube stay in HD. Rotate back to perspective to resume refinement. Clear the selection after editing furniture to see the realistic view. During an export, the editor stays in HD. If a preview fails, switch to HD and back to Photorealistic to retry.
+
+The Windows installer includes Cycles. Select **Auto** in a photo or video dialog for a suggested size, or set the dimensions yourself. The quality of a saved image or movie is independent of display quality. A movie renders each frame separately, so try a short camera path before committing to a long walkthrough. On integrated graphics, leave HD on and expect the CPU to do most of the rendering.
 
 [Rendering verification](test/desktop/Rendering-7.6.5.md) · [Interface comparison](test/desktop/screens/HD/index.html) · [Verification report](test/desktop/HD-7.6.4.md) · [Build and test instructions](DEVELOPMENT.md) · [License and credits](LICENSE.TXT)
