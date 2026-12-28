@@ -197,6 +197,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   private Light []                                 sceneLights;
   private Collection<Selectable>                   homeObjectsToUpdate;
   private Collection<Selectable>                   lightScopeObjectsToUpdate;
+  static final String PREVIEW_STATE = "arwana.previewState";
   private volatile RenderPreview                   preview;
   private Component                                component3D;
   private SimpleUniverse                           onscreenUniverse;
@@ -429,7 +430,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
               onscreenUniverse.getViewer().getView().addCanvas3D(getCanvas3D());
               if (controller != null && preferences != null && projection == Projection.PERSPECTIVE) {
                 preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView(),
-                    () -> sceneDrag || controlPress || panning || !navigationKeys.isEmpty() || controller.isEditingState());
+                    () -> sceneDrag || controlPress || panning || !navigationKeys.isEmpty() || controller.isEditingState(),
+                    state -> putClientProperty(PREVIEW_STATE, state));
               }
               component3D.setFocusable(false);
               updateNavigationPanelImage();
@@ -523,6 +525,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
       this.component3D = Component3DManager.getInstance().getOnscreenCanvas3D(configuration,
           new Component3DManager.RenderingObserver() {
               public void canvas3DSwapped(Canvas3D canvas3D) {
+                RenderPreview active = preview;
+                if (active != null) active.swapped();
                 frameSwapped();
               }
 
@@ -605,7 +609,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     public void paintComponent(Graphics g) {
       super.paintComponent(g);
       RenderPreview active = this.homeComponent3D.preview;
-      if (active != null) ViewportOverlay.paint((Graphics2D)g, active.frame(), active.notice(), getWidth(), getHeight());
+      if (active != null) ViewportOverlay.paint((Graphics2D)g, active, getWidth(), getHeight());
       g.drawImage(this.homeComponent3D.navigationPanelImage, 0, 0, this);
       this.homeComponent3D.drawAxes(g, getWidth(), getHeight());
     }
@@ -639,6 +643,10 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         setNavigationPanelVisible(this.preferences.isNavigationPanelVisible());
       }
     }
+  }
+
+  void retryPreview() {
+    if (preview != null) preview.retry();
   }
 
   // Package hook for measuring presentation intervals without screen capture on the render thread.

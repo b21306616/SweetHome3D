@@ -101,13 +101,12 @@ public final class LiveDetailTest {
         Thread.sleep(150);
         ScreenReview.dir = folder.toFile();
         ScreenReview.nativeShot(canvas, "pane-" + count);
+        var shot = ImageIO.read(folder.resolve("pane-" + count + "-native.png").toFile());
+        compare(next, shot, overlayImage(pane, "navigationPanelImage"), overlayImage(pane, "axesImage"), 3);
       }
       if (count < (baseline ? 1 : 2)) throw new AssertionError("Refinement timed out");
       if (baseline) return;
       System.out.println("Nonblank samples during refinement: " + samples);
-      var screenshot = ImageIO.read(folder.resolve("pane-2-native.png").toFile());
-      // Compare scene pixels even inside the transparent margins of both controls.
-      compare(last, screenshot, overlayImage(pane, "navigationPanelImage"), overlayImage(pane, "axesImage"), 3);
       Home frozen = home.clone();
       if (completedImage(overlay.get(preview)) != last) throw new AssertionError("Missing final preview");
       SwingUtilities.invokeAndWait(() -> {
@@ -219,7 +218,7 @@ public final class LiveDetailTest {
         && (image.getRGB(x, y) >>> 24) != 0;
   }
 
-  private static void compare(BufferedImage reference, BufferedImage actual, BufferedImage panel,
+  static void compare(BufferedImage reference, BufferedImage actual, BufferedImage panel,
                               BufferedImage axes, double maximum) {
     int w = reference.getWidth(), h = reference.getHeight();
     if (Math.abs(actual.getWidth() - w) > 1 || Math.abs(actual.getHeight() - h) > 1)

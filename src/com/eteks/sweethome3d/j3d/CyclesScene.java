@@ -190,13 +190,38 @@ final class CyclesScene {
     }
   }
 
+  // GeometryInfo.indexify(true) in the bundled Java 3D version hashes every
+  // IndexRow to zero. On detailed models a single mesh can take minutes.
+  // Weld only identical corners, in their original order. In particular, a
+  // shared position on a hard edge or UV seam can require several vertices.
+  private record Corner(int[] indices) {
+    @Override public int hashCode() { return Arrays.hashCode(indices); }
+    @Override public boolean equals(Object other) {
+      return other instanceof Corner c && Arrays.equals(indices, c.indices);
+    }
+  }
+
   private void mesh(GeometryArray g, Transform3D t, Appearance app, int material) throws IOException {
     GeometryInfo geo = new GeometryInfo(g);
     geo.convertToIndexedTriangles();
-    geo.indexify(true);
     Point3f[] points = geo.getCoordinates();
-    int[] indices = geo.getCoordinateIndices();
-    if (indices.length == 0) return;
+    int[] positions = geo.getCoordinateIndices();
+    if (positions.length == 0) return;
+    int[] normalIndices = geo.getNormalIndices();
+    int[] colors = geo.getColorIndices();
+    int[][] textures = new int[geo.getTexCoordSetCount()][];
+    for (int i = 0; i < textures.length; i++) textures[i] = geo.getTextureCoordinateIndices(i);
+    Map<Corner, Integer> vertices = new LinkedHashMap<>();
+    int[] indices = new int[positions.length];
+    for (int i = 0; i < indices.length; i++) {
+      if ((i & 16383) == 0) interrupted();
+      int[] key = new int[3 + textures.length];
+      key[0] = positions[i];
+      key[1] = normalIndices == null ? 0 : normalIndices[i];
+      key[2] = colors == null ? 0 : colors[i];
+      for (int j = 0; j < textures.length; j++) key[3 + j] = textures[j][i];
+      indices[i] = vertices.computeIfAbsent(new Corner(key), ignored -> vertices.size());
+    }
     boolean reverse = app.getPolygonAttributes() != null
         && app.getPolygonAttributes().getCullFace() == PolygonAttributes.CULL_FRONT;
     Vector3f[] normals = geo.getNormals();
@@ -214,14 +239,14 @@ final class CyclesScene {
     if (app.getTextureAttributes() != null) app.getTextureAttributes().getTextureTransform(tex);
     data.writeByte(3);
     data.writeInt(material);
-    data.writeInt(points.length);
+    data.writeInt(vertices.size());
     data.writeInt(indices.length);
     data.writeBoolean(normals != null);
     boolean mapped = generate || uv != null;
     data.writeBoolean(mapped);
     Point3f p = new Point3f();
-    for (Point3f point : points) {
-      t.transform(point, p);
+    for (Corner vertex : vertices.keySet()) {
+      t.transform(points[vertex.indices[0]], p);
       point(p);
     }
     boolean flip = reverse ^ t.determinant() < 0;
@@ -232,18 +257,18 @@ final class CyclesScene {
     }
     if (normals != null) {
       Vector3f n = new Vector3f();
-      for (Vector3f src : normals) {
-        normal.transform(src, n);
+      for (Corner vertex : vertices.keySet()) {
+        normal.transform(normals[vertex.indices[1]], n);
         if (n.lengthSquared() > 0) n.normalize();
         if (reverse) n.negate();
         data.writeFloat(n.x); data.writeFloat(-n.z); data.writeFloat(n.y);
       }
     }
     if (mapped) {
-      for (int i = 0; i < points.length; i++) {
-        Point3f q = points[i];
+      for (Corner vertex : vertices.keySet()) {
+        Point3f q = points[vertex.indices[0]];
         if (generate) p.set(s.x*q.x + s.y*q.y + s.z*q.z + s.w, v.x*q.x + v.y*q.y + v.z*q.z + v.w, 0);
-        else if (uv[i] instanceof TexCoord2f tc) p.set(tc.x, tc.y, 0);
+        else if (uv[vertex.indices[3]] instanceof TexCoord2f tc) p.set(tc.x, tc.y, 0);
         else p.set(0, 0, 0);
         tex.transform(p);
         data.writeFloat(p.x); data.writeFloat(p.y);

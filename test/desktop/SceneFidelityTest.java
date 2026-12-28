@@ -1,6 +1,7 @@
 package com.eteks.sweethome3d.j3d;
 
 import java.awt.image.BufferedImage;
+import java.io.DataInputStream;
 import java.nio.file.*;
 import java.util.*;
 import javax.imageio.ImageIO;
@@ -11,6 +12,46 @@ import com.eteks.sweethome3d.tools.URLContent;
 
 /** Reference views from disposable copies. The original Studio "Mirror" is a plain box. */
 public final class SceneFidelityTest {
+  /** Shared coordinates must split at UV seams and hard edges but weld on matching corners. */
+  public static void checkMeshIndices() throws Exception {
+    var mesh = new IndexedTriangleArray(4, GeometryArray.COORDINATES | GeometryArray.NORMALS
+        | GeometryArray.TEXTURE_COORDINATE_2, 1, new int[] {0}, 6);
+    mesh.setCoordinates(0, new float[] {0,0,0, 100,0,0, 0,100,0, 100,100,0});
+    mesh.setNormals(0, new float[] {0,0,1, 0,0,-1, 0,0,1, 0,0,1});
+    mesh.setTextureCoordinates(0, 0, new float[] {0,0, 1,0, 0,1, 1,1});
+    mesh.setCoordinateIndices(0, new int[] {0,1,2, 2,1,3});
+    mesh.setNormalIndices(0, new int[] {0,0,0, 0,1,0});
+    mesh.setTextureCoordinateIndices(0, 0, new int[] {0,1,2, 3,1,3});
+    var factory = new AbstractPhotoRenderer.PhotoObject3DFactory() {
+      public Object createObject3D(Home h, Selectable item, boolean wait) {
+        return new Shape3D(mesh);
+      }
+    };
+    var home = new Home();
+    home.addWall(new Wall(0, 0, 100, 0, 10, 250));
+    Path dir = Files.createTempDirectory("mesh-test");
+    try {
+      for (int count : new int[] {6, 5, 4}) {
+        if (count == 5) mesh.setTextureCoordinateIndex(0, 3, 2);
+        if (count == 4) mesh.setNormalIndex(4, 0);
+        CyclesScene.write(dir, home, factory);
+        try (var in = new DataInputStream(Files.newInputStream(dir.resolve("room.bin")))) {
+          in.skipNBytes(16); // Scene header
+          if (in.readByte() != 2) throw new AssertionError("Expected material");
+          in.skipNBytes(22); // Material payload
+          if (in.readByte() != 3 || in.readInt() != 0 || in.readInt() != count || in.readInt() != 6
+              || !in.readBoolean() || !in.readBoolean()) throw new AssertionError("Mesh split " + count);
+          in.skipNBytes(count * 12L);
+          int[] expected = {0, 1, 2, count == 6 ? 3 : 2, count == 4 ? 1 : count - 2, count - 1};
+          for (int index : expected) if (in.readInt() != index) throw new AssertionError("Triangle order");
+        }
+      }
+    } finally {
+      Files.deleteIfExists(dir.resolve("room.bin"));
+      Files.delete(dir);
+    }
+  }
+
   public static void checkLightPosition() {
     var room = new Room(new float[][] {{0,0}, {400,0}, {400,100}, {100,100}, {100,400}, {0,400}});
     var light = AbstractPhotoRenderer.ceilingLightCenter(room);

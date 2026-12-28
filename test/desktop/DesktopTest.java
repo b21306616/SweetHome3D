@@ -32,6 +32,7 @@ public class DesktopTest {
       checkProperties();
       checkRenderDefaults();
       com.eteks.sweethome3d.j3d.SceneFidelityTest.checkLightPosition();
+      com.eteks.sweethome3d.j3d.SceneFidelityTest.checkMeshIndices();
       checkStoredLevels();
       NavigationTest.check();
       com.eteks.sweethome3d.ActivationTest.check();

@@ -16,7 +16,9 @@ The built-in catalogs include 1,688 furniture pieces and 423 textures, available
 
 Choose **3D view > Display quality > HD** for a steady interactive image while moving and at rest. This is the default. **Photorealistic** keeps the same HD view while moving. When you stop in Virtual visit or a free aerial view, the lighting and shadows appear first, then the image sharpens. You can move again at any time.
 
-The five flat views on the navigation cube stay in HD. Rotate back to perspective to resume refinement. Clear the selection after editing furniture to see the realistic view. During an export, the editor stays in HD. If a preview fails, switch to HD and back to Photorealistic to retry.
+The **3D view** header shows progress separately for the preview and the final refinement. During **Refining details**, the time left is an estimate that updates as the renderer works. **Maximum quality · 100%** appears briefly once the final image is visible. If rendering fails or stops sending updates, **Retry** restarts the affected stage. A slow render can continue on its own.
+
+The five flat views on the navigation cube stay in HD. Rotate back to perspective to resume refinement. Clear the selection after editing furniture to see the realistic view. During an export, the editor stays in HD.
 
 The Windows installer includes Cycles. Select **Auto** in a photo or video dialog for a suggested size, or set the dimensions yourself. The quality of a saved image or movie is independent of display quality. A movie renders each frame separately, so try a short camera path before committing to a long walkthrough. On integrated graphics, leave HD on and expect the CPU to do most of the rendering.
 

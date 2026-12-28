@@ -853,6 +853,7 @@ public class HomePane extends JRootPane implements HomeView {
             SwingTools.updateSwingResourceLanguage((UserPreferences)ev.getSource());
             homePane.studioToolBar.translate(preferences);
             homePane.paneTitles.forEach((key,label) -> label.setText(homePane.title(key)));
+            if (homePane.refreshPreviewStatus != null) homePane.refreshPreviewStatus.run();
             if (!OperatingSystem.isMacOSX()) {
               if (((String)ev.getOldValue()).startsWith("th") || ((String)ev.getNewValue()).startsWith("th")) {
                 // Update menu bar font to ensure it uses a correct font
@@ -3078,6 +3079,60 @@ public class HomePane extends JRootPane implements HomeView {
   }
 
   private final Map<String,JLabel> paneTitles = new java.util.HashMap<>();
+  private Runnable refreshPreviewStatus;
+
+  static String previewMessage(UserPreferences prefs, RenderPreview.Status status) {
+    if (status == null || status.state() == RenderPreview.State.NONE) return null;
+    String key = "preview." + status.state();
+    if (status.percent() < 0) return prefs.getLocalizedString(HomePane.class, key);
+    String message = prefs.getLocalizedString(HomePane.class, key + ".progress", status.percent());
+    long seconds = status.remainingSeconds();
+    if (seconds <= 0) return message;
+    String duration;
+    if (seconds < 60) {
+      duration = prefs.getLocalizedString(HomePane.class, "preview.seconds", seconds);
+    } else if (seconds < 3600) {
+      duration = prefs.getLocalizedString(HomePane.class, "preview.minutes", seconds / 60, seconds % 60);
+    } else {
+      long minutes = (seconds + 59) / 60;
+      duration = prefs.getLocalizedString(HomePane.class, "preview.hours", minutes / 60, minutes % 60);
+    }
+    return prefs.getLocalizedString(HomePane.class, "preview.remaining", message, duration);
+  }
+
+  private JPanel previewHeader(JLabel title, HomeComponent3D view) {
+    JPanel text = new JPanel(new BorderLayout(10, 0));
+    text.add(title, BorderLayout.LINE_START);
+    JLabel status = new JLabel();
+    status.setName("previewStatus");
+    status.setFont(StudioTheme.secondaryFont());
+    text.add(status, BorderLayout.CENTER);
+    JButton retry = new JButton();
+    retry.setName("retryPreview");
+    retry.setFont(StudioTheme.secondaryFont());
+    retry.setForeground(StudioTheme.TEAL);
+    retry.putClientProperty("JButton.buttonType", "toolBarButton");
+    retry.addActionListener(e -> view.retryPreview());
+    text.add(retry, BorderLayout.LINE_END);
+    refreshPreviewStatus = () -> {
+      var progress = (RenderPreview.Status)view.getClientProperty(HomeComponent3D.PREVIEW_STATE);
+      String message = previewMessage(preferences, progress);
+      boolean active = message != null;
+      boolean canRetry = active && progress.state().canRetry();
+      status.setText(message);
+      status.setVisible(active);
+      status.setForeground(canRetry ? StudioTheme.INK : StudioTheme.MUTED);
+      // The center label elides before the view or camera buttons lose space.
+      status.setToolTipText(message);
+      title.setToolTipText(message);
+      retry.setText(preferences.getLocalizedString(HomePane.class, "preview.retry"));
+      retry.setVisible(canRetry);
+      retry.setToolTipText(message);
+    };
+    view.addPropertyChangeListener(HomeComponent3D.PREVIEW_STATE, e -> refreshPreviewStatus.run());
+    refreshPreviewStatus.run();
+    return text;
+  }
 
   private String title(String key) {
     return "camera".equals(key) ? preferences.getLocalizedString(HomePane.class,"VIEW_3D_MENU.Name")
@@ -3094,7 +3149,7 @@ public class HomePane extends JRootPane implements HomeView {
     JPanel header = new JPanel(new BorderLayout());
     JLabel label = StudioTheme.heading(title(key),16);
     paneTitles.put(key,label);
-    header.add(label);
+    header.add(content instanceof HomeComponent3D view ? previewHeader(label, view) : label);
     JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING,3,0));
     if ("plan".equals(key)) {
       PlanController plan = controller.getPlanController();

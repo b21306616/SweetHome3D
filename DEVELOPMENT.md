@@ -37,7 +37,11 @@ The executable JAR also recognizes `cycles\blender.exe` beside it. A developer m
 
 Java 3D draws HD at all times. Windows uses a 16 ms minimum frame cycle on the interactive canvas. The optional GL shading pass uses screen depth to shade nearby corners and smooths diagonal edges. Use `-Darwana.disableViewportEffects=true` before the main class for a driver comparison. A shader setup failure leaves native HD active. The navigation overlay and Cycles images bypass this shading pass.
 
-In Photorealistic mode the editor waits for navigation to end. It then requests full device resolution Cycles images with up to 16 and 128 samples. A completed result blends over the displayed image in 180 ms only while it still matches the scene and camera. Movement immediately clears both layers. Selection, flat presets, exports and hidden panes suspend refinement. Selecting only the virtual visitor allows it. A failed preview leaves HD usable and the user can retry by toggling modes. Enable `-Darwana.tracePreview=true` to log scene copy times and accepted passes.
+In Photorealistic mode the editor waits for navigation to end. It requests a denoised three sample preview followed by a final pass with up to 128 samples. Both use the full pane size in physical pixels. Each result blends over the current view in 180 ms. The scheduler advances only after the matching image has been drawn and the buffer swapped, or after an equivalent Swing paint. A size mismatch beyond one pixel triggers one correction using the actual viewport size. Movement clears both layers. Selection, flat presets, exports and hidden panes suspend refinement. Selecting only the virtual visitor allows it.
+
+The header shows the current stage, its own percentage or the reason for a pause. For the final pass it counts down the Cycles estimate between sample reports. If no estimate is supplied it can use the rate between two samples. Expired estimates disappear. Progress stays below 100% until the final frame is displayed, then the header confirms maximum quality for 2.5 seconds. A render error or two minutes without progress offers **Retry**. Missing measurements do not automatically cancel the job. Retry keeps a valid first preview while restarting a failed final pass. Enable `-Darwana.tracePreview=true` to log request revisions, preparation time, device, pass timing, cancellations and display confirmation.
+
+`CyclesScene` preserves corner order and separate indices for normals, colors and texture coordinates. Avoid `GeometryInfo.indexify(true)` on the bundled Java 3D library. Its index rows all share a single hash value, making scene preparation particularly slow for dense meshes.
 
 The photo and batch dialogs share a profile. Movies have a separate profile. Both initially use Photorealistic. User preferences store the enum names, and the older numeric values in home files remain readable. Changing a profile leaves dimensions, frame rate and renderer alone. Auto suggests a size separately. Camera bookmarks in multilevel homes can carry the visible floor range in `arwana.viewLevel`. A level ID means through that level and `*` means all viewable levels. Older bookmarks use the active range.
 
@@ -80,8 +84,12 @@ if ($LASTEXITCODE) { throw '3D pane went blank or stalled' }
 java @vm com.eteks.sweethome3d.swing.ViewportCadenceTest out/render-review/timing HD
 java @vm com.eteks.sweethome3d.swing.ViewportCadenceTest out/render-review/timing-photo PHOTOREALISTIC
 java @vm com.eteks.sweethome3d.swing.ViewportRecoveryTest
+java @vm PreviewHeaderTest out/render-review/header
+java @vm PreviewHeaderTest out/render-review/header-details --bathroom
 java @vm BathroomViewTest out/render-review/bathroom HD
 java @vm BathroomViewTest out/render-review/bathroom-photo PHOTOREALISTIC
+java @vm BathroomViewTest out/render-review/bathroom-wide PHOTOREALISTIC 1903 842
+java @vm BathroomViewTest out/render-review/basin PHOTOREALISTIC 795 445 --basin
 java @vm LiveDetailTest out/render-review/viewport
 java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 96
 java @vm com.eteks.sweethome3d.swing.RenderWorkflowTest 1280 Cycles LOW

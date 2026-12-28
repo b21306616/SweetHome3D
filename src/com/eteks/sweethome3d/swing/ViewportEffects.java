@@ -57,14 +57,22 @@ final class ViewportEffects {
         // Limit smoothing to high contrast, slanted edges. Do not soften grout
         // or horizontal and vertical edges that already line up with the grid.
         vec2 dx = vec2(pixel.x, 0.0), dy = vec2(0.0, pixel.y);
-        float gx = luma(texture2D(scene, uv+dx).rgb) - luma(texture2D(scene, uv-dx).rgb);
-        float gy = luma(texture2D(scene, uv+dy).rgb) - luma(texture2D(scene, uv-dy).rgb);
-        float edge = smoothstep(0.12,0.38,min(abs(gx),abs(gy)));
+        vec3 left = texture2D(scene, uv-dx).rgb, right = texture2D(scene, uv+dx).rgb;
+        vec3 up = texture2D(scene, uv+dy).rgb, down = texture2D(scene, uv-dy).rgb;
+        float gx = luma(right-left), gy = luma(up-down);
+        float edge = smoothstep(0.07,0.30,min(abs(gx),abs(gy)));
         if (edge > 0.0) {
-          vec2 stepUV = normalize(vec2(-gy,gx)) * pixel * 0.78;
+          vec2 stepUV = normalize(vec2(-gy,gx)) * pixel * 0.86;
           vec3 along = 0.5 * (texture2D(scene,uv+stepUV).rgb + texture2D(scene,uv-stepUV).rgb);
-          color = mix(color, along, 0.55 * edge);
+          color = mix(color, along, 0.80 * edge);
         }
+        // Temper isolated bright or dark pixels along thin metal and glass
+        // edges. A continuous line has at least one matching neighbor.
+        vec4 neighbors = vec4(luma(left),luma(right),luma(up),luma(down));
+        vec2 hi = max(neighbors.xy,neighbors.zw), lo = min(neighbors.xy,neighbors.zw);
+        float y = luma(color);
+        float spike = max(y - max(hi.x,hi.y), min(lo.x,lo.y) - y);
+        color = mix(color, 0.25 * (left+right+up+down), 0.45 * smoothstep(0.12,0.46,spike));
         if (z > 0.00001 && focal > 0.0) {
           float r = clamp(focal * 0.004, 2.0, 7.0);
           float ao = shade(r,z);

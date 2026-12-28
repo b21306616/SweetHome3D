@@ -6,10 +6,12 @@ import com.eteks.sweethome3d.swing.SwingViewFactory;
 import com.eteks.sweethome3d.tools.URLContent;
 import com.eteks.sweethome3d.viewcontroller.HomeController3D;
 import java.awt.Dimension;
+import java.awt.Component;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
@@ -21,7 +23,7 @@ public final class BathroomViewTest {
     return new HomeTexture(tile, 0, scale, true);
   }
 
-  private static Home bathroom(UserPreferences prefs) throws Exception {
+  static Home bathroom(UserPreferences prefs) throws Exception {
     String sample = prefs.getHomeExamples().stream()
         .map(e -> ((URLContent)e.getContent()).getURL().toString())
         .filter(url -> url.endsWith("/1BedroomApartmentWithRoundWall.xml")).findFirst().orElseThrow();
@@ -64,12 +66,51 @@ public final class BathroomViewTest {
     return home;
   }
 
+  // A simple close view of white curved edges against a dark wall. All
+  // geometry is disposable and uses the app's own built-in catalog.
+  private static Home basin(UserPreferences prefs) {
+    Home home = new Home();
+    Room room = new Room(new float[][] {{0, 0}, {210, 0}, {210, 240}, {0, 240}});
+    room.setFloorColor(0xCDCAC5);
+    home.addRoom(room);
+    for (Wall wall : List.of(new Wall(-5, 0, 215, 0, 10, 250),
+        new Wall(0, 0, 0, 240, 10, 250), new Wall(210, 0, 210, 240, 10, 250))) {
+      wall.setLeftSideColor(0x08477A);
+      wall.setRightSideColor(0x08477A);
+      home.addWall(wall);
+    }
+    for (String id : List.of("eTeks#washbasinWithCabinet", "eTeks#shower")) {
+      var item = prefs.getFurnitureCatalog().getCategories().stream().flatMap(c -> c.getFurniture().stream())
+          .filter(p -> id.equals(p.getId())).findFirst().orElseThrow();
+      var piece = new HomePieceOfFurniture(item);
+      piece.setX(id.endsWith("shower") ? 45 : 139);
+      piece.setY(5 + piece.getDepth() / 2);
+      home.addPieceOfFurniture(piece);
+    }
+    home.setCamera(home.getObserverCamera());
+    Camera camera = home.getCamera();
+    camera.setX(76);
+    camera.setY(143);
+    camera.setZ(138);
+    camera.setYaw((float)Math.PI + .39f);
+    camera.setPitch(.43f);
+    camera.setFieldOfView(1.27f);
+    return home;
+  }
+
   // Keep the camera fixed through both Cycles passes, then move it and check
   // that the HD view is available before the next event in Virtual visit.
   private static void refine(HomeComponent3D pane, UserPreferences prefs, Home home) throws Exception {
     var field = HomeComponent3D.class.getDeclaredField("preview");
     field.setAccessible(true);
     Object preview = field.get(pane);
+    var canvasField = preview.getClass().getDeclaredField("canvas");
+    canvasField.setAccessible(true);
+    Component canvas = (Component)canvasField.get(preview);
+    var scale = canvas.getGraphicsConfiguration().getDefaultTransform();
+    int w = (int)Math.round(canvas.getWidth() * scale.getScaleX());
+    int h = (int)Math.round(canvas.getHeight() * scale.getScaleY());
+    ScreenReview.nativeShot(canvas, "hd");
     var overlay = preview.getClass().getDeclaredField("overlay");
     overlay.setAccessible(true);
     long start = System.nanoTime();
@@ -85,7 +126,11 @@ public final class BathroomViewTest {
       last = image;
       System.out.printf(java.util.Locale.ROOT, "%s %dx%d after %.2f s%n",
           phase, image.getWidth(), image.getHeight(), (System.nanoTime() - start) / 1e9);
-      ScreenReview.nativeShot(pane, "visit-" + phase);
+      if (image.getWidth() != w || image.getHeight() != h) throw new AssertionError("Wrong render size");
+      ScreenReview.nativeShot(canvas, "visit-" + phase);
+      var file = ScreenReview.dir.toPath().resolve("visit-" + phase + "-native.png");
+      ImageIO.write(image, "png", ScreenReview.dir.toPath().resolve(phase + "-source.png").toFile());
+      LiveDetailTest.compare(image, ImageIO.read(file.toFile()), null, null, 3);
     }
     SwingUtilities.invokeAndWait(() -> home.getCamera().setYaw(home.getCamera().getYaw() + .05f));
     if (overlay.get(preview) != null) throw new AssertionError("Stale Virtual visit frame");
@@ -99,12 +144,19 @@ public final class BathroomViewTest {
       prefs.setNavigationPanelVisible(false);
       boolean compare = args[1].equals("PHOTOREALISTIC");
       prefs.setDisplayQuality(UserPreferences.DisplayQuality.valueOf(compare ? "HD" : args[1]));
-      Home home = bathroom(prefs);
+      Home home = args.length > 4 && args[4].equals("--basin") ? basin(prefs) : bathroom(prefs);
       var window = new JFrame("Arwana bathroom quality");
       SwingUtilities.invokeAndWait(() -> {
         var controller = new HomeController3D(home, prefs, new SwingViewFactory(), null, null);
         var pane = new HomeComponent3D(home, prefs, controller);
-        pane.setPreferredSize(new Dimension(800, 500));
+        Dimension size = new Dimension(800, 500);
+        if (args.length >= 4) {
+          var tx = window.getGraphicsConfiguration().getDefaultTransform();
+          size.setSize(Math.round(Integer.parseInt(args[2]) / tx.getScaleX()) + 4,
+              Math.round(Integer.parseInt(args[3]) / tx.getScaleY()) + 4);
+          window.setUndecorated(true);
+        }
+        pane.setPreferredSize(size);
         window.setContentPane(pane);
         window.setAlwaysOnTop(true);
         window.pack();

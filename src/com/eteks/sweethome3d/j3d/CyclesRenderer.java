@@ -34,6 +34,10 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
   public void onCpuRetry(Runnable action) { this.onCpuRetry = action; }
   private boolean gpu;
   private boolean monitor;
+  private boolean preview;
+  private static final boolean TRACE = Boolean.getBoolean("arwana.tracePreview");
+  public static final long PREVIEW_QUIET_NANOS = TimeUnit.MINUTES.toNanos(2);
+  private long frameStart;
   private volatile boolean pauseRequested;
   private volatile CyclesProgress progress;
   private WorkerPause pauseControl;
@@ -41,6 +45,14 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
   private long metricsTime;
 
   public void monitorVideo() { monitor = true; }
+  /** Report the rendering phases without attaching the video pause controls. */
+  public void monitorPreview() { monitor = preview = true; }
+
+  private void trace(String event) {
+    if (preview && TRACE) {
+      System.out.printf("Cycles +%.3fs %s%n", (System.nanoTime() - frameStart) / 1e9, event);
+    }
+  }
   public void setPaused(boolean paused) { pauseRequested = paused; }
   public CyclesProgress.Status status() {
     var current = progress;
@@ -96,6 +108,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
 
   public synchronized void renderPass(BufferedImage image, Camera camera, Pass pass) throws IOException {
     checkRunning();
+    frameStart = System.nanoTime();
     rendering = Thread.currentThread();
     try {
       progress = null;
@@ -107,6 +120,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
           Files.copy(script, work.resolve("worker.py"));
         }
         CyclesScene.write(work, getHome(), factory);
+        trace("scene ready");
       }
       try {
         frame(image, camera, pass);
@@ -132,7 +146,11 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
 
   private void frame(BufferedImage image, Camera camera, Pass pass) throws IOException {
     for (;;) {
-      if (monitor) progress = new CyclesProgress(System.nanoTime(), worker == null ? null : gpu ? "GPU" : "CPU");
+      if (monitor) {
+        String device = worker == null ? null : gpu ? "GPU" : "CPU";
+        progress = preview ? new CyclesProgress(System.nanoTime(), device, PREVIEW_QUIET_NANOS)
+                           : new CyclesProgress(System.nanoTime(), device);
+      }
       try {
         renderFrame(image, camera, pass);
         return;
@@ -157,7 +175,9 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
         + " " + camera.getYaw() + " " + camera.getPitch() + " " + fov
         + " " + sun[0] + " " + sun[1] + " " + sun[2] + " " + Component3DManager.FRONT_CLIP_DISTANCE + "\n");
     requests.flush();
+    trace("render requested");
     await("FRAME " + id);
+    trace("render saved");
     checkRunning();
     BufferedImage rendered = ImageIO.read(frame.toFile());
     if (rendered == null || rendered.getWidth() != width || rendered.getHeight() != height)
@@ -165,12 +185,14 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     var g = image.createGraphics();
     try { g.drawImage(rendered, 0, 0, null); }
     finally { g.dispose(); rendered.flush(); }
+    trace("image decoded");
   }
 
   private void start() throws IOException {
     checkRunning();
     int cores = Runtime.getRuntime().availableProcessors();
     int threads = getQuality() == Quality.LOW ? Math.max(1, cores / 2) : Math.max(1, cores - 2);
+    trace("starting worker, threads=" + threads);
     gpu = !cpuOnly;
     var args = new ArrayList<>(List.of(executable().toString(), "--background", "--factory-startup",
         "--disable-autoexec", "--offline-mode", "--threads", Integer.toString(threads)));
@@ -187,7 +209,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
     worker = process;
     if (stopped) { process.destroyForcibly(); checkRunning(); }
     if (monitor) {
-      pauseControl = WorkerPause.attach(process);
+      if (!preview) pauseControl = WorkerPause.attach(process);
       metrics = new WorkerMetrics(process.toHandle(), gpu);
       metricsTime = System.nanoTime();
       metrics.sample(metricsTime);
@@ -212,6 +234,7 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
       } finally { queue.add("EXIT"); }
     });
     await("READY");
+    trace("worker ready");
   }
 
   private void await(String expected) throws IOException {
@@ -227,7 +250,10 @@ public final class CyclesRenderer extends AbstractPhotoRenderer {
         if (response.startsWith("LOG ") || response.equals("SAVING")) continue;
         if (response.startsWith("STORAGE "))
           throw new FileSystemException("frame.png", null, response.substring(8));
-        if (response.startsWith("DEVICE ")) gpu = response.endsWith("GPU");
+        if (response.startsWith("DEVICE ")) {
+          gpu = response.endsWith("GPU");
+          trace(response);
+        }
         else throw new IOException("Cycles did not complete the render. " + diagnostic);
       } catch (InterruptedException ex) {
         Thread.currentThread().interrupt();

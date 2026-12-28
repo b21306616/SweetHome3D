@@ -39,6 +39,14 @@ public class CyclesProgressTest {
     var unknown = new CyclesProgress(0, "GPU");
     unknown.tick(later, 0, -1, false, false);
     if (unknown.status().idle()) throw new AssertionError();
+    long quiet = CyclesRenderer.PREVIEW_QUIET_NANOS;
+    var preview = new CyclesProgress(0, "GPU", quiet);
+    preview.tick(quiet, 0, -1, false, false);
+    if (preview.status().idle() || !preview.status().quiet() || preview.retry)
+      throw new AssertionError("Missing metrics must only offer a retry");
+    preview.message("| Sample 1/3", quiet + 1);
+    preview.tick(quiet + 2, 0, 60, true, false);
+    if (preview.status().quiet() || preview.retry) throw new AssertionError("Did not recover from silence");
   }
 
   // CheckCyclesRetry supplies a silent first process followed by an unmodified worker.

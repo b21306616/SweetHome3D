@@ -14,12 +14,18 @@ public final class CyclesProgress {
   private String phase = "preparing", device;
   private int completedTiles, tiles = 1, sample, samples;
   private double fraction;
+  private final long quietLimit;
   private long eta = -1, lastProgress, lastActivity;
   private volatile Status status;
   volatile boolean retry;
 
   CyclesProgress(long now, String device) {
+    this(now, device, TimeUnit.MINUTES.toNanos(10));
+  }
+
+  CyclesProgress(long now, String device, long quietLimit) {
     this.device = device;
+    this.quietLimit = quietLimit;
     lastProgress = lastActivity = now;
     tick(now, -1, -1, false, false);
   }
@@ -72,7 +78,7 @@ public final class CyclesProgress {
     // Missing telemetry is not evidence of idleness. A warning never kills the worker.
     boolean measured = cpu >= 0 && ("CPU".equals(device) || gpu >= 0);
     boolean idle = measured && now - lastActivity >= TimeUnit.MINUTES.toNanos(2);
-    boolean quiet = now - lastProgress >= TimeUnit.MINUTES.toNanos(10);
+    boolean quiet = now - lastProgress >= quietLimit;
     status = new Status(phase, completedTiles + 1, tiles, sample, samples, fraction, eta,
         device, cpu, gpu, paused, idle, quiet);
   }
