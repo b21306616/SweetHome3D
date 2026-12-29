@@ -35,6 +35,8 @@ public class DesktopTest {
       com.eteks.sweethome3d.j3d.SceneFidelityTest.checkMeshIndices();
       checkStoredLevels();
       NavigationTest.check();
+      VisitorTest.check();
+      com.eteks.sweethome3d.swing.VisitorModelTest.check();
       com.eteks.sweethome3d.ActivationTest.check();
       checkNotifications();
       com.eteks.sweethome3d.swing.MediaOutputTest.check();

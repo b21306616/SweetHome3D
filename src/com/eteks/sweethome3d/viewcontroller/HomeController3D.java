@@ -62,6 +62,15 @@ public class HomeController3D implements Controller {
   private final UndoableEditSupport   undoSupport;
   private PlanController              planController;
   private View                        home3DView;
+  private VisitorNavigation visitorNavigation;
+
+  private VisitorNavigation visitorNavigation() {
+    if (this.visitorNavigation == null) {
+      this.visitorNavigation = this.planController != null
+          ? this.planController.getVisitorNavigation() : new VisitorNavigation(this.home);
+    }
+    return this.visitorNavigation;
+  }
   // Possibles states
   private final TopCameraState        topCameraState;
   private final CameraControllerState observerCameraState;
@@ -136,6 +145,7 @@ public class HomeController3D implements Controller {
     }
     home.addPropertyChangeListener(Home.Property.SELECTED_LEVEL, new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {
+          if (home3DView instanceof View3D view) view.resetVisitorDoors();
           Level oldSelectedLevel = (Level)ev.getOldValue();
           Level selectedLevel = home.getSelectedLevel();
           if (home.getEnvironment().isObserverCameraElevationAdjusted()) {
@@ -184,6 +194,7 @@ public class HomeController3D implements Controller {
     // Create view lazily only once it's needed
     if (this.home3DView == null) {
       this.home3DView = this.viewFactory.createView3D(this.home, this.preferences, this);
+      if (this.home3DView instanceof View3D view) visitorNavigation().setView(view);
     }
     return this.home3DView;
   }
@@ -1529,16 +1540,16 @@ public class HomeController3D implements Controller {
     @Override
     public void moveCamera(float delta) {
       super.moveCamera(delta);
-      this.observerCamera.setX(this.observerCamera.getX() - (float)Math.sin(this.observerCamera.getYaw()) * delta);
-      this.observerCamera.setY(this.observerCamera.getY() + (float)Math.cos(this.observerCamera.getYaw()) * delta);
+      double yaw = this.observerCamera.getYaw();
+      visitorNavigation().move(-Math.sin(yaw) * delta, Math.cos(yaw) * delta);
       selectCamera();
     }
 
     @Override
     public void moveCameraSideways(float delta) {
       super.moveCameraSideways(delta);
-      this.observerCamera.setX(this.observerCamera.getX() - (float)Math.cos(this.observerCamera.getYaw()) * delta);
-      this.observerCamera.setY(this.observerCamera.getY() - (float)Math.sin(this.observerCamera.getYaw()) * delta);
+      double yaw = this.observerCamera.getYaw();
+      visitorNavigation().move(-Math.cos(yaw) * delta, -Math.sin(yaw) * delta);
       selectCamera();
     }
 
@@ -1547,7 +1558,7 @@ public class HomeController3D implements Controller {
       super.elevateCamera(delta);
       float newElevation = this.observerCamera.getZ() + delta;
       newElevation = Math.min(Math.max(newElevation, getMinimumElevation()), preferences.getLengthUnit().getMaximumElevation());
-      this.observerCamera.setZ(newElevation);
+      visitorNavigation().elevate(newElevation);
       selectCamera();
     }
 
@@ -1594,6 +1605,7 @@ public class HomeController3D implements Controller {
     @Override
     public void goToCamera(Camera camera) {
       super.goToCamera(camera);
+      if (home3DView instanceof View3D view) view.resetVisitorDoors();
       this.observerCamera.setCamera(camera);
       this.observerCamera.setTime(camera.getTime());
       this.observerCamera.setLens(camera.getLens());

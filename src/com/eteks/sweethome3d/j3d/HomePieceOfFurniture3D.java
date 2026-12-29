@@ -22,6 +22,10 @@ package com.eteks.sweethome3d.j3d;
 import java.awt.Color;
 import java.awt.Rectangle;
 import java.awt.Shape;
+import java.awt.geom.Area;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
@@ -92,6 +96,12 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
       new PolygonAttributes(PolygonAttributes.POLYGON_FILL, PolygonAttributes.CULL_NONE, 0, true);
   private static final Bounds                 DEFAULT_INFLUENCING_BOUNDS = new BoundingSphere(new Point3d(), 1E7);
   private static final Object                 DEFAULT_BOX = new Object();
+  private static final ExecutorService FOOTPRINTS = Executors.newSingleThreadExecutor(
+      Thread.ofPlatform().daemon().name("Virtual visit outlines").factory());
+  private CompletableFuture<Area> visitorFootprint;
+  private VisitorDoorPose visitorPose;
+  private boolean visitorHidden;
+  private double visitorOpening;
 
   private static final IndexedGeometryArray   SELECTION_BOX_GEOMETRY;
 
@@ -160,6 +170,7 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
     final TransformGroup pieceTransformGroup = new TransformGroup();
     // Allow the change of the transformation that sets piece size and position
     pieceTransformGroup.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+    pieceTransformGroup.setCapability(TransformGroup.ALLOW_TRANSFORM_READ);
     pieceTransformGroup.setCapability(Group.ALLOW_CHILDREN_READ);
     pieceTransformGroup.setCapability(Group.ALLOW_CHILDREN_WRITE);
     pieceTransformGroup.setCapability(Group.ALLOW_CHILDREN_EXTEND);
@@ -252,6 +263,9 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
    */
   @Override
   public void update() {
+    // Recompute normalization from the saved pose, never from the temporary swing.
+    double opening = this.visitorOpening;
+    resetVisitorPose();
     if (isVisible()) {
       HomePieceOfFurniture piece = (HomePieceOfFurniture)getUserData();
       TransformGroup transformGroup = (TransformGroup)getChild(0);
@@ -267,6 +281,54 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
     }
     updateLight();
     updatePieceOfFurnitureVisibility();
+    if (opening > 0) setVisitorOpening(opening);
+  }
+
+  /** Return a cached plan outline. A pending projection uses the conservative plan rectangle. */
+  public Shape getVisitorFootprint() {
+    Group filled = (Group)getFilledModelNode();
+    if (filled.getChild(0).getUserData() == DEFAULT_BOX) return null;
+    if (this.visitorFootprint == null) {
+      Transform3D placement = new Transform3D();
+      ((TransformGroup)getChild(0)).getTransform(placement);
+      this.visitorFootprint = CompletableFuture.supplyAsync(
+          () -> ModelManager.getInstance().getVisitorFootprint(filled, placement), FOOTPRINTS)
+          .exceptionally(error -> null); // Keep the solid plan rectangle for unreadable geometry.
+    }
+    Area area = this.visitorFootprint.getNow(null);
+    return area == null || area.isEmpty() ? null : area;
+  }
+
+  /** Only called on the interactive branch. Temporary visibility does not alter the wall cutout. */
+  public void setVisitorOpening(double fraction) {
+    if (fraction == 0) {
+      resetVisitorPose();
+      return;
+    }
+    if (this.visitorPose == null) {
+      HomePieceOfFurniture piece = (HomePieceOfFurniture)getUserData();
+      this.visitorPose = new VisitorDoorPose(getFilledModelNode(), getOutlineModelNode(),
+          "eTeks#openDoor".equals(piece.getCatalogId()));
+    }
+    this.visitorOpening = fraction;
+    if (this.visitorPose.supported()) {
+      this.visitorPose.apply(fraction);
+    } else if (!this.visitorHidden) {
+      this.visitorHidden = true;
+      updatePieceOfFurnitureVisibility();
+    }
+  }
+
+  private void resetVisitorPose() {
+    if (this.visitorPose != null) {
+      this.visitorPose.apply(0);
+      this.visitorPose = null;
+    }
+    this.visitorOpening = 0;
+    if (this.visitorHidden) {
+      this.visitorHidden = false;
+      updatePieceOfFurnitureVisibility();
+    }
   }
 
   /**
@@ -278,6 +340,9 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
     Transform3D pieceTransform = ModelManager.getInstance().getPieceOfFurnitureNormalizedModelTransformation(
         (HomePieceOfFurniture)getUserData(), ((Group)transformGroup.getChild(0)).getChild(0));
     // Change model transformation
+    Transform3D previous = new Transform3D();
+    transformGroup.getTransform(previous);
+    if (!previous.equals(pieceTransform)) this.visitorFootprint = null;
     transformGroup.setTransform(pieceTransform);
   }
 
@@ -429,7 +494,7 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
       drawingMode = null;
     }
     // Update visibility of filled model shapes
-    boolean visible = isVisible();
+    boolean visible = isVisible() && !this.visitorHidden;
     HomeMaterial [] materials = piece.getColor() == null && piece.getTexture() == null
         ? piece.getModelMaterials()
         : null;
@@ -463,6 +528,7 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
     if (((Group)filledModelNode).getChild(0).getUserData() != DEFAULT_BOX
         && updateModelTransformations(this)) {
       TransformGroup normalizationTransformGroup = (TransformGroup)filledModelNode;
+      this.visitorFootprint = null;
       // Update normalized transform group
       Transform3D modelTransform = ModelManager.getInstance().
           getNormalizedTransform(normalizationTransformGroup.getChild(0), piece.getModelRotation(), 1, piece.isModelCenteredAtOrigin());
@@ -577,6 +643,9 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
                                                TransformGroup normalization,
                                                boolean ignoreDrawingMode,
                                                boolean waitTextureLoadingEnd) {
+    double opening = this.visitorOpening;
+    resetVisitorPose();
+    this.visitorFootprint = null;
     normalization.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
     normalization.addChild(modelNode);
     setModelCapabilities(normalization);
@@ -639,6 +708,7 @@ public class HomePieceOfFurniture3D extends Object3DBranch {
     updatePieceOfFurnitureColorAndTexture(waitTextureLoadingEnd);
     updateLight();
     updatePieceOfFurnitureVisibility();
+    if (opening > 0) setVisitorOpening(opening);
   }
 
   /**

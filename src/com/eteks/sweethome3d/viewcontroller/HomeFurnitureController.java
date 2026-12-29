@@ -97,6 +97,16 @@ public class HomeFurnitureController implements Controller {
   private String             name;
   private String             description;
   private Map<ObjectProperty, Object> additionalProperties;
+  private Boolean passableDoor;
+
+  /** Null for a selection other than a single door or window. */
+  public Boolean getPassableDoor() {
+    return this.passableDoor;
+  }
+
+  public void setPassableDoor(boolean passable) {
+    this.passableDoor = passable;
+  }
   private boolean            priceEditable;
   private BigDecimal         price;
   private boolean            valueAddedTaxPercentageEditable;
@@ -277,6 +287,8 @@ public class HomeFurnitureController implements Controller {
   protected void updateProperties() {
     List<HomePieceOfFurniture> selectedFurniture =
         Home.getFurnitureSubList(this.home.getSelectedItems());
+    this.passableDoor = selectedFurniture.size() == 1 && selectedFurniture.get(0) instanceof HomeDoorOrWindow opening
+        ? VisitorDoor.passable(this.home, opening) : null;
     TextureChoiceController textureController = getTextureController();
     ModelMaterialsController modelMaterialsController = getModelMaterialsController();
     if (selectedFurniture.isEmpty()) {
@@ -1701,6 +1713,12 @@ public class HomeFurnitureController implements Controller {
         for (Map.Entry<ObjectProperty, Object> entry : editedProperties.entrySet()) {
           additionalProperties.put(entry.getKey().getName(), entry.getValue());
         }
+      }
+      if (this.passableDoor != null && selectedFurniture.size() == 1
+          && selectedFurniture.get(0) instanceof HomeDoorOrWindow door
+          && this.passableDoor != VisitorDoor.passable(this.home, door)) {
+        if (additionalProperties == null) additionalProperties = new HashMap<>();
+        additionalProperties.put(VisitorDoor.PASSABLE, this.passableDoor.toString());
       }
       BigDecimal price = getPrice();
       boolean removePrice = selectedFurniture.size() == 1 && price == null;

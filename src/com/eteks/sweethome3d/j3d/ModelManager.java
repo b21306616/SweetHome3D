@@ -2049,6 +2049,13 @@ public class ModelManager {
     return modelAreaOnFloor;
   }
 
+  /** Keep concavities even on large models. Called off the UI thread by the walking view. */
+  Area getVisitorFootprint(Node model, Transform3D placement) {
+    Area area = new Area();
+    computeBottomOrFrontArea(model, area, placement, true, true);
+    return area;
+  }
+
   /**
    * Returns the total count of vertices in all geometries.
    */

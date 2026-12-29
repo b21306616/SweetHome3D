@@ -21,10 +21,13 @@ package com.eteks.sweethome3d.junit;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Set;
 import java.util.spi.ToolProvider;
+import java.util.zip.ZipFile;
 import com.eteks.sweethome3d.SweetHome3D;
 import junit.framework.TestCase;
 
@@ -32,6 +35,8 @@ import junit.framework.TestCase;
 public class PackageDependenciesTest extends TestCase {
   private static final String ROOT = "com.eteks.sweethome3d";
   private static final String TOUR = "com.sm.sweethome3d.sourceforge";
+  private static final Set<String> OPENGL_CLIENTS = Set.of(
+      ROOT + ".swing.ViewportEffects", ROOT + ".swing.ViewportOverlay");
   private static final Map<String, Set<String>> ALLOWED = Map.of(
       ROOT, Set.of("model", "tools", "plugin", "viewcontroller", "io", "swing", "j3d", TOUR,
           "javax.accessibility", "javax.swing", "javax.swing.border", "javax.swing.plaf.basic"),
@@ -63,18 +68,46 @@ public class PackageDependenciesTest extends TestCase {
 
   public void testPackageDependencies() throws Exception {
     var jar = Path.of(SweetHome3D.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    // jdeps cannot look inside nested JARs. Check the actual shipped JOGL subset,
+    // independent of any full JOGL installation on the developer's class path.
+    Path jogl = Files.createTempFile("jogl-java3d-", ".jar");
+    try (var application = new ZipFile(jar.toFile())) {
+      var entry = application.getEntry("java3d-1.6/jogl-java3d.jar");
+      assertNotNull("Missing bundled JOGL library in " + jar, entry);
+      try (var input = application.getInputStream(entry)) {
+        Files.copy(input, jogl, StandardCopyOption.REPLACE_EXISTING);
+      }
+      checkDependencies(jar, jogl);
+    } finally {
+      Files.deleteIfExists(jogl);
+    }
+  }
+
+  private static String packageName(String className) {
+    String name = className.substring(0, className.lastIndexOf('.'));
+    return name.startsWith(ROOT + ".") ? name.substring(ROOT.length() + 1) : name;
+  }
+
+  private static void checkDependencies(Path jar, Path jogl) {
     var report = new StringWriter();
     var writer = new PrintWriter(report);
     int status = ToolProvider.findFirst("jdeps").orElseThrow().run(writer, writer,
-        "-verbose:package", "-filter:none", jar.toString());
+        "-verbose:class", "-filter:none", "--class-path", jogl.toString(), jar.toString());
     assertEquals(report.toString(), 0, status);
     var analyzed = new java.util.HashSet<String>();
     for (String line : report.toString().lines().toList()) {
       String[] fields = line.trim().split("\\s+");
       if (fields.length < 3 || !fields[1].equals("->") || !fields[0].startsWith("com.")) continue;
-      String from = fields[0].replace(ROOT + ".", "");
-      String to = fields[2].replace(ROOT + ".", "");
+      String from = packageName(fields[0]);
+      String to = packageName(fields[2]);
       analyzed.add(from);
+      // Only the viewport's shading and overlay passes may access OpenGL directly.
+      if (to.equals("com.jogamp.opengl")) {
+        assertTrue("Unexpected direct OpenGL dependency: " + line, OPENGL_CLIENTS.contains(fields[0]));
+        assertTrue("OpenGL class missing from bundled JOGL: " + line,
+            fields.length > 3 && fields[3].equals(jogl.getFileName().toString()));
+        continue;
+      }
       // The packaged JDK includes jdk.management. Only the renderer and the
       // export size policy query its operating-system memory counters.
       if (to.equals("com.sun.management") && fields.length > 3 && fields[3].equals("jdk.management")

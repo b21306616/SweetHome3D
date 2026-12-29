@@ -123,6 +123,12 @@ public class PlanController extends FurnitureController implements Controller {
   private static final int WALL_ENDS_PIXEL_MARGIN = 2;
 
   private final Home                  home;
+  private VisitorNavigation visitorNavigation;
+
+  VisitorNavigation getVisitorNavigation() {
+    if (this.visitorNavigation == null) this.visitorNavigation = new VisitorNavigation(this.home);
+    return this.visitorNavigation;
+  }
   private final UserPreferences       preferences;
   private final ViewFactory           viewFactory;
   private final ContentManager        contentManager;
@@ -6005,7 +6011,12 @@ public class PlanController extends FurnitureController implements Controller {
     }
 
     if (!movedItems.isEmpty()) {
-      moveItems(movedItems, dx, dy);
+      if (movedItems.size() == 1 && movedItems.get(0) == this.home.getObserverCamera()
+          && this.home.getCamera() == this.home.getObserverCamera()) {
+        getVisitorNavigation().move(dx, dy);
+      } else {
+        moveItems(movedItems, dx, dy);
+      }
       selectAndShowItems(movedItems, this.home.isAllLevelsSelection());
       if (movedItems.size() != 1
           || !(movedItems.get(0) instanceof Camera)) {
@@ -9821,6 +9832,9 @@ public class PlanController extends FurnitureController implements Controller {
             }
           }
         } else {
+          if (this.movedItems.size() == 1 && this.movedItems.get(0) == home.getObserverCamera()) {
+            getVisitorNavigation().beforeDrag(!this.mouseMoved);
+          }
           moveItems(this.movedItems, x - this.xLastMouseMove, y - this.yLastMouseMove);
         }
 

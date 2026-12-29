@@ -19,6 +19,10 @@
  */
 package com.eteks.sweethome3d.viewcontroller;
 
+import java.awt.Shape;
+import java.util.Map;
+import com.eteks.sweethome3d.model.HomeDoorOrWindow;
+import com.eteks.sweethome3d.model.HomePieceOfFurniture;
 import com.eteks.sweethome3d.model.Selectable;
 
 /**
@@ -27,6 +31,20 @@ import com.eteks.sweethome3d.model.Selectable;
  * @since 7.2
  */
 public interface View3D extends View {
+  /** Optional live model outlines, in plan coordinates. Null uses the model's plan rectangle. */
+  default Shape getVisitorFootprint(HomePieceOfFurniture piece) { return null; }
+
+  /** Floor opening in plan coordinates, including the staircase's orientation and mirroring. */
+  default Shape getVisitorStairwell(HomePieceOfFurniture piece) { return null; }
+
+  /** Normalized outline of a door arch. */
+  default Shape getVisitorCutOut(String path) { return null; }
+
+  /** Distances in cm to passage doors along the visitor's approach. Never edits home data. */
+  default void updateVisitorDoors(Map<HomeDoorOrWindow, Double> distances) { }
+  default boolean isVisitorDoorOpen(HomeDoorOrWindow door) { return false; }
+  default void resetVisitorDoors() { }
+
   /** Distance in centimeters to a solid object straight ahead, or zero when no surface is available. */
   default double getForwardSurfaceDepth() {
     return 0;

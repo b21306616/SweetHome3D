@@ -194,6 +194,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
   private final Object3DFactory                    object3dFactory;
   private Projection                               projection;
   private final Map<Selectable, Object3DBranch>    homeObjects = new HashMap<Selectable, Object3DBranch>();
+  private final VisitorDoorAnimator visitorDoors = new VisitorDoorAnimator(this::visitorDoorsRestored);
+  private float visitorDoorX, visitorDoorY;
   private Light []                                 sceneLights;
   private Collection<Selectable>                   homeObjectsToUpdate;
   private Collection<Selectable>                   lightScopeObjectsToUpdate;
@@ -430,7 +432,8 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
               onscreenUniverse.getViewer().getView().addCanvas3D(getCanvas3D());
               if (controller != null && preferences != null && projection == Projection.PERSPECTIVE) {
                 preview = new RenderPreview(home, preferences, component3D, onscreenUniverse.getViewer().getView(),
-                    () -> sceneDrag || controlPress || panning || !navigationKeys.isEmpty() || controller.isEditingState(),
+                    () -> visitorDoors.isActive() || sceneDrag || controlPress || panning
+                        || !navigationKeys.isEmpty() || controller.isEditingState(),
                     state -> putClientProperty(PREVIEW_STATE, state));
               }
               component3D.setFocusable(false);
@@ -440,6 +443,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
         }
 
         public void ancestorRemoved(AncestorEvent ev) {
+          resetVisitorDoors();
           cancelNavigation(true);
           if (onscreenUniverse != null) {
             if (preview != null) {
@@ -711,6 +715,45 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     int width = this.component3D.getWidth(), height = this.component3D.getHeight();
     if (width <= 0 || height <= 0 || this.controller.isEditingState()) return;
     this.controller.zoom(steps, x, y, width, height, surfaceDepth(x, y, width, height));
+  }
+
+  @Override
+  public java.awt.Shape getVisitorFootprint(HomePieceOfFurniture piece) {
+    if (this.homeObjectsToUpdate != null && this.homeObjectsToUpdate.contains(piece)) return null;
+    return this.homeObjects.get(piece) instanceof HomePieceOfFurniture3D branch
+        ? branch.getVisitorFootprint() : null;
+  }
+
+  @Override
+  public java.awt.Shape getVisitorStairwell(HomePieceOfFurniture piece) {
+    return ModelManager.getInstance().getAreaOnFloor(piece);
+  }
+
+  @Override
+  public java.awt.Shape getVisitorCutOut(String path) {
+    return com.eteks.sweethome3d.j3d.ShapeTools.getShape(path);
+  }
+
+  @Override
+  public void updateVisitorDoors(Map<HomeDoorOrWindow, Double> distances) {
+    this.visitorDoorX = this.home.getObserverCamera().getX();
+    this.visitorDoorY = this.home.getObserverCamera().getY();
+    this.visitorDoors.approach(distances, door ->
+        this.homeObjects.get(door) instanceof HomePieceOfFurniture3D branch ? branch : null);
+  }
+
+  @Override
+  public boolean isVisitorDoorOpen(HomeDoorOrWindow door) {
+    return this.visitorDoors.isOpen(door);
+  }
+
+  @Override
+  public void resetVisitorDoors() {
+    this.visitorDoors.reset();
+  }
+
+  private void visitorDoorsRestored() {
+    if (this.preview != null) this.preview.cameraChanged();
   }
 
   @Override
@@ -1038,6 +1081,9 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
             // Update view transform later to avoid flickering in case of multiple camera changes
             EventQueue.invokeLater(this.updater = new Runnable () {
                 public void run() {
+                  // Direct camera edits (for example the visitor coordinates dialog) can relocate the view.
+                  if (visitorDoors.isActive() && (home.getCamera().getX() != visitorDoorX
+                      || home.getCamera().getY() != visitorDoorY)) resetVisitorDoors();
                   if (view.getViewPlatform() != null) {
                     updateView(view, home.getCamera());
                     updateViewPlatformTransform(viewPlatformTransform, home.getCamera(), controller == null);
@@ -1052,6 +1098,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     this.home.getCamera().addPropertyChangeListener(this.cameraChangeListener);
     this.homeCameraListener = new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {
+          resetVisitorDoors();
           cancelNavigation(true);
           if (preview != null) preview.sceneChanged();
           updateView(view, home.getCamera());
@@ -3009,6 +3056,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
     this.furnitureChangeListener = new PropertyChangeListener() {
         public void propertyChange(PropertyChangeEvent ev) {
           HomePieceOfFurniture updatedPiece = (HomePieceOfFurniture)ev.getSource();
+          if (updatedPiece instanceof HomeDoorOrWindow door && visitorDoors.isOpen(door)) resetVisitorDoors();
           String propertyName = ev.getPropertyName();
           if (HomePieceOfFurniture.Property.X.name().equals(propertyName)
               || HomePieceOfFurniture.Property.Y.name().equals(propertyName)
@@ -3517,6 +3565,7 @@ public class HomeComponent3D extends JComponent implements View3D, Printable {
    * Detaches from the scene the branch matching <code>homeObject</code>.
    */
   private void deleteObject(Selectable homeObject) {
+    if (homeObject instanceof HomeDoorOrWindow) resetVisitorDoors();
     this.homeObjects.get(homeObject).detach();
     this.homeObjects.remove(homeObject);
     if (this.homeObjectsToUpdate != null

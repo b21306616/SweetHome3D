@@ -1302,6 +1302,15 @@ public class HomeFurniturePanel extends JPanel implements DialogView {
           0, 5, 2, 1, 0, 0, GridBagConstraints.LINE_START,
           GridBagConstraints.NONE, new Insets(0, 0, 0, 0), 0, 0));
     }
+    if (controller.getPassableDoor() != null) {
+      JCheckBox passage = new JCheckBox(SwingTools.getLocalizedLabelText(preferences,
+          HomeFurniturePanel.class, "passableDoorCheckBox.text"), controller.getPassableDoor());
+      passage.setToolTipText(preferences.getLocalizedString(HomeFurniturePanel.class, "passableDoorCheckBox.tooltip"));
+      passage.addActionListener(ev -> controller.setPassableDoor(passage.isSelected()));
+      locationPanel.add(passage, new GridBagConstraints(
+          0, 6, 2, 1, 0, 0, GridBagConstraints.LINE_START,
+          GridBagConstraints.NONE, new Insets(standardGap, 0, 0, 0), 0, 0));
+    }
     if (locationPanel.getComponentCount() > 0) {
       locationPanel.add(new JLabel(), new GridBagConstraints(
           0, 100, 2, 1, 0, 1, GridBagConstraints.LINE_START,
